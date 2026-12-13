@@ -4,6 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
+  <meta name="version" content="V1.1.2.4">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>文言词语学习中心 · 领世文学</title>
@@ -23,8 +24,8 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=20261213-words">
-  <script src="app.js?v=20261213-order" defer></script>
+  <link rel="stylesheet" href="styles.css?v=8c6417957019">
+  <script src="app.js?v=aaf300c46508" defer></script>
 </head>
 <body>
   <header>
@@ -46,30 +47,49 @@
     <div id="home" class="frame">
       <div class="intro">
         <h1>文言词语学习中心</h1>
-        <p>从课内出发，理解词义，辨析用法。</p>
-        <form id="search" role="search">
+      </div>
+      <section class="lookup" aria-labelledby="lookup-title">
+        <h2 id="lookup-title"><label for="query">查词释义</label></h2>
+        <form id="search" role="search" aria-labelledby="lookup-title">
           <div class="field">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
             <input id="query" type="search" maxlength="256" autocomplete="off" spellcheck="false"
-              aria-label="搜索词语、别名、拼音、释义、课文或例句" placeholder="词语、拼音、释义、课文或例句">
+              aria-label="搜索词语、别名、拼音、释义、课文或例句" aria-controls="results"
+              placeholder="词语、拼音、释义、课文或例句">
             <button type="button" id="clear" aria-label="清空搜索" hidden>×</button>
           </div>
           <button class="primary" type="submit">搜索</button>
         </form>
         <div class="try"><span>试试</span><button>之</button><button>俄而</button><button>以为</button><button>《咏雪》</button></div>
-      </div>
-      <div class="filters">
-        <div id="kinds" role="group" aria-label="词语类型">
-          <button aria-pressed="true">全部</button><button aria-pressed="false">实词</button><button aria-pressed="false">虚词</button>
-        </div>
-        <span id="count" role="status"></span>
-        <label class="book">
-          <select id="book" aria-label="教材册次"><option value="">全部册次</option></select>
-        </label>
-      </div>
-      <section id="results" aria-label="词语列表" tabindex="-1">
-        <p class="notice" role="status">正在加载词语…</p>
       </section>
+      <section class="study" aria-label="选择学习方式">
+        <div class="study-choices">
+          <button id="study-lesson" class="study-card" type="button" aria-haspopup="dialog"
+            aria-controls="picker" aria-labelledby="lesson-title" aria-describedby="lesson-description" disabled>
+            <strong id="lesson-title">按课文学习</strong>
+            <span id="lesson-description">选择年级和篇目，集中查看本课<span>重点词语、标准释义及教材例句。</span></span>
+          </button>
+          <button id="study-quiz" class="study-card" type="button"
+            aria-labelledby="quiz-title" aria-describedby="quiz-description">
+            <strong id="quiz-title">词语自测</strong>
+            <span id="quiz-description">通过看句辨义、一词多义、虚词辨析，<span>检验词义理解和语境辨析能力。</span></span>
+          </button>
+        </div>
+      </section>
+      <div id="matches" hidden>
+        <div class="filters">
+          <div id="kinds" role="group" aria-label="词语类型">
+            <button aria-pressed="true">全部</button><button aria-pressed="false">实词</button><button aria-pressed="false">虚词</button>
+          </div>
+          <span id="count" role="status"></span>
+          <label class="book">
+            <select id="book" aria-label="教材册次"><option value="">全部册次</option></select>
+          </label>
+        </div>
+        <section id="results" aria-label="词语列表" tabindex="-1">
+          <p class="notice" role="status">正在加载词语…</p>
+        </section>
+      </div>
       <noscript>请启用 JavaScript 后重新打开学习中心。</noscript>
     </div>
     <article id="reader" hidden>

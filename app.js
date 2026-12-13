@@ -11,6 +11,7 @@ const byTerm = new Map();
 let version, words, works, results, routeId = 0, loading = false;
 const input = $('#query');
 const book = $('#book');
+const resultPanel = $('#matches');
 
 function node(tag, className, text) {
   const el = document.createElement(tag);
@@ -260,6 +261,7 @@ function setKind(value) {
 
 function choose(text) {
   input.value = text;
+  updateMatchesVisibility();
   if (!$('#reader').hidden) {
     history.replaceState(null, '', location.pathname + location.search);
     state.focus = '';
@@ -267,7 +269,8 @@ function choose(text) {
     route();
   }
   renderList();
-  input.focus();
+  if (text) $('#results').focus({preventScroll: true});
+  else input.focus();
   window.scrollTo(0, 0);
 }
 
@@ -275,6 +278,7 @@ function reset() {
   book.value = '';
   setKind('全部');
   choose('');
+  resultPanel.hidden = false;
 }
 
 function catalog() {
@@ -293,6 +297,7 @@ function catalog() {
     $('#titles').append(group);
   }
   $('#catalog').disabled = false;
+  $('#study-lesson').disabled = false;
 }
 
 // A position in a specific work and sentence is the unit of deduplication.
@@ -479,13 +484,14 @@ function renderDetail(item, details) {
 }
 
 function listState() {
-  return {...state, query: input.value, book: book.value};
+  return {...state, query: input.value, book: book.value, expanded: !resultPanel.hidden};
 }
 
 // Store filters only in this tab's history entry, including across a detail reload.
 function restoreList() {
   const f = history.state?.filters;
   if (!f) return;
+  resultPanel.hidden = f.expanded === false;
   book.value = f.book;
   input.value = f.query;
   setKind(f.kind);
@@ -563,6 +569,7 @@ async function init() {
   notice(area, '正在加载词语…');
   if (!$('#reader').hidden) notice($('#content'), '正在重新加载…');
   $('#catalog').disabled = true;
+  $('#study-lesson').disabled = true;
   words = null;
   cache.clear();
   byTerm.clear();
@@ -611,6 +618,7 @@ async function init() {
     await route();
   } catch (error) {
     words = null;
+    resultPanel.hidden = false;
     $('#count').textContent = '';
     const message = error instanceof TypeError ? '索引格式不正确，请检查学习资料。' : error.message;
     for (const target of [area, $('#content')]) notice(target, message, init);
@@ -622,12 +630,24 @@ async function init() {
 history.scrollRestoration = 'manual';
 for (const b of books) book.add(new Option(longBook(b), b));
 book.addEventListener('change', () => renderList());
-input.addEventListener('input', () => renderList());
+function updateMatchesVisibility() {
+  resultPanel.hidden = !input.value && !book.value && state.kind === '全部';
+}
+input.addEventListener('input', () => {
+  updateMatchesVisibility();
+  renderList();
+});
 $('#clear').addEventListener('click', () => choose(''));
 $('#search').addEventListener('submit', event => {
   event.preventDefault();
-  renderList();
-  $('#results').focus();
+  resultPanel.hidden = false;
+  if (!input.value.trim()) {
+    input.value = '';
+    book.value = '';
+    setKind('全部');
+  } else renderList();
+  $('#results').focus({preventScroll: true});
+  resultPanel.scrollIntoView({block: 'start'});
 });
 for (const el of document.querySelectorAll('#kinds button')) {
   el.addEventListener('click', () => setKind(el.textContent));
@@ -635,11 +655,17 @@ for (const el of document.querySelectorAll('#kinds button')) {
 for (const el of document.querySelectorAll('.try button')) {
   el.addEventListener('click', () => choose(el.textContent));
 }
-$('#catalog').addEventListener('click', () => $('#picker').showModal());
-$('#start-quiz').addEventListener('click', () => {
+function openCatalog() {
+  $('#picker').showModal();
+}
+function startQuiz() {
   if ($('#reader').hidden && words) history.replaceState({list: true, filters: listState()}, '');
   location.assign('quiz.html');
-});
+}
+$('#catalog').addEventListener('click', openCatalog);
+$('#study-lesson').addEventListener('click', openCatalog);
+$('#start-quiz').addEventListener('click', startQuiz);
+$('#study-quiz').addEventListener('click', startQuiz);
 $('#close').addEventListener('click', () => $('#picker').close());
 $('#back').addEventListener('click', () => {
   if (history.state?.filters && !history.state.list) history.back();

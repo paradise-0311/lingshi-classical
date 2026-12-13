@@ -1,5 +1,9 @@
 main.frame { max-width: 924px; padding: 38px 0 72px; }
 #stage { overflow-wrap: anywhere; }
+.lead { margin: 8px 0; line-height: 1.7; }
+#dialog .buttons { flex-wrap: wrap; }
+#dialog .buttons button { white-space: normal; }
+#choices .option span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .return, .link {
   color: var(--ls-accent); font: 15px/1.6 var(--sans); min-height: 44px;
   display: inline-flex; align-items: center; justify-content: center;
@@ -85,6 +89,9 @@ progress::-webkit-progress-value { background: var(--ls-accent); }
 mark { text-decoration: underline; text-decoration-color: #b48b36; text-underline-offset: 4px; box-shadow: none; }
 #choices { display: grid; gap: 11px; }
 #choices.pair { grid-template-columns: 1fr 1fr; }
+#choices.binary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+#choices.usage-list { grid-template-columns: minmax(0, 1fr); }
+.usage-reason { margin-top: 6px; color: var(--ls-ink); font-size: 16px; line-height: 1.7; }
 .option {
   border-radius: 7px; padding: 12px 16px; min-height: 54px; border: 1px solid #c9d3d4;
   text-align: left; display: flex; align-items: baseline; gap: 12px; font-size: 17px;
@@ -94,7 +101,6 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
 .option:not(:disabled):hover { background: #edf3f5; border-color: var(--ls-accent); }
 .right { background: #eaf2ea; color: #275540; border-color: #90b29c; }
 .wrong { background: #faefea; color: #85432d; border-color: #d2a796; }
-.revealed { background: #eef3f5; }
 #feedback { padding: 16px 20px; border-radius: 7px; margin-top: 18px; }
 #feedback h2 { font: 600 16px/1.6 var(--sans); }
 .definition { margin-top: 9px; color: var(--ls-ink); font-weight: 600; }
@@ -136,6 +142,8 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
   .heading h1 { font-size: 28px; }
   #choices.pair .option { flex-wrap: wrap; gap: 4px 10px; }
   .pair .option small { width: 100%; }
+  .binary .option, .usage-list .option { display: grid; grid-template-columns: auto minmax(0, 1fr); row-gap: 3px; }
+  .binary .option small, .usage-list .option small { grid-column: 2; margin-left: 0; }
   .quote { font-size: 20px; }
 }
 @media (max-width: 520px) {
@@ -162,6 +170,9 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
   .report h1 { font-size: 24px; }
 }
 @media (max-width: 370px) {
+  #choices.pair { grid-template-columns: minmax(0, 1fr); }
+  #choices.pair .option { display: grid; grid-template-columns: auto minmax(0, 1fr); }
+  #choices.pair .option small { grid-column: 2; }
   .settings, .paper { padding-inline: 12px; }
   .modes { padding: 7px 4px; }
   .modes strong { font-size: 14px; }

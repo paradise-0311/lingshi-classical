@@ -1,5 +1,5 @@
 import {hashes} from './quiz-integrity.js';
-import {answer, begin, candidates, check, draw, fresh, makeBank, modes, next, restore, storageKey} from './quiz-core.js';
+import {answer, begin, candidates, check, draw, examLabels, fresh, makeBank, modes, next, restore, storageKey} from './quiz-core.js';
 
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
@@ -33,12 +33,17 @@ function template(id) {
 }
 
 function message(text) {
+  if (bank?.isolated.length) {
+    text += ' 部分教材位置未通过核验，已隔离 ' + bank.isolated.length + ' 道单句题和 ' +
+      bank.skippedPairs + ' 道比较题。请联系老师。';
+  }
   $('#warning').hidden = !text;
   $('#warning').textContent = text;
 }
 
 function confirmAction(label, text, action) {
   const dialog = $('#dialog');
+  dialog.querySelector('#pause')?.remove();
   $('#dialog-title').textContent = label;
   $('#dialog-message').textContent = text;
   $('#cancel').onclick = () => dialog.close();
@@ -60,8 +65,9 @@ function save() {
       return false;
     }
     if (previous !== null) localStorage.setItem(backupKey, previous);
-    previous = JSON.stringify(state);
-    localStorage.setItem(storageKey, previous);
+    const nextRaw = JSON.stringify(state);
+    localStorage.setItem(storageKey, nextRaw);
+    previous = nextRaw;
   } catch { temporaryMode(); }
   return true;
 }
@@ -84,14 +90,21 @@ function clearRecord() {
 }
 
 function repair() {
-  let backup;
-  try { backup = restore(localStorage.getItem(backupKey), bank); } catch { /* No intact copy. */ }
+  let backup, backupRaw;
+  try {
+    backupRaw = localStorage.getItem(backupKey);
+    backup = restore(backupRaw, bank);
+  } catch { /* No intact copy. */ }
   const box = el('section', undefined, 'panel report');
   box.append(el('h1', '学习记录暂时无法读取'),
     el('p', backup ? '可以恢复到上一次保存的进度。' : '记录已损坏或版本不符。可暂时练习，原记录会保留。', 'muted'));
   if (backup) box.append(button('恢复上次进度', () => {
-    const raw = JSON.stringify(backup);
     try {
+      if (localStorage.getItem(storageKey) !== previous || localStorage.getItem(backupKey) !== backupRaw) {
+        loadRecord('记录已更新，已重新读取。');
+        return;
+      }
+      const raw = JSON.stringify(backup);
       localStorage.setItem(storageKey, raw);
       loadRecord('已恢复上次进度。');
     } catch { message('恢复失败，可先使用临时练习。'); }
@@ -101,14 +114,43 @@ function repair() {
   show(box);
 }
 
+function migrateBackup() {
+  // Validate the backup independently. Never rotate a failed primary into it.
+  try {
+    const raw = localStorage.getItem(backupKey);
+    if (!raw || JSON.parse(raw).version === bank.version) return;
+    const migrated = restore(raw, bank);
+    if (localStorage.getItem(backupKey) === raw && localStorage.getItem(storageKey) === previous) {
+      localStorage.setItem(backupKey, JSON.stringify(migrated));
+    }
+  } catch { /* Leave an unreadable or unwritable backup untouched. */ }
+}
+
 function loadRecord(info = '') {
   $('#dialog').close();
   message(info);
   state = fresh(bank.version);
   try { previous = localStorage.getItem(storageKey); }
   catch { temporaryMode(); }
-  if (!memory && previous !== null) {
-    try { state = restore(previous, bank); }
+  if (!memory) {
+    try {
+      if (previous === null) {
+        if (localStorage.getItem(backupKey) !== null) return repair();
+      } else {
+        const restored = restore(previous, bank);
+        if (JSON.parse(previous).version !== bank.version) {
+          // A migration is a single validated write. Normal save() rotates the
+          // backup, which would destroy the independent fallback on failure.
+          const raw = JSON.stringify(restored);
+          check(localStorage.getItem(storageKey) === previous);
+          localStorage.setItem(storageKey, raw);
+          previous = raw;
+          message('题库已更新。保留累计成绩、设置和有效记录，旧轮次已结束。考查标准变化的题目可重新练习。');
+        }
+        state = restored;
+        migrateBackup();
+      }
+    }
     catch { return repair(); }
   }
   if (state.round) question();
@@ -158,7 +200,7 @@ function settings() {
     $('#kind').hidden = f.mode !== 'single';
     const note = $('#scope-note');
     note.hidden = f.mode === 'single';
-    note.textContent = f.mode === 'meaning' ? '实词专练 · 比较不同课文中的同一个词。' : '虚词专练 · 比较两个句子中的同一个虚词。';
+    note.textContent = f.mode === 'meaning' ? '实词专练 · 比较不同课文中的同一个词。' : '虚词专练 · 按题干比较意义或用法。“其”和“之”只比较用法。';
     batch = draw(candidates(bank, f), 30);
     displayCount();
   }
@@ -182,7 +224,7 @@ function settings() {
     $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
     const amount = reviewPicks().length;
     $('#review-count').textContent = amount ? '全部范围共 ' + state.wrong.length + ' 题，本轮重练 ' + amount + ' 题。'
-      : '答错或还不确定的题目会保存在这里。';
+      : '答错的题目会保存在这里。';
     $('#review').disabled = !amount;
     $('#review').textContent = amount ? '重练 ' + amount + ' 题' : '暂无错题';
   }
@@ -196,14 +238,14 @@ function historyPage() {
   const stats = el('dl');
   for (const [name, value] of [
     ['完成练习', s.completed + ' 次'], ['累计答题', s.answered], ['客观题答对', s.correct],
-    ['翻卡选掌握', s.known], ['已掌握题目', s.mastered.length], ['待重练', s.wrong.length]
+    ['已掌握题目', s.mastered.length], ['待重练', s.wrong.length]
   ]) {
     const cell = el('div');
     cell.append(el('dt', name), el('dd', value));
     stats.append(cell);
   }
   page.append(stats, el('p', '最近练习　' + (s.last ? new Date(s.last).toLocaleString('zh-CN') : '暂无记录')),
-    el('p', '答对或自评掌握的题目计入已掌握。翻卡单独统计。学习记录仅保存在本浏览器。', 'muted'));
+    el('p', '所有练习均为选择题。学习记录仅保存在本浏览器。', 'muted'));
   const picks = reviewPicks();
   if (picks.length) page.append(button('错题重练 · ' + picks.length + ' 题', () => launch(picks, true)));
   page.append(button('返回练习设置', settings, 'light'), button('清除学习记录', clearRecord, 'link'));
@@ -223,41 +265,61 @@ function renderQuote(part, index, pair) {
     cursor = b;
   }
   p.append(part.text.slice(cursor));
-  box.append(source, p);
+  box.append(source);
+  if (part.lead) box.append(el('p', '上文　' + part.lead, 'muted lead'));
+  box.append(p);
   return box;
 }
 
+const virtualLabels = {"引出共同参与的对象":"和、同（引出共同参与者）","表并列":"和、并且","表递进":"而且、并且","表将要":"将要、快要","表被动":"被","引出对象":"对、向（引出对象）","引出受益对象":"替、给（表示受益）","表顺承":"然后、接着","表时间限止":"才","人称或指示代词":"指代前文的人或事物","结构助词，的":"的","用于主谓之间，取消句子独立性":"不译（用于主谓之间）","宾语前置的标志":"不译（标示宾语前置）","补足音节":"不译（补足音节）","表感叹":"多么、真是","引出处所或时间":"在……地方或时候","引出起点或来源":"从……（表示起点或来源）","引出趋向":"到……、向……","表原因":"因为、由于","表凭借":"凭、靠","引出工具、方式":"用、拿（表示工具或方式）","表目的":"来、为了","引出身份":"以……的身份","引出处置对象":"把（引出对象）","引出询问、告知等内容":"引出询问、告知或托付的内容","表范围限止":"只、仅","询问事物":"什么、哪件事","询问原因或方式":"为什么、怎么","人称或反身代词":"指代前文的人或事物","指示代词":"这、那","指代其中的一部分":"其中的","表反问":"怎么、难道","表转折":"但是、却","表凭借、顺随":"凭借、顺着","表程度":"很、非常","表反问，怎么":"怎么、难道","表因果":"因此、所以","表已然":"已经","同又，连接整数和零数":"又（连接整数与零数）","表必要":"必须、需要","句末限止语气":"罢了、而已","表时间":"曾经","表承接":"然后、接着","表重复":"又、再","表频率":"常常、总是","表共同":"一起、共同","兼词，指处所":"在这里、到那里","句末语气词":"句末语气（通常不译）","询问处所或方式":"哪里、怎么","表示状态的词尾":"……的样子","表解释":"原来、就是","表推测":"大概、恐怕","表假设":"如果、假如","表让步":"虽然、即使","兼词，之于":"之于","表假设让步":"即使、纵然","引出处所范围":"在……范围内","反身代词":"自己","承上解说":"至于、说到","表修饰":"连接修饰语与动作","引出来源或起点":"从（引出来源或起点）"};
+function displaySense(w, sense) {
+  const label = w.labels[sense];
+  return w.kind === '虚词' ? (virtualLabels[label] || label) : label;
+}
+
 function option(q, value) {
-  return q.parts.length === 2 ? (value ? '相同' : '不同') : q.w.labels[value];
+  return q.choiceLabels[value];
 }
 
 function feedback(q, value) {
-  const box = $('#feedback'), pair = q.parts.length === 2, card = !q.options.length;
-  const answered = value !== undefined, ok = value === q.answer;
+  const box = $('#feedback'), pair = q.parts.length === 2;
+  const ok = value === q.answer;
   box.hidden = false;
-  box.className = !answered ? 'revealed' : ok ? 'right' : 'wrong';
-  let verdict = q.w.kind === '虚词' ? '标准用法' : '标准义项';
-  if (answered) verdict = card ? (ok ? '已掌握' : '还不确定') : (ok ? '回答正确' : '回答错误');
-  const heading = el('h2', verdict);
-  if (pair) heading.append(' · 正确答案为“' + option(q, q.answer) + '”');
+  box.className = ok ? 'right' : 'wrong';
+  const heading = el('h2', ok ? '回答正确' : '回答错误');
+  heading.append(' · 正确答案：' + option(q, q.answer));
   box.append(heading);
-  q.parts.forEach(({w, sense}, i) => {
-    const prefix = pair ? (i ? '乙' : '甲') : card ? w.term : '正确答案';
-    box.append(el('p', prefix + '　' + w.labels[sense], 'definition'));
-    const details = [w.readings[sense], w.pos[sense], ...w.keywords[sense].filter(x => x !== w.labels[sense])];
-    box.append(el('p', [...new Set(details)].join(' · '), 'explanation'));
-  });
-  if (answered) {
-    const footer = el('div', undefined, 'feedback-footer');
-    if (!ok) footer.append(el('span', '已加入错题重练'));
-    const a = el('a', '查看“' + q.w.term + '”详情', 'link');
-    a.href = './#word/' + q.w.id;
-    a.target = '_blank';
-    a.rel = 'noopener noreferrer';
-    a.setAttribute('aria-label', a.textContent + '（新标签页）');
-    footer.append(a);
-    box.append(footer);
+  if (q.parts[0].examUsageKey) {
+    q.parts.forEach((part, i) => {
+      const label = examLabels[part.examUsageKey];
+      if (pair) box.append(el('p', (i ? '乙句' : '甲句') + ' · ' + label, 'definition'));
+      box.append(el('p', pair && part.examClue ? part.examClue : part.explanation, 'usage-reason'));
+    });
+  } else if (!pair && q.explanation) {
+    box.append(el('p', '语境理解　' + q.explanation, 'definition'));
+  } else {
+    q.parts.forEach(({w, sense, explanation, semantic}, i) => {
+      const prefix = pair ? (i ? '乙句' : '甲句') : '语境理解';
+      if (explanation) {
+        box.append(el('p', prefix + '　' + semantic + '。' + explanation, 'definition'));
+        return;
+      }
+      box.append(el('p', prefix + '　' + displaySense(w, sense), 'definition'));
+      const details = w.kind === '虚词'
+        ? [w.readings[sense]]
+        : [w.readings[sense], w.pos[sense], ...w.keywords[sense].filter(x => x !== w.labels[sense])];
+      box.append(el('p', [...new Set(details.filter(Boolean))].join(' · '), 'explanation'));
+    });
   }
+  const footer = el('div', undefined, 'feedback-footer');
+  if (!ok) footer.append(el('span', '已加入错题重练'));
+  const a = el('a', '查看“' + q.w.term + '”详情', 'link');
+  a.href = './#word/' + q.w.id;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-label', a.textContent + '（新标签页）');
+  footer.append(a);
+  box.append(footer);
 }
 
 function question(afterAction = false) {
@@ -265,7 +327,7 @@ function question(afterAction = false) {
   template('question');
   const r = state.round, i = r.index;
   const {id, order} = r.queue[i], q = bank.all.get(id);
-  const pair = q.parts.length === 2, card = !order.length;
+  const pair = q.parts.length === 2;
   const chosen = r.answers[i], answered = chosen !== undefined;
   $('#mode').textContent = (r.review ? '错题重练' : modes[q.mode]);
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
@@ -273,21 +335,34 @@ function question(afterAction = false) {
   $('progress').value = i + 1;
   const last = r.answers.length === r.queue.length;
   $('#quit').textContent = last ? '查看结果' : '退出练习';
-  $('#quit').onclick = () => last ? finish() : confirmAction('退出练习', '保留已答题目的记录，结束本轮练习。', () => {
-    state.round = null;
-    if (save()) settings();
-  });
-  const virtual = q.w.kind === '虚词', subject = virtual ? '用法' : '意思';
+  $('#quit').onclick = () => {
+    if (last) return finish();
+    confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
+      '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', () => {
+      state.round = null;
+      if (save()) settings();
+    });
+    if (!memory) {
+      const pause = button('保存并暂离', () => {
+        if (save() && !memory) location.assign('./');
+        else $('#dialog').close();
+      }, 'light');
+      pause.id = 'pause';
+      $('#confirm').before(pause);
+    }
+  };
+  const virtual = q.w.kind === '虚词';
   $('.tag').textContent = q.w.kind;
   $('.tag').classList.toggle('virtual', virtual);
   const term = '“' + q.w.term + '”';
-  if (pair) {
-    $('#prompt').textContent = q.parts.some(p => p.spans.length > 1)
-      ? '甲、乙两句中高亮的' + term + '的' + subject + '是否相同？'
-      : virtual ? '两处虚词的用法是否相同？' : '两处加点词语的意思是否相同？';
+  if (q.prompt) {
+    $('#prompt').textContent = q.prompt;
+  } else if (pair) {
+    $('#prompt').textContent = virtual
+      ? '两处虚词' + term + '在句中的意义是否相同？'
+      : '两处加点词语' + term + '的意思是否相同？';
   } else {
-    const prompt = virtual ? '有什么用法？' : '是什么意思？';
-    $('#prompt').textContent = card ? '想一想，' + term + prompt : term + '在句中' + prompt;
+    $('#prompt').textContent = term + '在句中应理解为？';
   }
   q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
   function respond(value) {
@@ -296,10 +371,11 @@ function question(afterAction = false) {
   }
   const actions = $('#actions'), choices = $('#choices');
   if (pair) choices.className = 'pair';
+  else if (q.examUsageKey) choices.className = q.options.length === 2 ? 'binary' : 'usage-list';
   order.forEach((v, j) => {
     const b = button('', () => respond(v), 'option');
     b.dataset.value = v;
-    b.append(el('span', 'ABCD'[j]), el('span', option(q, v)));
+    b.append(el('span', String.fromCharCode(65 + j)), el('span', option(q, v)));
     if (answered) {
       b.disabled = true;
       if (v === q.answer || v === chosen) {
@@ -309,7 +385,7 @@ function question(afterAction = false) {
     }
     choices.append(b);
   });
-  if (answered || r.revealed) feedback(q, chosen);
+  if (answered) feedback(q, chosen);
   if (answered) {
     const b = button(last ? '查看本轮结果' : '下一题', () => {
       if (last) return finish();
@@ -318,12 +394,6 @@ function question(afterAction = false) {
     });
     b.id = 'next';
     actions.append(b);
-  } else if (card) {
-    if (r.revealed) {
-      actions.append(button('还不确定', () => respond(0), 'light'), button('掌握', () => respond(1)));
-    } else {
-      actions.append(button('查看答案', () => { r.revealed = true; if (save()) question(true); }));
-    }
   }
   if (afterAction) {
     window.scrollTo(0, top);
@@ -336,18 +406,12 @@ function question(afterAction = false) {
 
 function finish() {
   const r = state.round;
-  let correct = 0, known = 0, cards = 0;
-  r.queue.forEach(({id}, i) => {
-    const q = bank.all.get(id);
-    if (!q.options.length) { cards++; known += r.answers[i]; }
-    else correct += Number(q.answer === r.answers[i]);
-  });
+  const correct = r.queue.reduce((sum, {id}, i) => sum + Number(bank.all.get(id).answer === r.answers[i]), 0);
   next(state);
   if (!save()) return;
   const n = r.queue.length, report = el('section', undefined, 'panel report');
-  report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'));
-  if (cards < n) report.append(el('p', '客观题答对 ' + correct + ' / ' + (n - cards) + ' 题'));
-  if (cards) report.append(el('p', '翻卡掌握 ' + known + ' / ' + cards + ' 题'));
+  report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
+    el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
   const wrong = reviewPicks();
   if (wrong.length) report.append(button('错题重练 · ' + wrong.length + ' 题', () => launch(wrong, true)));
   report.append(button('返回练习设置', settings, 'light'), button('学习记录', historyPage, 'link'));
@@ -371,6 +435,7 @@ async function init() {
     const [manifest, data, index, texts] = await Promise.all(['manifest','quiz','index','textbook-index'].map(read));
     check(manifest.schema === 2 && manifest.version === data.version);
     bank = makeBank(data, index, texts);
+    if (bank.isolated.length) console.warn('自测位置核验失败，已隔离', bank.isolated, bank.skippedPairs);
   } catch {
     const box = el('div', undefined, 'notice');
     box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载', init, 'outline'));

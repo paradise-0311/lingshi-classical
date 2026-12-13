@@ -281,36 +281,135 @@ function option(q, value) {
   return q.choiceLabels[value];
 }
 
+// Convert useful dictionary annotations to short hints. Never print the
+// dictionary's reading, part-of-speech column or the whole keyword list.
+function wordHint({w, sense, text, spans}) {
+  const term = w.term;
+  for (const note of w.keywords[sense]) {
+    const variant = note.match(/^(?:通假字?：)?(.)?同“?(.)”?$/u);
+    if (variant && (!variant[1] || variant[1] === term)) return '“' + term + '”同“' + variant[2] + '”。';
+    switch (note) {
+      case '意动用法': return '这是意动用法，表达的是当事人对事物的感受。';
+      case '形容词使动':
+      case '使动用法': {
+        const object = text.slice(spans[0][1]).match(/^(其所为|其心志|其筋骨|耳|形|神)/);
+        if (object) return '这里是使动用法，受到影响的是“' + object[0] + '”。';
+        if (text.includes('富贵不能淫')) return '这里是使动用法，受影响的人“大丈夫”在句中省略了。';
+        return '这里是使动用法。';
+      }
+      case '以（之）为的省略结构': return '“以”和“为”之间省略了“之”。';
+      case '置于数量短语之后': return '“许”跟在表示数量的成分后面。';
+      case '这里指自我命名': return '“自”表明这个称呼是太守自己取的。';
+      case '古今异义（该语境为所述事件后的次日）':
+      case '古今异义':
+        return {
+          儿女: '从“内集”和后文的“兄子”“兄女”可以看出，这里的范围比今天的“儿女”更广。',
+          明年: '要从文中所述的那一年往后算。',
+          明日: '要从文中所述的那一天往后算。',
+          鲜美: '这里描写的是芳草的样子，与食物的味道无关。'
+        }[term];
+      case '名词作状语':
+        return {斗: '“斗”描写溪流转折的形状。', 蛇: '“蛇”描写溪流蜿蜒的样子。', 日: '“日”说明动作发生的频率。'}[term];
+      case '方位名词用作动词': return '“上”在这里写事物运动或生长的方向。';
+      case '时间次序词的状语性用法': return '把“先”和下文的“后”对照起来看。';
+      case '动词用作名词': return '“习”的对象是所传的内容。';
+      case '形容词用作名词': return '这里的“湍”指水流本身。';
+      case '形容词名词化': return '能“发”的是山野中的植物。';
+      case '形容词作动词': return '“广”强调由小到大、由少到多的变化。';
+      case '名词作动词':
+        if (term === '名') {
+          if (text.includes('名之者谁')) return '“名”后面接“之”，与下文的“太守自谓也”相照应。';
+          if (text.includes('有仙则名')) return '“则”引出山中有仙之后的结果。';
+          if (text.includes('硕师名人')) return '“硕师”与“名人”并列，“名”修饰后面的“人”。';
+        }
+        return {
+          宴: '结合前文陈列的酒菜，理解太守在做什么。',
+          将: '“兵”是“将”的宾语，指受到指挥的士兵。',
+          步: '“于中庭”交代了这个动作发生的地点。',
+          毛: '“不毛”说的是这片土地上草木的生长情况。',
+          策: '“策”后面接“之”，这里写的是人对马做的动作。',
+          腰: '“腰”和后文的“佩”相照应，都在写人物的装束。',
+          过: '“然后能改”说明前面说的是人需要改正的行为。'
+        }[term];
+    }
+  }
+}
+
+// For 以, use the highlighted occurrence. The sentence may contain other uses.
+function yiHint({text, spans, w, sense, explanation}, correct) {
+  if (explanation) return explanation.replace('；', '。').replace('整句意为' + correct + '。', '');
+  const after = text.slice(spans[0][1]);
+  if (w.labels[sense] === '引出处置对象') {
+    const object = after.match(/^(顺|君)为/);
+    if (object) return '“以……为……”中，“' + object[1] + '”是“以”引出的对象。';
+    if (/^(为底|为贽|分人|咨之)/.test(after)) return '“以”后省略了对象，理解时可以补上“之”。';
+    return '“以”引出处置的对象。';
+  }
+  if (w.labels[sense] === '引出询问、告知等内容') {
+    if (after.startsWith('当世之事')) return '“以”后面是先帝询问的内容。';
+    if (/^(大事|讨贼兴复之效)/.test(after)) return '“以”后面交代了所托付的具体任务。';
+  }
+}
+
+function usageHint(part) {
+  const {examUsageKey, examClue, explanation} = part;
+  if (examClue) return examClue;
+  if (!explanation) return '';
+  // Keep the quoted evidence, without naming the same answer a second time.
+  switch (examUsageKey) {
+    case 'pronoun':
+      return explanation.replace(/(?:，起指代作用)?，(?:属于|仍是)代词。$/, '。');
+    case 'attr':
+      return explanation.replace(/，相当于“的”。$/, '。');
+    case 'clause': {
+      const phrases = explanation.match(/^(.+)中的“之”都?用于主谓之间，取消句子独立性。$/);
+      if (!phrases) return explanation.replace(/两处“之”都用于主谓之间，取消句子独立性。$/, '');
+      const parts = [...phrases[1].matchAll(/“([^”之]+)之([^”之]+)”/g)];
+      if (!parts.length || parts.length !== part.spans.length) return explanation;
+      return parts.map(([, subject, predicate]) => '“' + subject + '”是主语，“' + predicate + '”是谓语。').join('');
+    }
+    case 'object_front':
+      return explanation.replace(/“之”标示宾语前置。$/, '');
+    case 'rhythm':
+      return explanation.replace(/，用于补足音节。$/, '。');
+    default: return explanation;
+  }
+}
+
+function sameFeedbackText(a, b) {
+  const normalize = text => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
+  return normalize(a) === normalize(b);
+}
+
 function feedback(q, value) {
   const box = $('#feedback'), pair = q.parts.length === 2;
   const ok = value === q.answer;
+  const correct = option(q, q.answer);
   box.hidden = false;
   box.className = ok ? 'right' : 'wrong';
-  const heading = el('h2', ok ? '回答正确' : '回答错误');
-  heading.append(' · 正确答案：' + option(q, q.answer));
-  box.append(heading);
-  if (q.parts[0].examUsageKey) {
-    q.parts.forEach((part, i) => {
-      const label = examLabels[part.examUsageKey];
-      if (pair) box.append(el('p', (i ? '乙句' : '甲句') + ' · ' + label, 'definition'));
-      box.append(el('p', pair && part.examClue ? part.examClue : part.explanation, 'usage-reason'));
-    });
-  } else if (!pair && q.explanation) {
-    box.append(el('p', '语境理解　' + q.explanation, 'definition'));
-  } else {
-    q.parts.forEach(({w, sense, explanation, semantic}, i) => {
-      const prefix = pair ? (i ? '乙句' : '甲句') : '语境理解';
-      if (explanation) {
-        box.append(el('p', prefix + '　' + semantic + '。' + explanation, 'definition'));
-        return;
-      }
-      box.append(el('p', prefix + '　' + displaySense(w, sense), 'definition'));
-      const details = w.kind === '虚词'
-        ? [w.readings[sense]]
-        : [w.readings[sense], w.pos[sense], ...w.keywords[sense].filter(x => x !== w.labels[sense])];
-      box.append(el('p', [...new Set(details.filter(Boolean))].join(' · '), 'explanation'));
-    });
-  }
+  box.append(el('h2', ok ? '回答正确' : '回答错误'),
+    el('p', '正确答案：' + correct, 'definition'));
+
+  const rows = q.parts.map(part => {
+    const {w, sense, examUsageKey, explanation, semantic} = part;
+    // Only comparisons need two separate definitions. A single already has its answer.
+    let label = correct;
+    if (pair) {
+      label = examUsageKey ? examLabels[examUsageKey] :
+        explanation ? semantic : displaySense(w, sense);
+    }
+    let reason = usageHint(part);
+    if (!reason && w.kind === '实词') reason = wordHint(part);
+    if (!pair && w.term === '以') reason = yiHint(part, correct);
+    if (reason && sameFeedbackText(reason, label)) reason = '';
+    return {label, reason};
+  });
+  const shared = pair && rows[0].reason && rows[0].reason === rows[1].reason;
+  rows.forEach(({label, reason}, i) => {
+    if (pair) box.append(el('p', (i ? '乙句　' : '甲句　') + label, 'definition'));
+    if (reason && !shared) box.append(el('p', reason, 'usage-reason'));
+  });
+  if (shared) box.append(el('p', '共同依据　' + rows[0].reason, 'usage-reason'));
   const footer = el('div', undefined, 'feedback-footer');
   if (!ok) footer.append(el('span', '已加入错题重练'));
   const a = el('a', '查看“' + q.w.term + '”详情', 'link');

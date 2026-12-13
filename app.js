@@ -7,6 +7,7 @@ const bookTitle = t => t.startsWith('《') ? t : '《' + t + '》';
 const HOME = '文言词语学习中心 · 领世文学';
 const state = {kind: '全部', limit: 24, focus: '', top: 0};
 const cache = new Map();
+const byTerm = new Map();
 let version, words, works, results, routeId = 0, loading = false;
 const input = $('#query');
 const book = $('#book');
@@ -65,7 +66,69 @@ const norm = s => s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“�
 const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/v/g, 'u');
 const collator = new Intl.Collator('zh-CN');
 const allIds = w => w.labels.map((_, i) => i);
-const subset = (values, ids, sep) => [...new Set(ids.map(i => values[i]))].join(sep);
+const unique = items => [...new Set(items)];
+
+// Reviewed translation / grammar pairs. Keep source IDs and sense indexes intact.
+// Match the labels as well as the word, so a new use isn't silently folded in.
+const pairs = new Map([
+  ['且', ['将要', '表将要']],
+  ['乃', ['才', '表时间限止']],
+  ['但', ['只，只是', '表范围限止']],
+  ['偕', ['一起、一同', '表共同']],
+  ['复', ['又，再', '表重复']],
+  ['尝', ['曾经', '表时间']],
+  ['尤', ['格外、尤其', '表程度']],
+  ['既', ['已经', '表已然']],
+  ['甚', ['很，非常', '表程度']],
+  ['盖', ['大概', '表推测']],
+  ['自', ['自己', '反身代词']],
+  ['辄', ['总是，就（每次便）', '表频率']]
+]);
+
+function entry(rows) {
+  const term = rows[0].w.term;
+  const family = byTerm.get(term);
+  rows = [...rows].sort((a, b) => Number(a.w.kind === '虚词') - Number(b.w.kind === '虚词'));
+  const groups = [];
+  const pair = pairs.get(term);
+  for (const {w, senses, refs} of rows) {
+    for (const i of senses) {
+      const name = w.labels[i], reading = w.readings[i];
+      // 盖 carries the usage in its POS field as well as its grammar record.
+      const pos = w.pos[i];
+      const paired = pair && pair[w.kind === '实词' ? 0 : 1] === name;
+      const match = paired && groups.find(g => g.name === pair[0] &&
+        g.reading === reading && g.pos.replace('（' + pair[1] + '）', '') === pos &&
+        g.members[0].w.kind !== w.kind);
+      const group = match || {name, reading, pos, members: []};
+      if (match) group.pos = pos;
+      group.members.push({w, i, refs});
+      if (!match) groups.push(group);
+    }
+  }
+  const readings = unique(groups.map(g => g.reading));
+  groups.sort((a, b) => readings.indexOf(a.reading) - readings.indexOf(b.reading));
+  return {term, id: family[0].id, rows, groups, readings};
+}
+
+function fullEntry(term) {
+  return entry(byTerm.get(term).map(w => ({w, senses: allIds(w), refs: null})));
+}
+
+function heading(tag, {term, readings, rows}) {
+  const top = node('div', 'headword');
+  const tags = node('span', 'tags');
+  tags.append(...unique(rows.map(r => r.w.kind)).map(badge));
+  top.append(node(tag, '', term), node('span', 'pinyin', readings.join(' / ')), tags);
+  return top;
+}
+
+function label(group) {
+  if (group.members.length === 1) return group.name;
+  const usage = group.members[1].w.labels[group.members[1].i];
+  if (group.name.endsWith('）')) return group.name.slice(0, -1) + '，' + usage + '）';
+  return usage === '表' + group.name ? group.name : group.name + '（' + usage + '）';
+}
 
 function search() {
   const q = norm(input.value);
@@ -114,22 +177,36 @@ function search() {
     senses.sort((a, b) => a - b);
     rows.push({w, rank, senses, refs});
   }
-  return rows.sort((a, b) => a.rank - b.rank || collator.compare(a.w.term, b.w.term));
+  // Filter each original record first. Otherwise a matching lesson or reading
+  // could bring unrelated examples from the other part of speech into scope.
+  const matches = new Map();
+  for (const row of rows) {
+    const term = row.w.term;
+    if (!matches.has(term)) matches.set(term, {rank: row.rank, rows: []});
+    const hit = matches.get(term);
+    hit.rank = Math.min(hit.rank, row.rank);
+    hit.rows.push(row);
+  }
+  return [...matches.values()]
+    .sort((a, b) => a.rank - b.rank || collator.compare(a.rows[0].w.term, b.rows[0].w.term))
+    .map(hit => entry(hit.rows));
 }
 
-function card({w, senses}) {
+function card(item) {
+  const {id, groups} = item;
   const el = node('a', 'card');
-  el.href = '#word/' + w.id;
-  el.id = w.id;
-  const top = node('div', 'headword');
-  top.append(node('strong', '', w.term), node('span', 'pinyin', subset(w.readings, senses, ' / ')), badge(w.kind));
+  el.href = '#word/' + id;
+  el.id = id;
   const sub = node('div', 'summary');
-  check(senses.length > 0);
-  sub.append(node('span', 'pos', subset(w.pos, senses, '、')),
-    node('span', 'gloss', senses.map(i => w.labels[i]).join('；')));
-  el.append(top, sub);
+  const pos = unique(groups.map(g => g.pos));
+  const preview = groups.length === 1 ? [label(groups[0])] : groups.map(g => g.name);
+  const limit = preview.slice(0, 3).join('；').length > 17 ? 2 : 3;
+  if (pos.length === 1) sub.append(node('span', 'pos', pos[0]));
+  sub.append(node('span', 'gloss', preview.slice(0, limit).join('；')));
+  if (preview.length > limit) sub.append(node('span', 'extra', '另有 ' + (preview.length - limit) + ' 项'));
+  el.append(heading('strong', item), sub);
   el.addEventListener('click', () => {
-    state.focus = w.id;
+    state.focus = id;
     state.top = window.scrollY;
     history.replaceState({list: true, filters: listState()}, '');
   });
@@ -141,7 +218,7 @@ function renderList(more = false) {
   if (!words) return;
   if (!more) state.limit = 24;
   results = search();
-  $('#count').textContent = '共 ' + results.length + ' 个词条';
+  $('#count').textContent = '共 ' + results.length + ' 个词语';
   const area = $('#results');
   if (!results.length) {
     notice(area, '没有找到匹配的词语，请换个关键词或调整筛选。', reset, '清除所有筛选');
@@ -152,7 +229,7 @@ function renderList(more = false) {
   area.replaceChildren(grid);
   if (more) grid.children[state.limit - 24]?.focus();
   if (results.length > state.limit) {
-    area.append(button('查看更多词条', () => {
+    area.append(button('查看更多词语', () => {
       state.limit += 24;
       renderList(true);
     }, 'outline more'));
@@ -204,129 +281,181 @@ function catalog() {
   $('#catalog').disabled = false;
 }
 
-// Both indexes and every target span use the same final UTF-16 string.
-function quote(text, links) {
-  const p = node('p', 'quote');
-  const spans = links.flatMap(link => link.targetSpans.map(([start, end]) =>
-    ({start, end, sense: link.sense}))).sort((a, b) => a.start - b.start);
-  let cursor = 0;
-  for (const {start, end, sense} of spans) {
-    check(cursor <= start && start < end && end <= text.length);
-    const mark = node('mark', '', text.slice(start, end));
-    mark.dataset.sense = sense;
-    p.append(text.slice(cursor, start), mark);
-    cursor = end;
-  }
-  p.append(text.slice(cursor));
-  return p;
-}
-
-function example(item, links, data, term) {
-  const row = node('li', 'example');
-  const work = works[item.work];
-  row.append(node('div', 'source', bookTitle(work.title) + ' · ' + longBook(work.book)),
-    quote(item.sentence, links));
-  const captions = new Map();
-  for (const {sense, targetSpans, gloss} of links) {
-    const key = JSON.stringify([sense, gloss]);
-    if (!captions.has(key)) captions.set(key, {sense, gloss, positions: []});
-    const {positions} = captions.get(key);
-    for (const [start] of targetSpans) {
-      positions.push(item.sentence.slice(0, start).split(term).length);
+// A position in a specific work and sentence is the unit of deduplication.
+// One sentence can legitimately have two different uses of the same word.
+function collectExamples(item, details) {
+  const sentences = new Map();
+  const groups = item.groups.map(g => ({...g, examples: [], notes: new Set()}));
+  for (const group of groups) {
+    for (const {w, i, refs} of group.members) {
+      const data = details.get(w.id), sense = data.senses[i];
+      const notes = [sense.special, sense.standardUsage, sense.grammarFunction, sense.condition];
+      if (item.term === '乃' && sense.name === '表顺承') notes.push('常译为“于是”或“就”');
+      for (const note of notes) {
+        if (note && !label(group).includes(note)) group.notes.add(note);
+      }
+      for (const e of data.examples) {
+        if (refs && !refs.some(r => r.number === e.work && r.text === e.sentence && r.senses.includes(i))) continue;
+        for (const link of e.links) {
+          if (link.sense !== i) continue;
+          const key = JSON.stringify([e.work, e.sentence]);
+          if (!sentences.has(key)) sentences.set(key, {work: e.work, text: e.sentence, spans: new Map()});
+          const {spans} = sentences.get(key);
+          for (const [start, end] of link.targetSpans) {
+            if (!spans.has(start)) spans.set(start, {start, end, uses: []});
+            const span = spans.get(start);
+            check(span.end === end);
+            span.uses.push({group, kind: w.kind, name: sense.name, gloss: link.gloss});
+          }
+        }
+      }
     }
   }
-  for (const {sense, gloss, positions} of captions.values()) {
-    const name = data.senses[sense].name;
-    const number = item.sentence.split(term).length > 2
-      ? '第 ' + positions.join('、') + ' 个“' + term + '” · ' : '';
-    row.append(node('p', 'mapping', number + name));
-    if (gloss && gloss !== name) row.append(node('p', 'context', '语境理解　' + gloss));
+  for (const {work, text, spans} of sentences.values()) {
+    const byGroup = new Map();
+    for (const span of [...spans.values()].sort((a, b) => a.start - b.start)) {
+      // “亚夫乃传言开壁门” and two adjectival uses of 甚 have a separate
+      // grammatical annotation. Keep it beside the translation, only once.
+      const main = span.uses.find(u => u.kind === '实词') || span.uses[0];
+      if (!byGroup.has(main.group)) byGroup.set(main.group, []);
+      const notes = [];
+      if (main.gloss && main.gloss !== main.name) notes.push(main.gloss);
+      for (const u of span.uses) {
+        if (u.group !== main.group) {
+          notes.push(item.term === '乃' && u.name === '表顺承' ? '这里译为“才”，也表顺承' : u.name);
+        }
+      }
+      byGroup.get(main.group).push({...span, notes});
+    }
+    for (const [group, marks] of byGroup) group.examples.push({work, text, marks});
   }
+  return groups.filter(g => g.examples.length);
+}
+
+function example({work, text, marks}, term) {
+  const row = node('li', 'example');
+  const source = works[work];
+  const p = node('p', 'quote');
+  const foot = node('div', 'source', bookTitle(source.title) + ' · ' + source.book);
+  const first = marks[0].start, last = marks[marks.length - 1].end;
+  // Only shorten long paragraphs at sentence boundaries, retaining every
+  // highlighted occurrence. Offsets always refer to the unmodified original.
+  const stops = /[。！？；][”’」』]*/g;
+  let from = 0, to = text.length;
+  if (text.length > 70) {
+    for (const stop of text.matchAll(stops)) {
+      const end = stop.index + stop[0].length;
+      if (end <= first) from = end;
+      if (end >= last) { to = end; break; }
+    }
+    if (from < 8) from = 0;
+    if (to > text.length - 8) to = text.length;
+  }
+  function show(full) {
+    let cursor = full ? 0 : from;
+    p.replaceChildren(cursor ? '……' : '');
+    for (const {start, end} of marks) {
+      check(cursor <= start && start < end && end <= text.length);
+      p.append(text.slice(cursor, start), node('mark', '', text.slice(start, end)));
+      cursor = end;
+    }
+    p.append(text.slice(cursor, full ? text.length : to), !full && to < text.length ? '……' : '');
+  }
+  show(false);
+  if (from || to !== text.length) {
+    const toggle = button('展开原句', () => {
+      const full = toggle.getAttribute('aria-expanded') === 'false';
+      show(full);
+      toggle.setAttribute('aria-expanded', String(full));
+      toggle.textContent = full ? '收起原句' : '展开原句';
+    }, 'restore');
+    toggle.setAttribute('aria-expanded', 'false');
+    foot.append(toggle);
+  }
+  row.append(p);
+  const captions = new Map();
+  for (const {start, notes} of marks) {
+    const key = notes.join('，');
+    if (!captions.has(key)) captions.set(key, []);
+    captions.get(key).push(text.slice(0, start).split(term).length);
+  }
+  const multiple = text.split(term).length > 2;
+  for (const [note, positions] of captions) {
+    const prefix = multiple ? '第 ' + positions.join('、') + ' 个“' + term + '”' : '';
+    if (note || prefix) row.append(node('p', 'context',
+      [prefix, note && '语境理解　' + note].filter(Boolean).join(' · ')));
+  }
+  row.append(foot);
   return row;
 }
 
-function renderDetail(data, {w, refs, senses}) {
+function renderSense(group, number, item) {
+  const section = node('section', 'sense');
+  const title = node('h2', 'concept-name');
+  const meta = item.readings.length > 1 ? group.reading + ' · ' + group.pos : group.pos;
+  title.append(node('span', 'number', number), node('strong', '', label(group)),
+    node('span', 'meta', meta), node('span', 'hint', group.examples.length + ' 句'));
+  title.tabIndex = -1;
+  section.append(title);
+  if (group.notes.size) section.append(node('p', 'note', [...group.notes].join('，')));
+  const list = node('ol', 'examples');
+  list.append(...group.examples.slice(0, 2).map(e => example(e, item.term)));
+  section.append(list);
+  const more = group.examples.length - 2;
+  if (more > 0) {
+    const openText = '展开其余 ' + more + ' 句';
+    const toggle = button(openText, () => {
+      const expand = toggle.getAttribute('aria-expanded') === 'false';
+      if (expand) {
+        if (list.children.length === 2) {
+          list.append(...group.examples.slice(2).map(e => example(e, item.term)));
+        }
+        for (const row of [...list.children].slice(2)) row.hidden = false;
+        list.children[2].tabIndex = -1;
+        list.children[2].focus({preventScroll: true});
+        list.children[2].scrollIntoView({block: 'nearest'});
+      } else {
+        for (const row of [...list.children].slice(2)) row.hidden = true;
+        toggle.scrollIntoView({block: 'nearest'});
+      }
+      toggle.setAttribute('aria-expanded', String(expand));
+      toggle.textContent = expand ? '收起例句' : openText;
+    }, 'expand');
+    toggle.setAttribute('aria-expanded', 'false');
+    section.append(toggle);
+  }
+  return section;
+}
+
+function renderDetail(item, details) {
   const area = $('#content');
-  const virtual = w.kind === '虚词';
-  const heading = node('div', 'headword');
-  heading.append(node('h1', '', w.term), node('span', 'pinyin', subset(w.readings, senses, ' / ')), badge(w.kind));
-  area.replaceChildren(heading);
-  document.title = w.term + ' · ' + HOME;
-  check(data.senses.length > 0 && data.examples.length > 0);
-  area.append(node('p', 'parts', subset(w.pos, senses, '、')));
-  const available = refs ? data.examples.filter(e =>
-    refs.some(r => r.number === e.work && r.text === e.sentence)) : data.examples;
-  const scoped = refs || senses.length < data.senses.length;
+  const groups = collectExamples(item, details);
+  check(groups.length > 0);
+  document.title = item.term + ' · ' + HOME;
+  area.replaceChildren(heading('h1', item));
+  const scoped = item.rows.length < byTerm.get(item.term).length ||
+    item.rows.some(({w, refs, senses}) => refs || senses.length < w.labels.length);
   if (scoped) {
     const line = node('div', 'scope');
-    const desc = input.value.trim() || longBook(book.value);
-    line.append(node('span', '', '当前范围 · ' + desc),
-      button('查看完整词条', () => {
-        renderDetail(data, {w, refs: null, senses: allIds(w)});
-        area.focus();
-      }));
+    const filters = [state.kind === '全部' ? '' : state.kind, book.value, input.value.trim()];
+    line.append(node('span', '', '当前范围 · ' + filters.filter(Boolean).join(' · ')),
+      button('查看完整词条', () => route(true)));
     area.append(line);
   }
-  const concepts = node('section', 'concepts');
-  concepts.append(node('h2', '', virtual ? '标准用法' : '标准义项'));
-  const examples = node('section', 'examples');
-  const examplesTitle = node('h2', '', '教材例句');
-  examplesTitle.setAttribute('aria-live', 'polite');
-  const list = node('ol');
-  const more = button('查看更多例句', () => showExamples(limit + 12), 'outline more');
-  examples.append(examplesTitle, list, more);
-  let filter = null, limit;
-  const choices = [];
-  for (const i of senses) {
-    const sense = data.senses[i];
-    const line = button('', () => {
-      filter = filter === i ? null : i;
-      showExamples(12);
-    }, 'concept');
-    const main = node('span', 'concept-name');
-    main.append(node('span', 'number', String(choices.length + 1).padStart(2, '0')),
-      node('strong', '', sense.name), node('span', 'meta', sense.reading + ' · ' + sense.pos));
-    line.append(main);
-    if (virtual) {
-      const notes = [...new Set([sense.standardUsage, sense.grammarFunction])];
-      line.append(node('span', 'note', '语法功能　' + notes.join('；')));
-      if (sense.condition) line.append(node('span', 'note', '适用条件　' + sense.condition));
-    } else if (sense.special) line.append(node('span', 'note', sense.special));
-    choices.push([i, line]);
-    concepts.append(line);
-  }
-  if (choices.length > 1) {
-    concepts.querySelector('h2').append(node('span', 'hint', '点选可筛选例句'));
-  } else choices[0][1].disabled = true;
-
-  function showExamples(n) {
-    limit = n;
-    for (const [i, el] of choices) el.setAttribute('aria-pressed', String(i === filter));
-    const selected = [];
-    for (const e of available) {
-      const links = e.links.filter(l => filter === null ? senses.includes(l.sense) : filter === l.sense);
-      if (links.length) selected.push([e, links]);
+  const nav = node('nav', 'sense-nav');
+  nav.setAttribute('aria-label', '跳转到义项');
+  if (groups.length >= 4) area.append(nav);
+  groups.forEach((group, i) => {
+    const number = String(i + 1).padStart(2, '0');
+    const section = renderSense(group, number, item);
+    if (groups.length >= 4) {
+      nav.append(button(number + ' ' + group.name, () => {
+        section.firstChild.focus({preventScroll: true});
+        section.scrollIntoView({block: 'start'});
+      }));
     }
-    list.replaceChildren(...selected.slice(0, n).map(([e, links]) => example(e, links, data, w.term)));
-    examplesTitle.replaceChildren('教材例句', node('span', 'hint', selected.length + ' 句'));
-    if (filter !== null) {
-      examplesTitle.append(button('显示全部例句', () => {
-        filter = null;
-        showExamples(12);
-        choices[0][1].focus();
-      }, 'restore'));
-    }
-    if (!selected.length) list.append(node('li', 'muted', '当前筛选范围没有匹配的例句。'));
-    more.hidden = selected.length <= n;
-    if (n > 12) {
-      const first = list.children[n - 12];
-      first.tabIndex = -1;
-      first.focus();
-    }
-  }
-
-  showExamples(12);
-  area.append(concepts, examples);
+    area.append(section);
+  });
 }
 
 function listState() {
@@ -348,7 +477,28 @@ function restoreList() {
   }
 }
 
-async function route() {
+async function loadDetail(w) {
+  const {id} = w;
+  if (cache.has(id)) return cache.get(id);
+  const d = await getData('data/details/' + id + '.json', version);
+  const forms = new Set(w.kind === '虚词' ? [w.term] : [w.term, ...w.aliases]);
+  check(d.id === id && Array.isArray(d.senses) && d.senses.length > 0 &&
+    d.senses.length === w.labels.length && Array.isArray(d.examples) && d.examples.length > 0 &&
+    d.examples.length === w.refs.length &&
+    d.examples.every(e => works[e.work] && e.links?.length &&
+      w.refs.some(r => r.number === e.work && r.text === e.sentence &&
+        r.senses.every(i => e.links.some(l => l.sense === i)) &&
+        e.links.every(l => r.senses.includes(l.sense))) &&
+      e.links.every(l => Number.isInteger(l.sense) && l.sense >= 0 &&
+        l.sense < d.senses.length && Array.isArray(l.targetSpans) && l.targetSpans.length > 0 &&
+        l.targetSpans.every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) &&
+          0 <= a && a < b && b <= e.sentence.length && forms.has(e.sentence.slice(a, b))))) &&
+    d.senses.every((s, i) => s.name === w.labels[i] && d.examples.some(e => e.links.some(l => l.sense === i))));
+  if (d.version === version) cache.set(id, d);
+  return d;
+}
+
+async function route(full = false) {
   const request = ++routeId;
   const id = location.hash.match(/^#word\/([cf][a-f0-9]{12})$/)?.[1];
   const detail = location.hash.startsWith('#word/');
@@ -374,23 +524,12 @@ async function route() {
   const w = words.find(x => x.id === id);
   if (!w) return notice(area, '没有找到这个词条，请返回列表重新查找。');
   try {
-    const d = cache.get(id) || await getData('data/details/' + id + '.json', version);
+    // Either original ID (including links from the quiz) opens the same word.
+    const scoped = !full && history.state?.filters && results.find(r => r.term === w.term);
+    const item = scoped || fullEntry(w.term);
+    const records = await Promise.all(item.rows.map(r => loadDetail(r.w)));
     if (routeId !== request) return;
-    const forms = new Set(w.kind === '虚词' ? [w.term] : [w.term, ...w.aliases]);
-    check(d.id === id && Array.isArray(d.senses) && d.senses.length > 0 &&
-      d.senses.length === w.labels.length && Array.isArray(d.examples) && d.examples.length > 0 &&
-      d.examples.length === w.refs.length &&
-      d.examples.every(e => works[e.work] && e.links?.length &&
-        w.refs.some(r => r.number === e.work && r.text === e.sentence &&
-          r.senses.every(i => e.links.some(l => l.sense === i)) &&
-          e.links.every(l => r.senses.includes(l.sense))) &&
-        e.links.every(l => Number.isInteger(l.sense) && l.sense >= 0 &&
-          l.sense < d.senses.length && Array.isArray(l.targetSpans) && l.targetSpans.length > 0 &&
-          l.targetSpans.every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) &&
-            0 <= a && a < b && b <= e.sentence.length && forms.has(e.sentence.slice(a, b))))) &&
-      d.senses.every((s, i) => s.name === w.labels[i] && d.examples.some(e => e.links.some(l => l.sense === i))));
-    renderDetail(d, results.find(r => r.w === w) || {w, refs: null, senses: allIds(w)});
-    cache.set(id, d);
+    renderDetail(item, new Map(records.map(d => [d.id, d])));
     area.focus({preventScroll: true});
   } catch (error) {
     if (routeId === request) notice(area, error.message, init);
@@ -406,6 +545,7 @@ async function init() {
   $('#catalog').disabled = true;
   words = null;
   cache.clear();
+  byTerm.clear();
   try {
     const m = await getData('data/manifest.json');
     check(m.schema === 2 && /^[a-f0-9]{20}$/.test(m.version)
@@ -424,6 +564,8 @@ async function init() {
       w.refs = [];
       w.gloss = w.labels.map((name, i) => [name, ...w.keywords[i]].map(norm));
       byId.set(w.id, w);
+      if (!byTerm.has(w.term)) byTerm.set(w.term, []);
+      byTerm.get(w.term).push(w);
     }
     works.forEach((work, number) => {
       const title = norm(work.title);
@@ -479,5 +621,5 @@ $('#back').addEventListener('click', () => {
     input.focus();
   }
 });
-window.addEventListener('hashchange', route);
+window.addEventListener('hashchange', () => route());
 init();

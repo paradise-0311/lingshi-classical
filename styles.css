@@ -94,7 +94,8 @@ select {
   border: 1px solid var(--ls-line); background: var(--ls-surface); border-radius: 8px;
 }
 .card:hover { border-color: var(--ls-accent); background: white; }
-.headword { gap: 14px; }
+.headword { gap: 6px 12px; flex-wrap: wrap; }
+.tags { display: flex; gap: 6px; margin-left: auto; }
 .headword strong { font-size: 31px; line-height: 1.3; }
 .pinyin { font-size: 16px; color: var(--ls-muted); }
 .tag {
@@ -104,7 +105,9 @@ select {
 .virtual { background: #e6eee5; color: #385d4c; }
 .summary { margin-top: 12px; font-size: 15px; color: var(--ls-muted); }
 .summary .pos { flex: 0 0 auto; max-width: 48%; font-size: 14px; }
-.summary .gloss { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--ls-line); color: var(--ls-ink); }
+.summary .gloss { color: var(--ls-ink); }
+.summary .pos + .gloss { margin-left: 12px; padding-left: 12px; border-left: 1px solid var(--ls-line); }
+.summary .extra { flex: none; margin-left: auto; padding-left: 8px; font-size: 13px; white-space: nowrap; }
 .summary span { min-width: 0; overflow-wrap: anywhere; line-height: 1.45; }
 .notice { text-align: center; color: var(--ls-muted); padding: 48px 8px; }
 .outline { border: 1px solid #a5b7b9; border-radius: 6px; padding: 0 24px; margin: 20px auto 0; color: var(--ls-accent); }
@@ -122,31 +125,39 @@ dialog::backdrop { background: #152b3970; }
 #content { overflow-wrap: anywhere; }
 #content .headword { margin: 18px 0 6px; }
 #content h1 { font-size: 46px; }
-#content .tag { margin: 0; }
+#content .tags { margin-left: 4px; }
 #content .pinyin { font-size: 19px; }
-.parts, .muted, .hint, .source, .meta { color: var(--ls-muted); }
+.muted, .hint, .source, .meta { color: var(--ls-muted); }
 .scope { margin-top: 14px; justify-content: space-between; gap: 8px; font-size: 15px; }
 .scope button { flex: none; }
-#content section { margin-top: 30px; }
+#content .sense { margin-top: 24px; padding-top: 21px; border-top: 1px solid #c8d2d0; scroll-margin-top: 14px; }
 h2 { font-size: 23px; line-height: 1.45; }
-#content h2 { display: flex; align-items: center; min-height: 48px; gap: 16px; padding-bottom: 8px; border-bottom: 1px solid var(--ls-line); }
-.hint { font: 14px var(--sans); }
-.concept { display: block; width: 100%; padding: 17px 10px; border-bottom: 1px solid var(--ls-line); text-align: left; }
-.concept:not(:disabled):hover { background: var(--ls-surface); }
-.concept[aria-pressed=true] { background: #e2ebe9; }
-.concept-name { gap: 8px 14px; flex-wrap: wrap; }
-.concept strong { font-size: 19px; }
-.number { font-size: 14px; color: var(--ls-accent); min-width: 20px; }
-.note, .meta, .source { font-size: 14px; }
-.note { display: block; padding-left: 34px; color: var(--ls-muted); margin-top: 4px; }
-.restore { margin-left: auto; font: 14px var(--sans); }
+.sense-nav { display: flex; flex-wrap: wrap; gap: 0 22px; margin-top: 10px; }
+.sense-nav button, .expand { color: var(--ls-accent); font-size: 14px; text-align: left; }
+.sense-nav button:hover, .expand:hover { text-decoration: underline; text-underline-offset: 4px; }
+#content .sense-nav + .sense { margin-top: 10px; }
+.concept-name { position: relative; padding-left: 38px; gap: 4px 14px; flex-wrap: wrap; }
+.number { position: absolute; left: 0; top: 5px; font: 18px/1.35 Georgia, serif; color: var(--ls-accent); }
+.hint, .meta { font: 14px/1.6 var(--sans); }
+.hint { margin-left: auto; white-space: nowrap; }
+.note, .source { font-size: 14px; }
+.note { padding-left: 38px; color: var(--ls-muted); margin-top: 4px; }
+.restore { margin-left: auto; font: 14px var(--sans); flex: none; }
 ol { padding: 0; list-style: none; }
-li.muted { padding: 24px 0; }
-.example { border-bottom: 1px solid var(--ls-line); padding: 23px 0; scroll-margin-top: 16px; }
-.quote { margin: 8px 0 10px; font: 21px/1.9 var(--song); color: #172f3c; }
+.examples { margin: 14px 0 0 38px; }
+.example { padding: 12px 18px; border-left: 3px solid #cfdbd8; background: var(--ls-surface); scroll-margin: 16px; }
+.example + .example { margin-top: 9px; }
+.example .source { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
+.example .source:has(button) { margin-block: -4px -8px; }
+.quote { font: 21px/1.8 var(--song); color: #172f3c; }
 mark { background: #f4e6bd; box-shadow: inset 0 -2px #d4b464; color: inherit; font-weight: 600; }
-.mapping, .context { font-size: 15px; color: var(--ls-accent); line-height: 1.85; }
-.context { margin-top: 4px; color: var(--ls-muted); }
+.context { margin-top: 2px; font-size: 15px; color: var(--ls-accent); line-height: 1.75; }
+.expand { margin: 3px 0 -10px 38px; }
+.expand::after {
+  content: ''; display: inline-block; height: 6px; width: 6px; margin: 0 3px 3px 10px;
+  border-right: 1.5px solid; border-bottom: 1.5px solid; transform: rotate(45deg);
+}
+.expand[aria-expanded=true]::after { transform: rotate(225deg); margin-bottom: 0; }
 @media (max-width: 899px) {
   .bar { height: 55px; }
   .logo { font-size: 18px; gap: 6px; }
@@ -179,7 +190,7 @@ mark { background: #f4e6bd; box-shadow: inset 0 -2px #d4b464; color: inherit; fo
   select { height: 44px; padding-left: 10px; }
   .grid { grid-template-columns: minmax(0, 1fr); gap: 10px; }
   .card { padding: 13px 16px 15px; }
-  .headword { gap: 11px; }
+  .headword { gap: 4px 10px; }
   .headword strong { font-size: 27px; }
   .summary { margin-top: 8px; }
   .pinyin { font-size: 15px; }
@@ -189,14 +200,17 @@ mark { background: #f4e6bd; box-shadow: inset 0 -2px #d4b464; color: inherit; fo
   #reader { margin-top: 10px; }
   #content .headword { margin-top: 12px; flex-wrap: wrap; }
   #content h1 { font-size: 37px; }
-  #content h2 { gap: 10px; min-height: 42px; }
   h2 { font-size: 20px; }
-  #content section { margin-top: 22px; }
-  .concept { padding-inline: 4px; }
-  .concept-name { gap: 6px 9px; }
-  .concept strong { font-size: 18px; }
+  #content .sense { margin-top: 20px; padding-top: 17px; }
+  .concept-name { gap: 3px 10px; padding-left: 29px; }
+  .number { top: 4px; font-size: 16px; }
   .note { padding-left: 29px; }
-  .example { padding: 19px 0; }
+  .examples { margin: 12px 0 0; }
+  .example { padding: 10px 13px; }
+  .example .source, .meta, .hint { font-size: 13px; }
+  .context { font-size: 14px; }
+  .expand { display: block; margin-inline: auto; }
+  .sense-nav { column-gap: 15px; }
   .quote { font-size: 19px; }
 }
 @media (max-width: 359px) {

@@ -1,5 +1,5 @@
-import {hashes} from './quiz-integrity.js';
-import {answer, begin, candidates, check, draw, examLabels, fresh, makeBank, modes, next, restore, storageKey} from './quiz-core.js';
+import {hashes} from './quiz-integrity.js?v=1125r1';
+import {answer, begin, candidates, check, draw, examLabels, fresh, makeBank, modes, next, progress, restore, storageKey} from './quiz-core.js?v=1125r1';
 
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
@@ -57,19 +57,41 @@ function temporaryMode() {
   message(temporary);
 }
 
-function save() {
-  if (memory) return true;
+// localStorage has no transaction across keys. Stage and validate both
+// snapshots, then roll the backup back if the primary write is rejected.
+function writeSnapshots(primary, backup, oldBackup) {
+  if (localStorage.getItem(storageKey) !== previous || localStorage.getItem(backupKey) !== oldBackup) {
+    loadRecord('另一页面更新了进度，已载入最新记录。');
+    return false;
+  }
+  const rotate = backup !== oldBackup;
+  if (rotate) localStorage.setItem(backupKey, backup);
   try {
     if (localStorage.getItem(storageKey) !== previous) {
       loadRecord('另一页面更新了进度，已载入最新记录。');
       return false;
     }
-    if (previous !== null) localStorage.setItem(backupKey, previous);
-    const nextRaw = JSON.stringify(state);
-    localStorage.setItem(storageKey, nextRaw);
-    previous = nextRaw;
-  } catch { temporaryMode(); }
-  return true;
+    if (primary !== previous) localStorage.setItem(storageKey, primary);
+    previous = primary;
+    return true;
+  } catch (error) {
+    if (rotate && localStorage.getItem(backupKey) === backup) {
+      if (oldBackup === null) localStorage.removeItem(backupKey);
+      else localStorage.setItem(backupKey, oldBackup);
+    }
+    throw error;
+  }
+}
+
+function save() {
+  if (memory) return true;
+  try {
+    const backup = localStorage.getItem(backupKey);
+    return writeSnapshots(JSON.stringify(state), previous ?? backup, backup);
+  } catch {
+    temporaryMode();
+    return true;
+  }
 }
 
 function clearRecord() {
@@ -104,8 +126,8 @@ function repair() {
         loadRecord('记录已更新，已重新读取。');
         return;
       }
-      const raw = JSON.stringify(backup);
-      localStorage.setItem(storageKey, raw);
+      const raw = snapshot(backupRaw).raw;
+      if (!writeSnapshots(raw, raw, backupRaw)) return;
       loadRecord('已恢复上次进度。');
     } catch { message('恢复失败，可先使用临时练习。'); }
   }));
@@ -114,16 +136,11 @@ function repair() {
   show(box);
 }
 
-function migrateBackup() {
-  // Validate the backup independently. Never rotate a failed primary into it.
-  try {
-    const raw = localStorage.getItem(backupKey);
-    if (!raw || JSON.parse(raw).version === bank.version) return;
-    const migrated = restore(raw, bank);
-    if (localStorage.getItem(backupKey) === raw && localStorage.getItem(storageKey) === previous) {
-      localStorage.setItem(backupKey, JSON.stringify(migrated));
-    }
-  } catch { /* Leave an unreadable or unwritable backup untouched. */ }
+function snapshot(raw) {
+  const value = restore(raw, bank);
+  if (JSON.parse(raw).version === bank.version) return {raw, value};
+  const migrated = JSON.stringify(value);
+  return {raw: migrated, value: restore(migrated, bank)};
 }
 
 function loadRecord(info = '') {
@@ -133,25 +150,44 @@ function loadRecord(info = '') {
   try { previous = localStorage.getItem(storageKey); }
   catch { temporaryMode(); }
   if (!memory) {
+    let primary;
     try {
-      if (previous === null) {
-        if (localStorage.getItem(backupKey) !== null) return repair();
-      } else {
-        const restored = restore(previous, bank);
-        if (JSON.parse(previous).version !== bank.version) {
-          // A migration is a single validated write. Normal save() rotates the
-          // backup, which would destroy the independent fallback on failure.
-          const raw = JSON.stringify(restored);
-          check(localStorage.getItem(storageKey) === previous);
-          localStorage.setItem(storageKey, raw);
-          previous = raw;
-          message('题库已更新。保留累计成绩、设置和有效记录，旧轮次已结束。考查标准变化的题目可重新练习。');
+      primary = previous === null ? null : snapshot(previous);
+    } catch { return repair(); }
+    try {
+      const oldBackup = localStorage.getItem(backupKey);
+      if (!primary && oldBackup !== null) return repair();
+      if (primary) {
+        state = primary.value;
+        let backup = null;
+        if (oldBackup !== null) {
+          try { backup = snapshot(oldBackup).raw; }
+          catch {
+            memory = true;
+            message('备份无法读取。原记录已保留，本页暂不保存进度。');
+            $('#warning').append(button('用有效记录重建备份', () => {
+              confirmAction('重建备份', '将用开始临时练习前的有效记录替换损坏的备份，临时练习进度将丢失。', () => {
+                try {
+                  memory = false;
+                  if (writeSnapshots(primary.raw, primary.raw, oldBackup)) loadRecord('已重建备份。');
+                } catch { temporaryMode(); }
+              });
+            }, 'link'));
+            if (state.round) question();
+            else settings();
+            return;
+          }
         }
-        state = restored;
-        migrateBackup();
+        const upgraded = primary.raw !== previous;
+        if (upgraded || backup !== oldBackup) {
+          if (!writeSnapshots(primary.raw, backup, oldBackup)) return;
+          if (upgraded) message('题库已更新，旧轮次已结束。累计成绩、设置和有效题目记录已保留。');
+        }
       }
+    } catch {
+      memory = true;
+      message('无法安全更新学习记录和备份。已保留原记录，本页暂时练习，进度不会保存。请重新加载后再试。');
     }
-    catch { return repair(); }
   }
   if (state.round) question();
   else settings();
@@ -190,7 +226,7 @@ function settings() {
   const sizes = stage.querySelectorAll('#amount button');
   for (const b of modeButtons) b.onclick = () => { f.mode = b.dataset.mode; update(); };
   for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
-  let batch;
+  let batch, poolSize;
   for (const b of sizes) b.onclick = () => { f.count = Number(b.dataset.size); displayCount(); };
   $('#start').onclick = () => launch(batch.slice(0, f.count));
   $('#review').onclick = () => launch(reviewPicks(), true);
@@ -198,27 +234,35 @@ function settings() {
     for (const b of modeButtons) b.setAttribute('aria-pressed', b.dataset.mode === f.mode);
     for (const b of kinds) b.setAttribute('aria-pressed', b.textContent === f.kind);
     $('#kind').hidden = f.mode !== 'single';
+    const cross = f.mode === 'meaning';
+    workSelect.disabled = cross;
+    workSelect.parentElement.hidden = cross;
+    $('.sources').classList.toggle('cross', cross);
     const note = $('#scope-note');
-    note.hidden = f.mode === 'single';
-    note.textContent = f.mode === 'meaning' ? '实词专练 · 比较不同课文中的同一个词。' : '虚词专练 · 按题干比较意义或用法。“其”和“之”只比较用法。';
-    batch = draw(candidates(bank, f), 30);
+    note.hidden = false;
+    note.textContent = cross ? '每题对照两篇课文中的同一个实词，按册次选范围。' :
+      f.mode === 'usage' ? '比较两句中虚词的意义或用法。“其”和“之”只比较用法。' :
+      '读教材原句，判断高亮词的意思或用法。';
+    const pool = candidates(bank, f);
+    poolSize = pool.length;
+    batch = draw(pool, 30);
     displayCount();
   }
   function displayCount() {
     const n = batch.length, actual = Math.min(n, f.count);
     for (const b of sizes) {
       const size = Number(b.dataset.size);
-      b.disabled = n <= size - 10;
-      b.textContent = (b.disabled ? size : Math.min(n, size)) + ' 题';
-      b.setAttribute('aria-pressed', !b.disabled && Math.min(n, size) === actual);
+      b.setAttribute('aria-pressed', size === f.count);
     }
     const tip = $('#available');
-    tip.textContent = n < f.count ? '原句不重复，本轮可练 ' + actual + ' 题。' : '每轮不重复使用同一句原文。';
-    if (f.work !== '' && f.mode === 'meaning') {
-      tip.textContent = '跨篇比较至少需要两篇课文。';
-      tip.append(button('改为全部课文', () => { f.work = ''; workList(); update(); }, 'link'));
-    } else if (!n) {
-      tip.textContent = '当前范围没有可用题目，请调整课文或训练类型。';
+    tip.textContent = '可选 ' + poolSize.toLocaleString('zh-CN') + ' 题 · 本轮 ' + actual + ' 题 · 原句不重复';
+    if (!n) {
+      tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
+      tip.append(button('查看全部册次', () => {
+        f.book = f.work = bookSelect.value = '';
+        workList();
+        update();
+      }, 'link'));
     }
     $('#start').disabled = !n;
     $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
@@ -232,23 +276,93 @@ function settings() {
 }
 
 function historyPage() {
-  const s = state;
-  const page = el('section', undefined, 'panel report');
-  page.append(el('h1', '学习记录'));
+  const s = state, {kinds, training, words} = progress(s, bank);
+  const heading = el('div', undefined, 'heading');
+  heading.append(el('h1', '学习记录'), button('返回练习设置', settings, 'link'));
+  const page = el('section', undefined, 'history');
+  const summary = el('div', undefined, 'panel summary-stats');
   const stats = el('dl');
+  const rate = s.answered ? Number((s.correct * 100 / s.answered).toFixed(1)) + '%' : '—';
   for (const [name, value] of [
-    ['完成练习', s.completed + ' 次'], ['累计答题', s.answered], ['客观题答对', s.correct],
-    ['已掌握题目', s.mastered.length], ['待重练', s.wrong.length]
+    ['完成练习', s.completed + ' 次'], ['累计答题', s.answered], ['累计正确', s.correct],
+    ['累计正确率', rate], ['已掌握题目', s.mastered.length], ['待重练题目', s.wrong.length]
   ]) {
     const cell = el('div');
     cell.append(el('dt', name), el('dd', value));
     stats.append(cell);
   }
-  page.append(stats, el('p', '最近练习　' + (s.last ? new Date(s.last).toLocaleString('zh-CN') : '暂无记录')),
-    el('p', '所有练习均为选择题。学习记录仅保存在本浏览器。', 'muted'));
-  const picks = reviewPicks();
-  if (picks.length) page.append(button('错题重练 · ' + picks.length + ' 题', () => launch(picks, true)));
-  page.append(button('返回练习设置', settings, 'light'), button('清除学习记录', clearRecord, 'link'));
+  const bar = el('div', undefined, 'review-line');
+  bar.append(el('p', s.last ? '最近练习　' + new Date(s.last).toLocaleString('zh-CN') : '还没有作答记录。', 'muted'));
+  if (s.wrong.length) {
+    const review = button('全部错题重练', () => launch(reviewPicks(), true));
+    review.id = 'review-all';
+    bar.append(review);
+  }
+  summary.append(stats, bar);
+  page.append(heading, summary);
+  if (words.length) {
+    page.append(el('h2', '当前题目状态'),
+      el('p', '每题只计最近一次对错，重练答对后移入已掌握。每轮最多 ' + s.settings.count + ' 题，同一句原文只出现一次。', 'muted'));
+    const groups = el('div', undefined, 'progress-groups');
+    function breakdown(scope, title, rows) {
+      const table = el('table', undefined, 'breakdown');
+      table.dataset.group = scope;
+      table.append(el('caption', title));
+      const header = table.createTHead().insertRow();
+      for (const label of [title, '已掌握', '待重练', '操作']) {
+        const th = el('th', label);
+        th.scope = 'col';
+        header.append(th);
+      }
+      const body = table.createTBody();
+      for (const {key, mastered, wrong} of rows) {
+        const tr = body.insertRow();
+        tr.dataset.key = key;
+        const label = scope === 'mode' ? modes[key] : key;
+        const th = el('th', label);
+        th.scope = 'row';
+        tr.append(th);
+        tr.insertCell().textContent = mastered;
+        tr.insertCell().textContent = wrong.length;
+        const action = tr.insertCell();
+        if (wrong.length) {
+          const retry = button('重练', () => launch(draw(wrong, s.settings.count), true), 'link');
+          retry.setAttribute('aria-label', '重练“' + label + '”的错题');
+          action.append(retry);
+        } else action.textContent = '—';
+      }
+      return table;
+    }
+    const rows = (map, keys) => keys.map(key => map.get(key) || {key, wrong: [], mastered: 0});
+    groups.append(breakdown('kind', '词语类型', rows(kinds, ['实词', '虚词'])),
+      breakdown('mode', '训练模式', rows(training, Object.keys(modes))));
+    const wordTable = breakdown('word', '词语', words);
+    const tools = el('div', undefined, 'word-tools');
+    tools.append(el('h2', '按词语查看'));
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = '查找练过的词';
+    search.setAttribute('aria-label', search.placeholder);
+    const empty = el('p', '没有符合条件的词语。', 'muted');
+    empty.hidden = true;
+    search.oninput = () => {
+      let any = false;
+      for (const row of wordTable.tBodies[0].rows) {
+        row.hidden = !row.dataset.key.includes(search.value.trim());
+        if (!row.hidden) any = true;
+      }
+      empty.hidden = any;
+    };
+    tools.append(search);
+    page.append(groups, tools, el('p', '同一词语的实词题和虚词题合计，待重练多的排在前面。', 'muted'), wordTable, empty);
+  } else {
+    page.append(el('p', s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，这里会按词语类型、训练模式和词语列出练习情况。', 'muted'),
+      button('去练习', settings, 'light'));
+  }
+  const foot = el('div', undefined, 'review-line');
+  foot.append(el('p', memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。', 'muted'),
+    button('清除学习记录', clearRecord, 'link'));
+  page.append(foot);
   show(page);
 }
 
@@ -258,6 +372,7 @@ function renderQuote(part, index, pair) {
   const source = el('div', undefined, 'source');
   if (pair) source.append(el('b', index ? '乙' : '甲'));
   source.append(title(name) + ' · ' + grade(book));
+  if (part.spans.length > 1) source.append(el('span', '高亮 ' + part.spans.length + ' 处', 'mark-count'));
   const p = el('p', undefined, 'quote');
   let cursor = 0;
   for (const [a, b] of part.spans) {
@@ -271,10 +386,8 @@ function renderQuote(part, index, pair) {
   return box;
 }
 
-const virtualLabels = {"引出共同参与的对象":"和、同（引出共同参与者）","表并列":"和、并且","表递进":"而且、并且","表将要":"将要、快要","表被动":"被","引出对象":"对、向（引出对象）","引出受益对象":"替、给（表示受益）","表顺承":"然后、接着","表时间限止":"才","人称或指示代词":"指代前文的人或事物","结构助词，的":"的","用于主谓之间，取消句子独立性":"不译（用于主谓之间）","宾语前置的标志":"不译（标示宾语前置）","补足音节":"不译（补足音节）","表感叹":"多么、真是","引出处所或时间":"在……地方或时候","引出起点或来源":"从……（表示起点或来源）","引出趋向":"到……、向……","表原因":"因为、由于","表凭借":"凭、靠","引出工具、方式":"用、拿（表示工具或方式）","表目的":"来、为了","引出身份":"以……的身份","引出处置对象":"把（引出对象）","引出询问、告知等内容":"引出询问、告知或托付的内容","表范围限止":"只、仅","询问事物":"什么、哪件事","询问原因或方式":"为什么、怎么","人称或反身代词":"指代前文的人或事物","指示代词":"这、那","指代其中的一部分":"其中的","表反问":"怎么、难道","表转折":"但是、却","表凭借、顺随":"凭借、顺着","表程度":"很、非常","表反问，怎么":"怎么、难道","表因果":"因此、所以","表已然":"已经","同又，连接整数和零数":"又（连接整数与零数）","表必要":"必须、需要","句末限止语气":"罢了、而已","表时间":"曾经","表承接":"然后、接着","表重复":"又、再","表频率":"常常、总是","表共同":"一起、共同","兼词，指处所":"在这里、到那里","句末语气词":"句末语气（通常不译）","询问处所或方式":"哪里、怎么","表示状态的词尾":"……的样子","表解释":"原来、就是","表推测":"大概、恐怕","表假设":"如果、假如","表让步":"虽然、即使","兼词，之于":"之于","表假设让步":"即使、纵然","引出处所范围":"在……范围内","反身代词":"自己","承上解说":"至于、说到","表修饰":"连接修饰语与动作","引出来源或起点":"从（引出来源或起点）"};
 function displaySense(w, sense) {
-  const label = w.labels[sense];
-  return w.kind === '虚词' ? (virtualLabels[label] || label) : label;
+  return w.labels[sense];
 }
 
 function option(q, value) {
@@ -388,31 +501,23 @@ function feedback(q, value) {
   box.hidden = false;
   box.className = ok ? 'right' : 'wrong';
   box.append(el('h2', ok ? '回答正确' : '回答错误'),
-    el('p', '正确答案：' + correct, 'definition'));
+    el('p', '正确答案：' + correct, 'definition'), el('h3', '语境解析'));
 
-  const rows = q.parts.map(part => {
-    const {w, sense, examUsageKey, explanation, semantic} = part;
-    // Only comparisons need two separate definitions. A single already has its answer.
-    let label = correct;
-    if (pair) {
-      label = examUsageKey ? examLabels[examUsageKey] :
-        explanation ? semantic : displaySense(w, sense);
-    }
-    let reason = usageHint(part);
-    if (!reason && w.kind === '实词') reason = wordHint(part);
-    if (!pair && w.term === '以') reason = yiHint(part, correct);
-    if (reason && sameFeedbackText(reason, label)) reason = '';
-    return {label, reason};
-  });
-  const shared = pair && rows[0].reason && rows[0].reason === rows[1].reason;
-  rows.forEach(({label, reason}, i) => {
+  q.parts.forEach((part, i) => {
+    const {w, sense, examUsageKey, semantic, explanation} = part;
+    const label = examUsageKey ? examLabels[examUsageKey] :
+      explanation ? semantic : displaySense(w, sense);
     if (pair) box.append(el('p', (i ? '乙句　' : '甲句　') + label, 'definition'));
-    if (reason && !shared) box.append(el('p', reason, 'usage-reason'));
+    let reason = part.reason || usageHint(part);
+    if (!reason && w.kind === '实词') reason = wordHint(part);
+    if (!reason && !pair && w.term === '以') reason = yiHint(part, correct);
+    if (reason && sameFeedbackText(reason, pair ? label : correct)) reason = '';
+    box.append(el('p', reason || '这句的解析待核对，可查看词语详情中的教材例句。', 'usage-reason'));
   });
-  if (shared) box.append(el('p', '共同依据　' + rows[0].reason, 'usage-reason'));
+  if (pair) box.append(el('p', '结论　两句' + correct + '。', 'conclusion'));
   const footer = el('div', undefined, 'feedback-footer');
   if (!ok) footer.append(el('span', '已加入错题重练'));
-  const a = el('a', '查看“' + q.w.term + '”详情', 'link');
+  const a = el('a', '查看“' + q.w.term + '”的词语详情 →', 'link');
   a.href = './#word/' + q.w.id;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -459,7 +564,7 @@ function question(afterAction = false) {
   } else if (pair) {
     $('#prompt').textContent = virtual
       ? '两处虚词' + term + '在句中的意义是否相同？'
-      : '两处加点词语' + term + '的意思是否相同？';
+      : '两处高亮词语' + term + '的意思是否相同？';
   } else {
     $('#prompt').textContent = term + '在句中应理解为？';
   }
@@ -498,7 +603,9 @@ function question(afterAction = false) {
     window.scrollTo(0, top);
     $('#feedback').focus({preventScroll: true});
     if (actions.getBoundingClientRect().bottom > innerHeight - 12) {
-      actions.scrollIntoView({block: 'end'});
+      if ($('#feedback').offsetHeight + actions.offsetHeight + 56 > innerHeight) {
+        $('#feedback').scrollIntoView({block: 'start'});
+      } else actions.scrollIntoView({block: 'end'});
     }
   }
 }
@@ -511,8 +618,9 @@ function finish() {
   const n = r.queue.length, report = el('section', undefined, 'panel report');
   report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
     el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
-  const wrong = reviewPicks();
-  if (wrong.length) report.append(button('错题重练 · ' + wrong.length + ' 题', () => launch(wrong, true)));
+  const missed = r.queue.filter(({id}, i) => bank.all.get(id).answer !== r.answers[i]).map(({id}) => bank.all.get(id));
+  if (missed.length) report.append(button('重练本轮错题 · ' + missed.length + ' 题',
+    () => launch(draw(missed, state.settings.count), true)));
   report.append(button('返回练习设置', settings, 'light'), button('学习记录', historyPage, 'link'));
   show(report);
 }

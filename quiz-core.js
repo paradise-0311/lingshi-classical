@@ -88,13 +88,14 @@ export function makeBank(data, index, texts) {
     check(typeof semantic === 'string' && semantic.trim() && typeof lead === 'string');
     if (w.term === '其' || w.term === '而') check(prompt && explanation);
     const examFields = senses ? {examUsageKey} : {};
-    const p = {id, w, work, text: source.text, sense, spans, semantic, explanation, lead, ...examFields};
+    const reason = typeof item.reason === 'string' ? item.reason.trim() : '';
+    const p = {id, w, work, reason, text: source.text, sense, spans, semantic, explanation, lead, ...examFields};
     if (word === qiId) {
       check(typeof item.examClue === 'string' && item.examClue.trim());
       p.examClue = item.examClue;
     }
     add({id: 's' + id, mode: 'single', w, parts: [p], options: ids,
-      choiceLabels, answer: answerId, prompt: prompt || '', explanation: explanation || '', ...examFields});
+      choiceLabels, answer: answerId, reason, prompt: prompt || '', explanation: explanation || '', ...examFields});
     return p;
   });
   for (const [i, j] of data.pairs) {
@@ -125,7 +126,7 @@ export function candidates(bank, settings) {
   return [...bank.all.values()].filter(q => q.mode === mode &&
     (mode !== 'single' || kind === '混合' || kind === q.w.kind) &&
     q.parts.every(p => (!book || bank.works[p.work].book === book) &&
-      (work === '' || String(p.work) === work)));
+      (mode === 'meaning' || work === '' || String(p.work) === work)));
 }
 
 export function shuffle(values, random = Math.random) {
@@ -254,6 +255,28 @@ export function draw(pool, limit, random = Math.random) {
   return order.some(q => q.parts.length === 2) ? fillMatching(order, limit) : picks;
 }
 
+// These are current states of distinct questions. Attempts have no per-word log.
+export function progress(record, bank) {
+  const kinds = new Map(), training = new Map(), words = new Map();
+  function bucket(map, key, q, wrong) {
+    if (!map.has(key)) map.set(key, {key, mastered: 0, wrong: []});
+    const row = map.get(key);
+    if (wrong) row.wrong.push(q);
+    else row.mastered++;
+  }
+  for (const group of ['wrong', 'mastered']) {
+    for (const id of record[group]) {
+      const q = bank.all.get(id);
+      bucket(kinds, q.w.kind, q, group === 'wrong');
+      bucket(training, q.mode, q, group === 'wrong');
+      bucket(words, q.w.term, q, group === 'wrong');
+    }
+  }
+  const sorted = [...words.values()].sort((a, b) => b.wrong.length - a.wrong.length ||
+    a.key.localeCompare(b.key, 'zh-CN'));
+  return {kinds, training, words: sorted};
+}
+
 export function fresh(version) {
   return {schema: 2, version, completed: 0, answered: 0, correct: 0, last: 0,
     wrong: [], mastered: [], settings: {...defaults}, round: null};
@@ -295,14 +318,17 @@ function exactKeys(obj, template) {
 // Preserve lifetime totals. Never infer old answers from the new correct key.
 function migrate(s, bank) {
   const earlier = s.version === '68f2f0ab489294b458b7';
-  check(s.schema === 2 && (earlier || s.version === 'ac737674cd9c73c2fd5c'));
+  // 1.1.2.4 and the 1.1.2.5 preview already used exam scoring for 其 and 之.
+  // Retained IDs keep their keys. Drop withdrawn singles and pairs in keep().
+  const reviewed = ['07cbb773a72f86e477cd', 'a30de2fac167df484d0b'].includes(s.version);
+  check(s.schema === 2 && (reviewed || earlier || s.version === 'ac737674cd9c73c2fd5c'));
   check(Array.isArray(s.wrong) && Array.isArray(s.mastered));
   const seen = new Set();
   function keep(id, mastered) {
     const q = bank.all.get(id);
     if (!q || seen.has(id)) return false;
     if (earlier && mastered && ['其', '而'].includes(q.w.term)) return false;
-    if (q.w.id === qiId) {
+    if (!reviewed && q.w.id === qiId) {
       if (q.mode === 'single') return false;
       const [a, b] = q.parts;
       if (Number(a.semantic === b.semantic) !== sameExamUsage(a, b)) return false;

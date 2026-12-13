@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="V1.1.2.4">
+  <meta name="application-version" content="V1.1.2.5">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>词语自测 · 领世文学</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
   <link rel="stylesheet" href="styles.css">
-  <link rel="stylesheet" href="quiz.css">
-  <script type="module" src="quiz.js"></script>
+  <link rel="stylesheet" href="quiz.css?v=1125r1">
+  <script type="module" src="quiz.js?v=1125r1"></script>
   <script src="analytics.js?v=639e162b3ac5" defer></script>
 </head>
 <body>
@@ -38,7 +38,7 @@
       <div class="modes" role="group" aria-label="训练类型">
         <button data-mode="single"><span>01</span><strong>看句辨义</strong><small>读原句，辨词义或用法</small></button>
         <button data-mode="meaning"><span>02</span><strong>一词多义</strong><small>对照两篇课文中的实词</small></button>
-        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>按题干比较虚词的意义或用法</small></button>
+        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>对照两句中的虚词用法</small></button>
       </div>
       <div class="settings">
         <div id="kind" class="field-row">
@@ -53,7 +53,7 @@
           <label>课文<select id="work"></select></label>
         </div>
         <div class="field-row">
-          <h2>练习题量</h2>
+          <h2>每轮题量</h2>
           <div class="switch" id="amount" role="group" aria-label="练习题量">
             <button data-size="10">10 题</button><button data-size="20">20 题</button><button data-size="30">30 题</button>
           </div>

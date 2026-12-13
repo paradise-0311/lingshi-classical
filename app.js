@@ -1,10 +1,13 @@
-'use strict';
+import {brand, homeTitle as HOME} from './product.js?v=121';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=121';
+import {loadBank, ensureTask, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=121';
 
+brand();
 const $ = selector => document.querySelector(selector);
-const books = ['七上', '七下', '八上', '八下', '九上', '九下'];
+let books, bank, store, volumes, editing = false, shownDay;
 const longBook = b => b[0] + '年级' + b[1] + '册';
 const bookTitle = t => t.startsWith('《') ? t : '《' + t + '》';
-const HOME = '文言词语学习中心 · 领世文学';
+
 const state = {kind: '全部', limit: 24, focus: '', top: 0};
 const cache = new Map();
 const byTerm = new Map();
@@ -260,6 +263,7 @@ function setKind(value) {
 }
 
 function choose(text) {
+  expandSearch(true);
   input.value = text;
   updateMatchesVisibility();
   if (!$('#reader').hidden) {
@@ -271,7 +275,7 @@ function choose(text) {
   renderList();
   if (text) $('#results').focus({preventScroll: true});
   else input.focus();
-  window.scrollTo(0, 0);
+  $('#dictionary').scrollIntoView({block:'start'});
 }
 
 function reset() {
@@ -285,6 +289,7 @@ function catalog() {
   $('#titles').replaceChildren();
   for (const grade of books) {
     const group = node('section');
+    group.dataset.book = grade;
     group.append(node('h3', '', longBook(grade)));
     for (const work of works.filter(w => w.book === grade)) {
       group.append(button(work.title, () => {
@@ -296,7 +301,7 @@ function catalog() {
     }
     $('#titles').append(group);
   }
-  $('#catalog').disabled = false;
+
   $('#study-lesson').disabled = false;
 }
 
@@ -484,13 +489,14 @@ function renderDetail(item, details) {
 }
 
 function listState() {
-  return {...state, query: input.value, book: book.value, expanded: !resultPanel.hidden};
+  return {...state, query: input.value, book: book.value, dictionary: !$('#dictionary').hidden, expanded: !resultPanel.hidden};
 }
 
 // Store filters only in this tab's history entry, including across a detail reload.
 function restoreList() {
   const f = history.state?.filters;
   if (!f) return;
+  expandSearch(f.dictionary);
   resultPanel.hidden = f.expanded === false;
   book.value = f.book;
   input.value = f.query;
@@ -525,11 +531,13 @@ async function loadDetail(w) {
 }
 
 async function route(full = false) {
+  if (!store?.data?.profile || editing) return;
   const request = ++routeId;
   const id = location.hash.match(/^#word\/([cf][a-f0-9]{12})$/)?.[1];
   const detail = location.hash.startsWith('#word/');
   $('#home').hidden = detail;
   $('#reader').hidden = !detail;
+  $('#change-profile').hidden = detail;
   if (!detail) {
     document.title = HOME;
     if (words && history.state?.list) restoreList();
@@ -568,21 +576,20 @@ async function init() {
   const area = $('#results');
   notice(area, '正在加载词语…');
   if (!$('#reader').hidden) notice($('#content'), '正在重新加载…');
-  $('#catalog').disabled = true;
   $('#study-lesson').disabled = true;
   words = null;
   cache.clear();
   byTerm.clear();
   try {
-    const m = await getData('data/manifest.json');
-    check(m.schema === 2 && /^[a-f0-9]{20}$/.test(m.version)
-      && m.index === 'index.json' && m.textbooks === 'textbook-index.json'
-      && Object.keys(m).sort().join(',') === 'index,schema,textbooks,version');
-    version = m.version;
-    const [idx, booksIndex, order] = await Promise.all([
-      getData('data/' + m.index, version), getData('data/' + m.textbooks, version),
-      getData('data/lesson-order.json', version)
-    ]);
+    const [loaded, order] = await Promise.all([loadBank(), getData('data/lesson-order.json')]);
+    bank = loaded.bank;
+    version = bank.version;
+    check(order.version === version);
+    volumes = loaded.books;
+    books = volumes.map(b => b.code);
+    book.replaceChildren(new Option('全部册次',''));
+    for (const b of books) book.add(new Option(longBook(b), b));
+    const {index:idx, texts:booksIndex} = loaded;
     check(Array.isArray(idx.words) && idx.words.length && Array.isArray(booksIndex.works) && booksIndex.works.length);
     words = idx.words;
     works = booksIndex.works;
@@ -615,8 +622,14 @@ async function init() {
     catalog();
     if (history.state?.filters) restoreList();
     else renderList();
-    await route();
+    store = new GrowthStore(bank);
+    await store.open();
+    $('#startup').hidden = true;
+    await enter();
   } catch (error) {
+    $('#startup').hidden = false;
+    notice($('#startup'), '学习资料暂时无法读取，请重新加载。', init);
+    console.error(error);
     words = null;
     resultPanel.hidden = false;
     $('#count').textContent = '';
@@ -628,10 +641,9 @@ async function init() {
 }
 
 history.scrollRestoration = 'manual';
-for (const b of books) book.add(new Option(longBook(b), b));
 book.addEventListener('change', () => renderList());
 function updateMatchesVisibility() {
-  resultPanel.hidden = !input.value && !book.value && state.kind === '全部';
+  resultPanel.hidden = false;
 }
 input.addEventListener('input', () => {
   updateMatchesVisibility();
@@ -655,25 +667,261 @@ for (const el of document.querySelectorAll('#kinds button')) {
 for (const el of document.querySelectorAll('.try button')) {
   el.addEventListener('click', () => choose(el.textContent));
 }
-function openCatalog() {
-  $('#picker').showModal();
+function openCatalog(all = false) {
+  const current = allowedBooks(volumes,store.data.profile).at(-1);
+  for (const group of $('#titles').children) group.hidden = !all && group.dataset.book !== current;
+  $('#all-books').hidden = all;
+  if (!$('#picker').open) $('#picker').showModal();
+  $('#picker').scrollTop = 0;
 }
-function startQuiz() {
-  if ($('#reader').hidden && words) history.replaceState({list: true, filters: listState()}, '');
-  location.assign('quiz.html');
+$('#all-books').onclick = () => openCatalog(true);
+$('#study-lesson').onclick = () => openCatalog();
+function expandSearch(open) {
+  $('#dictionary').hidden = !open;
+  $('#lookup-toggle').setAttribute('aria-expanded', String(open));
 }
-$('#catalog').addEventListener('click', openCatalog);
-$('#study-lesson').addEventListener('click', openCatalog);
-$('#start-quiz').addEventListener('click', startQuiz);
-$('#study-quiz').addEventListener('click', startQuiz);
+$('#lookup-toggle').onclick = () => {
+  const open = $('#dictionary').hidden;
+  expandSearch(open);
+  if (open) {
+    reset();
+    input.focus({preventScroll:true});
+    $('#dictionary').scrollIntoView({block:'start'});
+  }
+};
+// If both storage APIs are blocked, keep this temporary session in the
+// same document. Normal and sessionStorage practice use the original URL.
+let volatileUI;
+async function memoryPractice(view) {
+  const home = document.querySelector('main');
+  if (!volatileUI) {
+    const response = await fetch('quiz.html',{mode:'same-origin',redirect:'error'});
+    check(response.ok);
+    const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    const panel = node('div');
+    panel.append(doc.querySelector('main'),...doc.querySelectorAll('template,dialog'));
+    const css = doc.querySelector('link[href^="quiz.css"]');
+    panel.append(css);
+    document.body.append(panel);
+    const back = node('a','return','学习首页');
+    back.href = './';
+    back.onclick = event => { event.preventDefault(); close(); };
+    $('.bar').append(back);
+    const close = () => {
+      home.hidden = false;
+      panel.hidden = back.hidden = true;
+      css.disabled = true;
+      document.title = HOME;
+      enter();
+    };
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=121')};
+  }
+  const {panel,back,close,css,quiz} = volatileUI;
+  panel.hidden = back.hidden = css.disabled = false;
+  home.hidden = $('#change-profile').hidden = true;
+  await quiz.temporaryPractice(view,store,bank,volumes,close);
+}
+function startQuiz(view) {
+  if (store.memoryOnly) return memoryPractice(view).catch(() => warn('暂时无法打开练习，请检查网页资源。'));
+  history.replaceState({list:true, filters:listState()}, '');
+  location.assign('quiz.html?view=' + view);
+}
+$('#study-quiz').onclick = () => startQuiz('practice');
+$('#wrong-quiz').onclick = () => startQuiz('review');
+$('#overview a').onclick = event => {
+  if (store.memoryOnly) { event.preventDefault(); startQuiz('history'); }
+};
 $('#close').addEventListener('click', () => $('#picker').close());
 $('#back').addEventListener('click', () => {
   if (history.state?.filters && !history.state.list) history.back();
   else {
     history.replaceState(null, '', location.pathname + location.search);
     route();
+    expandSearch(true);
+    resultPanel.hidden = false;
     input.focus();
   }
 });
 window.addEventListener('hashchange', () => route());
+
+function warn(message) {
+  const alert = $('#alert');
+  alert.hidden = false;
+  alert.replaceChildren(node('p','',message),button('重新读取', () => location.reload()));
+  alert.scrollIntoView({block:'nearest'});
+}
+
+function profileForm(current) {
+  editing = true;
+  $('#alert').hidden = true;
+  $('#profile').hidden = false;
+  $('#home').hidden = $('#change-profile').hidden = true;
+  const draft = current ? {...current} : {grade:'',volume:'',learningScope:'current_volume', dailyTarget:10};
+  $('#cancel-profile').hidden = !current;
+  if (current) {
+    $('#welcome').textContent = '学习设置';
+    $('#guidance').textContent = '今天的任务保持不变，新设置从明天的任务开始生效。';
+    $('#save-profile').textContent = '保存设置';
+  }
+  function choices(group,field,items,change) {
+    const container = $('#'+group);
+    container.replaceChildren();
+    for (const [value,label,note] of items) {
+      const option = node('label');
+      const radio = node('input');
+      radio.type = 'radio';
+      radio.name = field;
+      radio.required = field === 'grade' || field === 'volume';
+      radio.value = value;
+      radio.checked = value === draft[field];
+      radio.onchange = () => { draft[field] = value; change?.(); };
+      const name = node('span','choice', label);
+      if (note) name.append(node('small','',note));
+      option.append(radio,name);
+      container.append(option);
+    }
+  }
+  function range() {
+    const ready = volumes.some(b => b.grade === draft.grade && b.volume === draft.volume);
+    $('#save-profile').disabled = !ready;
+    $('#selection-hint').textContent = ready ? '' : draft.grade ? '请选择教材册次。' : '请先选择年级，再选择教材册次。';
+    const codes = ready ? allowedBooks(volumes,{...draft,learningScope:'cumulative'}) : [];
+    choices('scopes','learningScope',[
+      ['current_volume',scopes.current_volume,ready ? '只练'+draft.volume+'的课文' : '只练所选册次的课文'],
+      ['cumulative',scopes.cumulative,ready ? '复习已学各册 · '+codes.join('、') : '从七年级上册复习到所选册次']
+    ]);
+  }
+  function updateVolumes() {
+    const options = volumes.filter(b => b.grade === draft.grade);
+    if (!options.some(b => b.volume === draft.volume)) draft.volume = '';
+    choices('volumes','volume',options.map(b => [b.volume,b.volume]),range);
+    range();
+  }
+  choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
+  updateVolumes();
+  choices('targets','dailyTarget',targets.map(n => [n,n+' 道题']));
+  $('#cancel-profile').onclick = () => { editing = false; enter(); };
+  $('#profile-form').onsubmit = async event => {
+    event.preventDefault();
+    if (store.busy || !volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) return;
+    const g = structuredClone(store.data), now = new Date();
+    // On a new date, a first visit uses the newly selected profile.
+    const {grade,volume,learningScope,dailyTarget} = draft;
+    if (current && (volume !== current.volume || learningScope !== current.learningScope)) g.practiceScope = 'profile';
+    g.profile = {grade,volume,learningScope,dailyTarget,createdAt:current?.createdAt ?? +now,updatedAt:+now};
+    ensureTask(g,bank,g.practice,now);
+    $('#save-profile').disabled = true;
+    try {
+      await store.save(g);
+      editing = false;
+      await enter();
+      window.scrollTo(0,0);
+      if (!location.hash) $('#daily').focus({preventScroll:true});
+    } catch (e) { warn(e.message); }
+    finally { $('#save-profile').disabled = false; }
+  };
+  window.scrollTo(0,0);
+}
+$('#change-profile').onclick = () => profileForm(store.data.profile);
+
+function dashboard(g, today) {
+  const task = g.dailyTasks[today], p = g.profile;
+  const n = g.dailyRecords[today].count, max = task.target;
+  $('#scope-label').textContent = p.volume+' · '+scopes[p.learningScope];
+  const date = new Date(today+'T12:00:00');
+  $('#date').dateTime = today;
+  $('#date').textContent = date.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+  $('#done').textContent = n;
+  $('#goal').textContent = '/ '+max+' 题';
+  $('#remaining').textContent = !max ? '暂无题目' : n === max ? '今日已完成' : '还剩 '+(max-n)+' 题';
+  $('#daily-progress').max = max || 1;
+  $('#daily-progress').value = n;
+  const notes = ['今日范围 · '+task.books.join('、')];
+  if (task.volume !== p.volume || task.learningScope !== p.learningScope || task.dailyTarget !== p.dailyTarget) {
+    notes.push('今天仍练'+task.volume+' · '+scopes[task.learningScope]+'，新设置从明天的任务开始生效。');
+  }
+  if (max < task.dailyTarget) notes.push('当前学习范围今日可练'+max+'道题。可在学习设置中选择跨册综合复习。');
+  $('#task-note').hidden = !notes.length;
+  $('#task-note').textContent = notes.join(' ');
+  $('#daily').textContent = {ready:'开始今日学习',started:'继续今日学习',completed:'今日目标已达成',empty:'暂无可练题目'}[task.status];
+  $('#daily').disabled = !max;
+  $('#today').dataset.status = task.status;
+  $('#daily').onclick = () => startQuiz('daily');
+  const {week, weekCount, streak, longest, total} = calendar(g.dailyRecords,date);
+  $('#weekly').textContent = '本周已完成 '+weekCount+'/5 天';
+  $('#days').replaceChildren();
+  week.forEach((d,i) => {
+    const r = g.dailyRecords[d], future = d > today, unknown = d < localDay(new Date(p.createdAt)) && !r;
+    const item = node('li', r?.valid ? 'achieved' : '');
+    if (d === today) item.setAttribute('aria-current','date');
+    const weekday = '周'+'一二三四五六日'[i];
+    const stamp = node('time','',String(Number(d.slice(-2))));
+    stamp.dateTime = d;
+    const label = d+' '+weekday+' '+(future ? '尚未开始' : unknown ? '暂无记录' : (r?.count || 0)+' 题，'+(r?.valid ? '已达成' : '未达成'));
+    item.title = label;
+    item.setAttribute('aria-label',label);
+    item.append(node('span','',weekday),stamp,node('small','',future || unknown ? '—' : (r?.count || 0)+'题'));
+    $('#days').append(item);
+  });
+  $('#streak').textContent = streak;
+  $('#longest').textContent = longest;
+  $('#total').textContent = total;
+  const s = g.practice;
+  $('#stats').replaceChildren();
+  for (const [name,value] of [['累计答题',s.answered],['累计正确',s.correct],['待重练',reviewable(bank,s).length],['历史练习次数',s.completed]]) {
+    const cell = node('div');
+    cell.append(node('dt','',name),node('dd','',value.toLocaleString('zh-CN')));
+    $('#stats').append(cell);
+  }
+  shownDay = today;
+}
+async function enter() {
+  const alert = $('#alert');
+  alert.hidden = true;
+  if (store.issue) {
+    alert.hidden = false;
+    $('#home').hidden = $('#profile').hidden = $('#change-profile').hidden = true;
+    alert.replaceChildren(node('h2','',store.issue), node('p','','原记录会保留。你可以临时练习，或在原版本中查看记录。'));
+    if (store.recovery) alert.append(button('恢复上次备份',async () => {
+      try { await store.recover(); await enter(); } catch { warn('恢复失败，原数据已保留。'); }
+    },'ink'));
+    alert.append(button('临时练习',() => {store.useTemporary(); enter();}));
+    return;
+  }
+  if (store.data.migration?.restart && !store.data.practice.round) {
+    alert.hidden = false;
+    alert.textContent = '版本更新后，原练习中有题目或选项无法继续。本轮需要重新开始，已答成绩已保留。';
+  }
+  const foot = $('#storage-note');
+  foot.textContent = localNotice(store);
+  if (store.temporary) foot.append(button('退出临时练习',exitTemporary));
+  else foot.append(node('span','','多人使用同一设备时，请分别使用不同的浏览器个人资料。'));
+  if (!store.data.profile) return profileForm(null);
+  const today = localDay();
+  if (!store.data.dailyTasks[today]) {
+    const next = structuredClone(store.data);
+    ensureTask(next,bank,next.practice);
+    try { await store.save(next); } catch(e) { return warn(e.message); }
+  }
+  $('#profile').hidden = true;
+  dashboard(store.data,today);
+  await route();
+}
+async function refresh() {
+  if (!store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;
+  if (editing) {
+    if (store.changed()) warn('另一页面已更新记录，请重新读取后再设置。');
+    return;
+  }
+  if (store.changed()) {
+    await store.open();
+    if (store.issue || !store.data?.profile) return enter();
+    if (store.data.dailyTasks[localDay()]) return dashboard(store.data,localDay());
+  }
+  if (shownDay !== localDay()) await enter();
+}
+window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh(); });
+window.addEventListener('pageshow',refresh);
+document.addEventListener('visibilitychange',refresh);
+setInterval(refresh,30000);
 init();

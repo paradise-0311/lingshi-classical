@@ -1,14 +1,18 @@
-import {hashes} from './quiz-integrity.js?v=1125r1';
-import {answer, begin, candidates, check, draw, examLabels, fresh, makeBank, modes, next, progress, restore, storageKey} from './quiz-core.js?v=1125r1';
+import {loadBank, reviewable, allowedBooks, localDay, ensureTask, recordAttempt} from './growth.js?v=121';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=121';
+import {brand, homeTitle} from './product.js?v=121';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=121';
 
+brand();
+let view = new URLSearchParams(location.search).get('view');
+let daily = view === 'daily';
+let home = () => location.assign('./');
+document.title = (daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
-const backupKey = storageKey + '.backup';
+let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
 const title = t => t.startsWith('《') ? t : '《' + t + '》';
 const grade = b => b[0] + '年级' + b[1] + '册';
-const temporary = '浏览器未能保存记录。本次可继续练习，离开页面后进度可能丢失。';
-let bank, state, previous, memory = false;
-
 function el(tag, text, style) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -37,6 +41,7 @@ function message(text) {
     text += ' 部分教材位置未通过核验，已隔离 ' + bank.isolated.length + ' 道单句题和 ' +
       bank.skippedPairs + ' 道比较题。请联系老师。';
   }
+  if (memory) text = localNotice(store) + text;
   $('#warning').hidden = !text;
   $('#warning').textContent = text;
 }
@@ -52,173 +57,140 @@ function confirmAction(label, text, action) {
   dialog.showModal();
 }
 
-function temporaryMode() {
-  memory = true;
-  message(temporary);
+function reloadNotice(text) {
+  const page = el('section',undefined,'panel report');
+  page.append(el('h1','请重新读取进度'),el('p',text),button('重新读取',()=>location.reload()),
+    button('返回学习首页',home,'light'));
+  show(page);
 }
-
-// localStorage has no transaction across keys. Stage and validate both
-// snapshots, then roll the backup back if the primary write is rejected.
-function writeSnapshots(primary, backup, oldBackup) {
-  if (localStorage.getItem(storageKey) !== previous || localStorage.getItem(backupKey) !== oldBackup) {
-    loadRecord('另一页面更新了进度，已载入最新记录。');
-    return false;
-  }
-  const rotate = backup !== oldBackup;
-  if (rotate) localStorage.setItem(backupKey, backup);
+async function save(attempt, start = false) {
+  if (busy) return false;
+  busy = true;
   try {
-    if (localStorage.getItem(storageKey) !== previous) {
-      loadRecord('另一页面更新了进度，已载入最新记录。');
+    const g = structuredClone(store.data);
+    g.practice = structuredClone(state);
+    if (state.round && g.migration?.restart) g.migration.restart = false;
+    const now = new Date();
+    if (daily && day !== localDay(now)) {
+      reloadNotice('已到新的一天，请打开今天的任务。');
       return false;
     }
-    if (primary !== previous) localStorage.setItem(storageKey, primary);
-    previous = primary;
-    return true;
-  } catch (error) {
-    if (rotate && localStorage.getItem(backupKey) === backup) {
-      if (oldBackup === null) localStorage.removeItem(backupKey);
-      else localStorage.setItem(backupKey, oldBackup);
+    const task = ensureTask(g,bank,store.data.practice,now);
+    if (start && task.status === 'ready') {
+      task.status = 'started';
+      task.startedAt = +now;
     }
-    throw error;
-  }
-}
-
-function save() {
-  if (memory) return true;
-  try {
-    const backup = localStorage.getItem(backupKey);
-    return writeSnapshots(JSON.stringify(state), previous ?? backup, backup);
-  } catch {
-    temporaryMode();
+    if (attempt) recordAttempt(g,attempt.id,attempt.correct,now);
+    await store.save(g);
+    currentTask = task;
     return true;
-  }
+  } catch (err) {
+    reloadNotice(err.message);
+    return false;
+  } finally { busy = false; }
 }
-
 function clearRecord() {
-  confirmAction('清除学习记录', '本浏览器的自测进度、错题、已掌握题目和备份都会清除，无法撤销。', () => {
+  confirmAction('清除自测统计','将清除本版自测统计、错题和练习轮次。每日进度、成长记录和升级前的原始数据仍保留。', async () => {
     state = fresh(bank.version);
-    try {
-      localStorage.removeItem(backupKey);
-      localStorage.removeItem(storageKey);
-      previous = null;
-      memory = false;
-      message('');
-    } catch {
-      memory = true;
-      message('浏览器禁止访问本地存储，只清除了本页进度。');
-    }
-    settings();
+    if (await save()) settings();
   });
 }
-
-function repair() {
-  let backup, backupRaw;
-  try {
-    backupRaw = localStorage.getItem(backupKey);
-    backup = restore(backupRaw, bank);
-  } catch { /* No intact copy. */ }
-  const box = el('section', undefined, 'panel report');
-  box.append(el('h1', '学习记录暂时无法读取'),
-    el('p', backup ? '可以恢复到上一次保存的进度。' : '记录已损坏或版本不符。可暂时练习，原记录会保留。', 'muted'));
-  if (backup) box.append(button('恢复上次进度', () => {
-    try {
-      if (localStorage.getItem(storageKey) !== previous || localStorage.getItem(backupKey) !== backupRaw) {
-        loadRecord('记录已更新，已重新读取。');
-        return;
-      }
-      const raw = snapshot(backupRaw).raw;
-      if (!writeSnapshots(raw, raw, backupRaw)) return;
-      loadRecord('已恢复上次进度。');
-    } catch { message('恢复失败，可先使用临时练习。'); }
-  }));
-  box.append(button('临时练习', () => { state = fresh(bank.version); temporaryMode(); settings(); }, 'light'),
-    button('清除学习记录', clearRecord, 'link'));
+function dailyQuestion() {
+  const t = currentTask;
+  const i = t.questionIds.findIndex(id => !t.completedIds.includes(id));
+  if (i === -1) return dailySummary();
+  dailyRound = {index:0,queue:[{id:t.questionIds[i],order:t.orders[i]}],answers:[],review:false};
+  question();
+}
+function dailySummary() {
+  const t = currentTask, box = el('section',undefined,'panel report daily-summary');
+  box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
+  if (t.target) box.append(el('p',t.books.join('、')+' · '+t.target+' 题已完成','muted'),
+    el('p','首次作答正确 '+t.correctCount+' 题，今天已计入本周学习。'));
+  box.append(button('返回学习首页',home));
+  if (reviewPicks().length) box.append(button('错题重练',() => {
+    if (store.memoryOnly) return temporaryPractice('review',store,bank,books,home);
+    location.assign('quiz.html?view=review');
+  },'light'));
   show(box);
 }
-
-function snapshot(raw) {
-  const value = restore(raw, bank);
-  if (JSON.parse(raw).version === bank.version) return {raw, value};
-  const migrated = JSON.stringify(value);
-  return {raw: migrated, value: restore(migrated, bank)};
-}
-
-function loadRecord(info = '') {
+async function loadRecord(info = '') {
   $('#dialog').close();
-  message(info);
-  state = fresh(bank.version);
-  try { previous = localStorage.getItem(storageKey); }
-  catch { temporaryMode(); }
-  if (!memory) {
-    let primary;
-    try {
-      primary = previous === null ? null : snapshot(previous);
-    } catch { return repair(); }
-    try {
-      const oldBackup = localStorage.getItem(backupKey);
-      if (!primary && oldBackup !== null) return repair();
-      if (primary) {
-        state = primary.value;
-        let backup = null;
-        if (oldBackup !== null) {
-          try { backup = snapshot(oldBackup).raw; }
-          catch {
-            memory = true;
-            message('备份无法读取。原记录已保留，本页暂不保存进度。');
-            $('#warning').append(button('用有效记录重建备份', () => {
-              confirmAction('重建备份', '将用开始临时练习前的有效记录替换损坏的备份，临时练习进度将丢失。', () => {
-                try {
-                  memory = false;
-                  if (writeSnapshots(primary.raw, primary.raw, oldBackup)) loadRecord('已重建备份。');
-                } catch { temporaryMode(); }
-              });
-            }, 'link'));
-            if (state.round) question();
-            else settings();
-            return;
-          }
-        }
-        const upgraded = primary.raw !== previous;
-        if (upgraded || backup !== oldBackup) {
-          if (!writeSnapshots(primary.raw, backup, oldBackup)) return;
-          if (upgraded) message('题库已更新，旧轮次已结束。累计成绩、设置和有效题目记录已保留。');
-        }
-      }
-    } catch {
-      memory = true;
-      message('无法安全更新学习记录和备份。已保留原记录，本页暂时练习，进度不会保存。请重新加载后再试。');
-    }
+  if (!store.memoryOnly) await store.open();
+  memory = store.temporary;
+  if (store.issue || !store.data?.profile) return location.replace('./');
+  message(store.data.migration?.restart ? '版本更新后原练习需重新开始，已答成绩已保留。' : info);
+  state = structuredClone(store.data.practice);
+  day = localDay();
+  currentTask = store.data.dailyTasks[day];
+  if (!currentTask || (daily && currentTask.status === 'ready')) {
+    if (!await save(null,daily)) return;
   }
-  if (state.round) question();
-  else settings();
+  if (daily) return dailyQuestion();
+  if (view === 'history') return historyPage();
+  if (state.round) {
+    if (view === 'review' && !state.round.review) {
+      const box = el('section',undefined,'panel report');
+      box.append(el('h1','还有未完成的专项自测'),button('继续原练习',()=>question()));
+      if (reviewPicks().length) box.append(button('结束原练习，开始重练',() => {
+        state.round = null;
+        launch(reviewPicks(),true);
+      },'light'));
+      else box.append(el('p','暂无待重练的题目。'));
+      return show(box);
+    }
+    return question();
+  }
+  if (view === 'review') {
+    const picks = reviewPicks();
+    if (picks.length) return launch(picks,true);
+    message('暂无待重练的题目，可以先做专项自测。');
+  }
+  settings();
 }
 
 function reviewPicks() {
-  return draw(state.wrong.map(id => bank.all.get(id)), state.settings.count);
+  return draw(reviewable(bank,state), state.settings.count);
 }
 
-function launch(picks, review = false) {
-  if (!picks.length || state.round) return;
+async function launch(picks, review = false) {
+  if (!picks.length || busy) return;
+  if (state.round) {
+    confirmAction('结束原练习并重练','原练习还有未完成的题目。结束后保留已答成绩，取消可继续原练习。', () => {
+      state.round = null;
+      launch(picks, review);
+    });
+    return;
+  }
+  if (!review) store.data.practiceScope = $('#grade')?.value === 'cumulative' ? 'cumulative' : 'custom';
   begin(state, picks, review);
-  if (save()) question();
+  if (await save()) question();
 }
 
 function settings() {
   template('settings');
   const f = state.settings;
-  const books = [...new Set(bank.works.map(w => w.book))];
+  const range = allowedBooks(books,store.data.profile);
+  const selection = store.data.practiceScope;
+  const follow = selection === 'profile' || (!selection && !f.book && !f.work);
+  let cumulative = range.length > 1 && (selection === 'cumulative' || follow);
+  if (follow) {
+    f.book = cumulative ? '' : range[0];
+    f.work = '';
+  }
   const bookSelect = $('#grade'), workSelect = $('#work');
-  for (const b of books) bookSelect.add(new Option(grade(b), b));
-  bookSelect.value = f.book;
+  if (range.length > 1) bookSelect.add(new Option('跨册 · 至'+range.at(-1),'cumulative'));
+  for (const {code} of books) bookSelect.add(new Option(grade(code), code));
+  bookSelect.value = cumulative ? 'cumulative' : f.book;
   function workList() {
     workSelect.replaceChildren(new Option('全部课文', ''));
     bank.works.forEach((w, i) => {
-      if (!f.book || w.book === f.book) workSelect.add(new Option(title(w.title), i));
+      if (cumulative ? range.includes(w.book) : !f.book || w.book === f.book) workSelect.add(new Option(title(w.title), i));
     });
     workSelect.value = f.work;
   }
   workList();
-  bookSelect.onchange = () => { f.book = bookSelect.value; f.work = ''; workList(); update(); };
+  bookSelect.onchange = () => { cumulative = bookSelect.value === 'cumulative'; f.book = cumulative ? '' : bookSelect.value; f.work = ''; workList(); update(); };
   workSelect.onchange = () => { f.work = workSelect.value; update(); };
   $('#history').onclick = historyPage;
   const modeButtons = stage.querySelectorAll('[data-mode]');
@@ -243,7 +215,8 @@ function settings() {
     note.textContent = cross ? '每题对照两篇课文中的同一个实词，按册次选范围。' :
       f.mode === 'usage' ? '比较两句中虚词的意义或用法。“其”和“之”只比较用法。' :
       '读教材原句，判断高亮词的意思或用法。';
-    const pool = candidates(bank, f);
+    const pool = candidates(bank, f).filter(q => !cumulative ||
+      q.parts.every(p => range.includes(bank.works[p.work].book)));
     poolSize = pool.length;
     batch = draw(pool, 30);
     displayCount();
@@ -259,6 +232,7 @@ function settings() {
     if (!n) {
       tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
       tip.append(button('查看全部册次', () => {
+        cumulative = false;
         f.book = f.work = bookSelect.value = '';
         workList();
         update();
@@ -278,7 +252,7 @@ function settings() {
 function historyPage() {
   const s = state, {kinds, training, words} = progress(s, bank);
   const heading = el('div', undefined, 'heading');
-  heading.append(el('h1', '学习记录'), button('返回练习设置', settings, 'link'));
+  heading.append(el('h1', '学习记录'), button(s.round ? '继续原练习' : '返回练习设置', s.round ? () => question() : settings, 'link'));
   const page = el('section', undefined, 'history');
   const summary = el('div', undefined, 'panel summary-stats');
   const stats = el('dl');
@@ -357,11 +331,12 @@ function historyPage() {
     page.append(groups, tools, el('p', '同一词语的实词题和虚词题合计，待重练多的排在前面。', 'muted'), wordTable, empty);
   } else {
     page.append(el('p', s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，这里会按词语类型、训练模式和词语列出练习情况。', 'muted'),
-      button('去练习', settings, 'light'));
+      button(s.round ? '继续原练习' : '去练习', s.round ? () => question() : settings, 'light'));
   }
   const foot = el('div', undefined, 'review-line');
   foot.append(el('p', memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。', 'muted'),
-    button('清除学习记录', clearRecord, 'link'));
+    button('清除自测统计', clearRecord, 'link'));
+  if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
   page.append(foot);
   show(page);
 }
@@ -529,7 +504,7 @@ function feedback(q, value) {
 function question(afterAction = false) {
   const top = window.scrollY;
   template('question');
-  const r = state.round, i = r.index;
+  const r = daily ? dailyRound : state.round, i = r.index;
   const {id, order} = r.queue[i], q = bank.all.get(id);
   const pair = q.parts.length === 2;
   const chosen = r.answers[i], answered = chosen !== undefined;
@@ -537,18 +512,28 @@ function question(afterAction = false) {
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
   $('progress').max = r.queue.length;
   $('progress').value = i + 1;
-  const last = r.answers.length === r.queue.length;
+  const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
+  if (daily) {
+    const n = store.data.dailyRecords[day].count;
+    $('#mode').textContent = '今日学习 · ' + modes[q.mode];
+    $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
+    $('progress').max = currentTask.target;
+    $('progress').value = n;
+  }
   $('#quit').textContent = last ? '查看结果' : '退出练习';
+  if (daily && !last) $('#quit').textContent = '暂离';
   $('#quit').onclick = () => {
+    if (busy) return;
+    if (daily) return last ? dailySummary() : home();
     if (last) return finish();
     confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
-      '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', () => {
+      '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', async () => {
       state.round = null;
-      if (save()) settings();
+      if (await save()) settings();
     });
     if (!memory) {
-      const pause = button('保存并暂离', () => {
-        if (save() && !memory) location.assign('./');
+      const pause = button('保存并暂离', async () => {
+        if (await save() && !memory) location.assign('./');
         else $('#dialog').close();
       }, 'light');
       pause.id = 'pause';
@@ -569,9 +554,19 @@ function question(afterAction = false) {
     $('#prompt').textContent = term + '在句中应理解为？';
   }
   q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
-  function respond(value) {
-    answer(state, q, value);
-    if (save()) question(true);
+  async function respond(value) {
+    if (busy || answered || !choices.isConnected) return;
+    for (const b of choices.children) b.disabled = true;
+    // Keep the paused normal round separate. The daily queue uses the same
+    // core answer function, and counts one completed session at the end.
+    const paused = state.round, completed = state.completed, before = state.correct;
+    if (daily) state.round = dailyRound;
+    answer(state,q,value);
+    if (daily) {
+      state.round = paused;
+      if (store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
+    }
+    if (await save({id:q.id,correct:state.correct > before})) question(true);
   }
   const actions = $('#actions'), choices = $('#choices');
   if (pair) choices.className = 'pair';
@@ -591,10 +586,12 @@ function question(afterAction = false) {
   });
   if (answered) feedback(q, chosen);
   if (answered) {
-    const b = button(last ? '查看本轮结果' : '下一题', () => {
+    const b = button(last ? (daily ? '查看今日结果' : '查看本轮结果') : '下一题', async () => {
+      if (busy) return;
+      if (daily) return dailyQuestion();
       if (last) return finish();
       next(state);
-      if (save()) question();
+      if (await save()) question();
     });
     b.id = 'next';
     actions.append(b);
@@ -610,11 +607,11 @@ function question(afterAction = false) {
   }
 }
 
-function finish() {
+async function finish() {
   const r = state.round;
   const correct = r.queue.reduce((sum, {id}, i) => sum + Number(bank.all.get(id).answer === r.answers[i]), 0);
   next(state);
-  if (!save()) return;
+  if (!await save()) return;
   const n = r.queue.length, report = el('section', undefined, 'panel report');
   report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
     el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
@@ -625,40 +622,34 @@ function finish() {
   show(report);
 }
 
-// Only same-origin, byte-for-byte verified public files are used for practice.
-async function read(name) {
-  const result = await fetch('data/' + name + '.json', {mode: 'same-origin', credentials: 'omit',
-    redirect: 'error', cache: 'no-cache', signal: AbortSignal.timeout(12000)});
-  check(result.ok);
-  const bytes = await result.arrayBuffer();
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  check([...digest].map(n => n.toString(16).padStart(2, '0')).join('') === hashes[name]);
-  return JSON.parse(new TextDecoder().decode(bytes));
-}
-
 async function init() {
-  show(el('div', '正在读取自测题目…', 'notice'));
   try {
-    const [manifest, data, index, texts] = await Promise.all(['manifest','quiz','index','textbook-index'].map(read));
-    check(manifest.schema === 2 && manifest.version === data.version);
-    bank = makeBank(data, index, texts);
-    if (bank.isolated.length) console.warn('自测位置核验失败，已隔离', bank.isolated, bank.skippedPairs);
+    ({bank,books} = await loadBank());
+    store = new GrowthStore(bank);
+    await loadRecord();
   } catch {
     const box = el('div', undefined, 'notice');
-    box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载', init, 'outline'));
+    box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载',init,'outline'));
     show(box);
-    return;
   }
-  loadRecord();
 }
-
 function sync() {
-  if (!bank || memory) return;
-  try {
-    if (localStorage.getItem(storageKey) !== previous) loadRecord('已更新本地进度。');
-  } catch { temporaryMode(); }
+  if (!store?.data || busy || document.hidden) return;
+  if (store.changed() || (daily && day !== localDay())) loadRecord('已读取最新学习进度。');
 }
-
-window.addEventListener('storage', sync);
-window.addEventListener('pageshow', sync);
-init();
+export async function temporaryPractice(mode,session,loaded,volumes,back) {
+  view = mode;
+  daily = view === 'daily';
+  home = back;
+  store = session;
+  bank = loaded;
+  books = volumes;
+  await loadRecord();
+}
+if (!$('#home')) {
+  window.addEventListener('storage',e => { if (!e.key || e.key === key) sync(); });
+  window.addEventListener('pageshow',sync);
+  document.addEventListener('visibilitychange',sync);
+  setInterval(sync,30000);
+  init();
+}

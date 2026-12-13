@@ -234,3 +234,15 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
   #mode { font-size: 17px; }
   .topline { gap: 8px; }
 }
+
+.switch button, .modes button { min-height: 44px; }
+#mode { font-size: clamp(16px, 3vw, 22px); }
+#progress, #quit { flex-shrink: 0; }
+.daily-summary { padding-top: 42px; }
+.daily-summary h1 { color: var(--pine); }
+@media (max-width: 420px) {
+  .return { font-size: 13px; }
+  .topline { gap: 8px; }
+  #progress { font-size: 14px; }
+  .report h1 { font-size: 22px; }
+}

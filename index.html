@@ -24,8 +24,8 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=121">
-  <script type="module" src="app.js?v=121"></script>
+  <link rel="stylesheet" href="styles.css?v=121r2">
+  <script type="module" src="app.js?v=121r2"></script>
   <script src="analytics.js?v=639e162b3ac5" defer></script>
 </head>
 <body>
@@ -49,18 +49,15 @@
     <section class="frame sheet" id="profile" hidden>
       <div class="profile-head">
         <h1 id="welcome">开启你的文言学习之旅</h1>
-        <p id="guidance">先选年级和教材册次，再确定每天练几道题。</p>
+        <p id="guidance" hidden>新设置从明天的任务开始生效。</p>
       </div>
-      <form id="profile-form">
-        <fieldset><legend><span>01</span>选择年级</legend><div class="row-options" id="grades"></div></fieldset>
-        <fieldset><legend><span>02</span>选择教材册次</legend><div class="row-options" id="volumes"></div></fieldset>
+      <form id="profile-form" novalidate>
+        <fieldset><legend><span>01</span>选择年级<small id="grades-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="grades"></div></fieldset>
+        <fieldset><legend><span>02</span>选择教材册次<small id="volumes-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="volumes"></div></fieldset>
         <fieldset><legend><span>03</span>选择学习范围</legend><div class="row-options" id="scopes"></div></fieldset>
-        <fieldset><legend><span>04</span>每日学习目标</legend><div class="row-options" id="targets"></div>
-          <p class="fine">每天完成一点积累，逐步掌握课内文言词语。</p>
-        </fieldset>
-        <p id="selection-hint" role="status"></p>
+        <fieldset><legend><span>04</span>每日学习目标</legend><div class="row-options" id="targets"></div></fieldset>
         <div class="profile-actions"><button type="button" id="cancel-profile" hidden>取消</button>
-          <button type="submit" class="ink" id="save-profile" disabled aria-describedby="selection-hint">开启学习</button></div>
+          <button type="submit" class="ink" id="save-profile">开启学习</button></div>
       </form>
     </section>
     <div id="home" class="frame" hidden>

@@ -243,10 +243,10 @@ header { background: var(--ls-surface); }
   background: var(--landscape) no-repeat right center / auto 100%;
 }
 .profile-head { padding: 27px 40px; border-bottom: 1px solid #e3e2d9; }
-.profile-head h1 { font-size: 30px; margin-bottom: 6px; }
-.profile-head p { font-size: 15px; color: #465e68; }
+.profile-head h1 { font-size: 30px; }
+.profile-head p { margin-top: 6px; font-size: 15px; color: #465e68; }
 #profile-form { padding: 23px 40px 27px; }
-#profile fieldset { border: 0; margin: 0 0 17px; min-inline-size: 0; padding: 0; }
+#profile fieldset { border: 0; margin: 0 0 17px; min-inline-size: 0; padding: 0; scroll-margin-block: 16px; }
 #profile legend { padding: 0; font-weight: 600; margin-bottom: 8px; }
 #profile legend span { font: italic 17px Georgia,serif; margin-right: 10px; color: var(--gold); }
 .row-options { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0,1fr); gap: 12px; }
@@ -268,13 +268,9 @@ header { background: var(--ls-surface); }
 }
 .row-options input:checked + .choice::after { position: absolute; right: 14px; top: calc(50% - 5px); }
 .row-options input:focus-visible + .choice { outline: 3px solid var(--ls-accent); outline-offset: 3px; }
-#scopes .choice { text-align: left; padding: 10px 34px 10px 16px; }
-#scopes .choice::after { top: 18px; }
-#scopes small { margin-top: 2px; font-size: 13px; font-weight: 400; color: #4d6270; }
-.fine, #storage-note { color: var(--ls-muted); font-size: 13px; }
-.fine { margin-top: 7px; }
-#storage-note { text-align: center; padding: 18px 0 26px; text-wrap: pretty; }
-#storage-note span { display: block; }
+.row-options input:disabled { cursor: default; }
+.row-options input:disabled + .choice { color: #78878b; background: #f4f5f3; border-color: #e0e5e3; }
+#storage-note { color: var(--ls-muted); font-size: 13px; text-align: center; padding: 18px 0 26px; text-wrap: pretty; }
 #storage-note button { margin-left: 12px; text-decoration: underline; }
 .profile-actions { display: flex; gap: 16px; }
 #save-profile { flex: 1; }
@@ -383,10 +379,6 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
   #profile fieldset { margin-bottom: 14px; }
   .row-options { gap: 7px; font-size: 15px; }
   .row-options input:checked + .choice::after { width: 7px; height: 4px; right: 7px; top: 7px; }
-  #scopes { grid-auto-flow: row; }
-  #scopes .choice { padding: 7px 24px 7px 12px; }
-  #scopes .choice::after { right: 12px; top: 16px; }
-  #scopes small { font-size: 12px; }
   #today { padding: 18px; }
   #today::before { background-position: right -18px top 1px; background-size: auto 148px; mask-image: linear-gradient(to right, transparent 38%,black 80%); }
   .today-title { display: block; }
@@ -412,7 +404,7 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
   .tool-row { gap: 8px; margin-top: 8px; }
   .tool-row button { padding-inline: 12px; min-height: 54px; font-size: 15px; }
   .tool-row svg { width: 20px; height: 20px; }
-  #storage-note { font-size: 12px; text-align: left; }
+  #storage-note { font-size: 12px; }
 }
 @media (max-width: 359px) {
   .logo { font-size: 17px; gap: 4px; }
@@ -429,17 +421,17 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
 @media (max-width: 370px) {
   .tool-row button { padding-inline: 10px; gap: 6px; font-size: 14px; white-space: nowrap; }
   .tool-row button::after { display: none; }
-  #scopes small { font-size: 13px; }
 }
 @media (max-width: 600px) {
   #today::before { mask-image: linear-gradient(to right, transparent 40%,black 83%),linear-gradient(to top,transparent 0%,black 20%); mask-composite: intersect; height: 146px; }
   .profile-head::before { background-position: right bottom; }
   #goal { white-space: nowrap; }
 }
-#selection-hint { margin: 0 0 10px; color: #81591b; font-size: 14px; }
-#selection-hint:empty { display: none; }
-#volumes:empty::before { content: "选定年级后，这里会显示上册和下册。"; font-size: 14px; color: var(--ls-muted); align-self: center; }
-#volumes:empty { min-height: 46px; background: #f5f6f3; padding: 0 12px; border-radius: 8px; }
+#profile legend small:not(:empty) {
+  display: inline-block; margin-left: 12px; padding: 0 9px; white-space: nowrap;
+  border-radius: 6px; color: #fff; background: var(--ls-ink);
+  font-size: 13px; line-height: 22px; font-weight: 400;
+}
 #save-profile:disabled { background: #e3e9e9; color: #52606a; cursor: not-allowed; }
 @media (max-width: 600px) {
   #alert:not([hidden]) { margin-top: 48px; margin-bottom: 16px; }

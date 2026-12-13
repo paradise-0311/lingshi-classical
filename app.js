@@ -751,59 +751,68 @@ function warn(message) {
   alert.scrollIntoView({block:'nearest'});
 }
 
+let hintTimer;
+function clearSelectionHint() {
+  clearTimeout(hintTimer);
+  $('#grades-hint').textContent = '';
+  $('#volumes-hint').textContent = '';
+}
+function promptSelection(group, message) {
+  clearSelectionHint();
+  const input = $(group + ' input:enabled');
+  input?.focus();
+  $(group + '-hint').textContent = message;
+  $(group).closest('fieldset').scrollIntoView({block:'nearest'});
+  hintTimer = setTimeout(clearSelectionHint, 2400);
+}
+
 function profileForm(current) {
+  clearSelectionHint();
   editing = true;
   $('#alert').hidden = true;
   $('#profile').hidden = false;
   $('#home').hidden = $('#change-profile').hidden = true;
   const draft = current ? {...current} : {grade:'',volume:'',learningScope:'current_volume', dailyTarget:10};
   $('#cancel-profile').hidden = !current;
-  if (current) {
-    $('#welcome').textContent = '学习设置';
-    $('#guidance').textContent = '今天的任务保持不变，新设置从明天的任务开始生效。';
-    $('#save-profile').textContent = '保存设置';
-  }
+  $('#welcome').textContent = current ? '学习设置' : '开启你的文言学习之旅';
+  $('#guidance').hidden = !current;
+  $('#save-profile').textContent = current ? '保存设置' : '开启学习';
   function choices(group,field,items,change) {
     const container = $('#'+group);
     container.replaceChildren();
-    for (const [value,label,note] of items) {
+    for (const [value,label] of items) {
       const option = node('label');
       const radio = node('input');
       radio.type = 'radio';
       radio.name = field;
       radio.required = field === 'grade' || field === 'volume';
-      radio.value = value;
-      radio.checked = value === draft[field];
-      radio.onchange = () => { draft[field] = value; change?.(); };
-      const name = node('span','choice', label);
-      if (note) name.append(node('small','',note));
-      option.append(radio,name);
+      radio.disabled = value === null;
+      radio.value = value ?? '';
+      radio.checked = !radio.disabled && value === draft[field];
+      radio.onchange = () => { clearSelectionHint(); draft[field] = value; change?.(); };
+      option.append(radio,node('span','choice',label));
       container.append(option);
     }
-  }
-  function range() {
-    const ready = volumes.some(b => b.grade === draft.grade && b.volume === draft.volume);
-    $('#save-profile').disabled = !ready;
-    $('#selection-hint').textContent = ready ? '' : draft.grade ? '请选择教材册次。' : '请先选择年级，再选择教材册次。';
-    const codes = ready ? allowedBooks(volumes,{...draft,learningScope:'cumulative'}) : [];
-    choices('scopes','learningScope',[
-      ['current_volume',scopes.current_volume,ready ? '只练'+draft.volume+'的课文' : '只练所选册次的课文'],
-      ['cumulative',scopes.cumulative,ready ? '复习已学各册 · '+codes.join('、') : '从七年级上册复习到所选册次']
-    ]);
   }
   function updateVolumes() {
     const options = volumes.filter(b => b.grade === draft.grade);
     if (!options.some(b => b.volume === draft.volume)) draft.volume = '';
-    choices('volumes','volume',options.map(b => [b.volume,b.volume]),range);
-    range();
+    choices('volumes','volume',options.length ? options.map(b => [b.volume,b.volume.slice(-2)]) :
+      [[null,'上册'],[null,'下册']]);
   }
   choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
   updateVolumes();
+  choices('scopes','learningScope',Object.entries(scopes));
   choices('targets','dailyTarget',targets.map(n => [n,n+' 道题']));
   $('#cancel-profile').onclick = () => { editing = false; enter(); };
   $('#profile-form').onsubmit = async event => {
     event.preventDefault();
-    if (store.busy || !volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) return;
+    if (store.busy) return;
+    if (!draft.grade) return promptSelection('#grades','请先选择年级');
+    if (!volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) {
+      return promptSelection('#volumes','请选择教材册次');
+    }
+    clearSelectionHint();
     const g = structuredClone(store.data), now = new Date();
     // On a new date, a first visit uses the newly selected profile.
     const {grade,volume,learningScope,dailyTarget} = draft;
@@ -893,9 +902,8 @@ async function enter() {
     alert.textContent = '版本更新后，原练习中有题目或选项无法继续。本轮需要重新开始，已答成绩已保留。';
   }
   const foot = $('#storage-note');
-  foot.textContent = localNotice(store);
+  foot.textContent = store.temporary ? localNotice(store) : '进度仅保存在当前浏览器，清除数据后会丢失。';
   if (store.temporary) foot.append(button('退出临时练习',exitTemporary));
-  else foot.append(node('span','','多人使用同一设备时，请分别使用不同的浏览器个人资料。'));
   if (!store.data.profile) return profileForm(null);
   const today = localDay();
   if (!store.data.dailyTasks[today]) {

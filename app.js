@@ -85,7 +85,7 @@ const pairs = new Map([
   ['辄', ['总是，就（每次便）', '表频率']]
 ]);
 
-function entry(rows) {
+function entry(rows, lesson = null) {
   const term = rows[0].w.term;
   const family = byTerm.get(term);
   rows = [...rows].sort((a, b) => Number(a.w.kind === '虚词') - Number(b.w.kind === '虚词'));
@@ -106,9 +106,17 @@ function entry(rows) {
       if (!match) groups.push(group);
     }
   }
+  if (lesson) {
+    // Take the earliest reviewed occurrence among the visible senses, never
+    // the first substring (e.g. 徐 in the name 徐厉 is not 徐 in 徐行).
+    for (const group of groups) {
+      group.position = Math.min(...group.members.map(({w, i}) => lesson.first[w.id][i]));
+    }
+    groups.sort((a, b) => a.position - b.position);
+  }
   const readings = unique(groups.map(g => g.reading));
-  groups.sort((a, b) => readings.indexOf(a.reading) - readings.indexOf(b.reading));
-  return {term, id: family[0].id, rows, groups, readings};
+  if (!lesson) groups.sort((a, b) => readings.indexOf(a.reading) - readings.indexOf(b.reading));
+  return {term, id: family[0].id, rows, groups, readings, lesson};
 }
 
 function fullEntry(term) {
@@ -135,7 +143,7 @@ function search() {
   const exact = q && words.some(w => norm(w.term) === q);
   // Some works begin with their title. A pasted sentence retains its final stop.
   const sentenceQuery = /[。！？!?][”’]*$/.test(input.value.trim());
-  const byTitle = !sentenceQuery && !exact && q && works.some(w => norm(w.title) === q);
+  const lesson = !sentenceQuery && !exact && q ? works.find(w => norm(w.title) === q) : null;
   const reading = /^[a-züāáǎàōóǒòēéěèīíǐìūúǔùǖǘǚǜ]+$/.test(q);
   const tonal = /[^a-zü]/.test(q);
   const rows = [];
@@ -149,11 +157,11 @@ function search() {
     const sounds = reading ? allowed.filter(i => tonal
       ? norm(w.readings[i]).includes(q) : plain(norm(w.readings[i])).includes(plain(q))) : [];
     const meanings = allowed.filter(i => w.gloss[i].some(x => x.includes(q)));
-    const hits = entries.filter(x => byTitle ? x.title === q :
+    const hits = entries.filter(x => lesson ? x.work === lesson :
       (!sentenceQuery && q.length > 1 && x.title.includes(q)) || x.line.includes(q));
     let rank = 0, senses = allowed, refs = book.value ? entries : null;
     if (q) {
-      if (byTitle) {
+      if (lesson) {
         if (!hits.length) continue;
         refs = hits;
         senses = [...new Set(hits.flatMap(x => x.senses))];
@@ -187,9 +195,14 @@ function search() {
     hit.rank = Math.min(hit.rank, row.rank);
     hit.rows.push(row);
   }
-  return [...matches.values()]
-    .sort((a, b) => a.rank - b.rank || collator.compare(a.rows[0].w.term, b.rows[0].w.term))
-    .map(hit => entry(hit.rows));
+  const items = [...matches.values()].map(hit => {
+    const item = entry(hit.rows, lesson);
+    item.rank = lesson ? item.groups[0].position : hit.rank;
+    return item;
+  });
+  // At the same starting character show the whole phrase first (以为, 以).
+  return items.sort((a, b) => a.rank - b.rank ||
+    (lesson ? b.term.length - a.term.length : 0) || collator.compare(a.term, b.term));
 }
 
 function card(item) {
@@ -218,7 +231,8 @@ function renderList(more = false) {
   if (!words) return;
   if (!more) state.limit = 24;
   results = search();
-  $('#count').textContent = '共 ' + results.length + ' 个词语';
+  const order = results[0]?.lesson ? '按课文顺序 · ' : '';
+  $('#count').textContent = order + '共 ' + results.length + ' 个词语';
   const area = $('#results');
   if (!results.length) {
     notice(area, '没有找到匹配的词语，请换个关键词或调整筛选。', reset, '清除所有筛选');
@@ -329,7 +343,13 @@ function collectExamples(item, details) {
     }
     for (const [group, marks] of byGroup) group.examples.push({work, text, marks});
   }
-  return groups.filter(g => g.examples.length);
+  const visible = groups.filter(g => g.examples.length);
+  if (item.lesson) {
+    const at = e => item.lesson.starts.get(e.text) + e.marks[0].start;
+    for (const g of visible) g.examples.sort((a, b) => at(a) - at(b));
+    visible.sort((a, b) => at(a.examples[0]) - at(b.examples[0]));
+  }
+  return visible;
 }
 
 function example({work, text, marks}, term) {
@@ -552,12 +572,14 @@ async function init() {
       && m.index === 'index.json' && m.textbooks === 'textbook-index.json'
       && Object.keys(m).sort().join(',') === 'index,schema,textbooks,version');
     version = m.version;
-    const [idx, booksIndex] = await Promise.all([
-      getData('data/' + m.index, version), getData('data/' + m.textbooks, version)
+    const [idx, booksIndex, order] = await Promise.all([
+      getData('data/' + m.index, version), getData('data/' + m.textbooks, version),
+      getData('data/lesson-order.json', version)
     ]);
     check(Array.isArray(idx.words) && idx.words.length && Array.isArray(booksIndex.works) && booksIndex.works.length);
     words = idx.words;
     works = booksIndex.works;
+    check(order.works?.length === works.length);
     const byId = new Map();
     for (const w of words) {
       check(/^[cf][a-f0-9]{12}$/.test(w.id) && !byId.has(w.id) && w.labels?.length);
@@ -569,10 +591,16 @@ async function init() {
     }
     works.forEach((work, number) => {
       const title = norm(work.title);
+      const positions = order.works[number];
+      check(positions.title === work.title && positions.starts?.length === work.lines.length);
+      work.first = positions.first;
+      work.starts = new Map(work.lines.map(({text}, i) => [text, positions.starts[i]]));
       for (const {text, matches} of work.lines) {
         const line = norm(text);
+        check(Number.isInteger(work.starts.get(text)) && work.starts.get(text) >= 0);
         for (const [id, senses] of Object.entries(matches)) {
-          check(byId.has(id) && senses.length && senses.every(i => byId.get(id).labels[i]));
+          check(byId.has(id) && senses.length && senses.every(i => byId.get(id).labels[i] &&
+            Number.isInteger(work.first[id]?.[i]) && work.first[id][i] >= 0));
           byId.get(id).refs.push({number, work, title, line, text, senses});
         }
       }

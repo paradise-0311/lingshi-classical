@@ -1,9 +1,9 @@
-import {check, restore, fresh, storageKey, shuffle} from './quiz-core.js?v=121';
-import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=121';
-import {sameChoices} from './round-compat.js?v=121';
+import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=130';
+import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=130';
+import {sameChoices} from './round-compat.js?v=130';
 
-const supported = ['07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];
-const idPattern = /^(s[a-f0-9]{20}|p[a-f0-9]{40})$/;
+const supported = ['7dbc45d92dd11c7ca02e','07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];
+const idPattern = /^(s[a-f0-9]{20}|p[a-f0-9]{40}|v[a-f0-9]{24})$/;
 const known = (version, bank) => version === bank.version || supported.includes(version);
 const serial = JSON.stringify;
 const natural = n => Number.isSafeInteger(n) && n >= 0;
@@ -39,12 +39,18 @@ function practice(s, bank, progress) {
   }
 }
 
+function retired(s, bank, restart) {
+  const gone = id => !bank.all.has(id);
+  return {wrong:s.wrong.filter(gone),mastered:s.mastered.filter(gone),
+    round:restart ? s.round : null};
+}
+
 export function importQuiz(bank,raw) {
   const s = JSON.parse(raw);
   const {record,restart} = practice(s,bank);
   const g = initial(record);
   g.practiceScope = 'custom';
-  g.migration = {from:s.version,to:bank.version,source:storageKey,restart,at:Date.now()};
+  g.migration = {from:s.version,to:bank.version,source:storageKey,restart,at:Date.now(),retired:retired(s,bank,restart)};
   return g;
 }
 export function legacy(bank, storage) {
@@ -68,11 +74,13 @@ export function legacy(bank, storage) {
 function repairTask(g, t, date, bank, source, today, random) {
   const books = allowedBooks(catalogue(bank.works), t);
   const record = g.dailyRecords[date];
-  check(Array.isArray(t.questionIds) && Array.isArray(t.completedIds) && Array.isArray(t.orders) &&
-    t.questionIds.length === t.target && t.target === t.orders.length && t.target <= 15 &&
-    new Set(t.questionIds).size === t.target && t.completedIds.every(id=>t.questionIds.includes(id)) &&
-    new Set(t.completedIds).size === t.completedIds.length && record.count === t.completedIds.length &&
-    t.archivedCount === undefined && t.archivedPending === undefined);
+  const done = t.archivedCount ?? 0, pendingBefore = t.archivedPending ?? 0;
+  check(natural(done) && natural(pendingBefore) && Array.isArray(t.questionIds) &&
+    Array.isArray(t.completedIds) && Array.isArray(t.orders) &&
+    t.questionIds.length + done + pendingBefore === t.target && t.questionIds.length === t.orders.length &&
+    t.target <= 15 && new Set(t.questionIds).size === t.questionIds.length &&
+    t.completedIds.every(id=>t.questionIds.includes(id)) &&
+    new Set(t.completedIds).size === t.completedIds.length && record.count === t.completedIds.length + done);
   const used = new Set(), slots = [], lost = [];
   const remaining = {...t.distribution};
   for (const mode of ['single','usage','meaning']) check(natural(remaining[mode]));
@@ -85,7 +93,7 @@ function repairTask(g, t, date, bank, source, today, random) {
       continue;
     }
     check(--remaining[q.mode] >= 0);
-    for (const p of q.parts) {check(!used.has(p.text)); used.add(p.text);}
+    for (const line of originalLines(q)) {check(!used.has(line)); used.add(line);}
     slots[index] = {q,order};
   }
   if (!lost.length) return;
@@ -95,8 +103,17 @@ function repairTask(g, t, date, bank, source, today, random) {
   });
   check(modes.length === lost.length);
   const pending = lost.filter(v=>!v.done);
-  const history = g.migration.history[date] = {lost,archivedCount:lost.length-pending.length,
-    archivedPending:date < today ? pending.length : 0,replaced:[]};
+  // A completed legacy question still occupies its original lines today.
+  for (const {id,done} of lost) if (done) {
+    for (const item of id.slice(1).match(/.{20}/g) || []) {
+      const text = bank.legacyLines.get(item);
+      if (text) used.add(text);
+    }
+  }
+  const previous = g.migration.history[date];
+  const history = g.migration.history[date] = {lost:[...(previous?.lost || []),...lost],
+    archivedCount:done+lost.length-pending.length, archivedPending:pendingBefore+(date < today ? pending.length : 0),
+    replaced:[...(previous?.replaced || [])]};
   const needed = date < today ? [] : pending;
   const pool = needed.length ? shuffle([...bank.all.values()].filter(q => eligible(bank,q,books)),random) : [];
   for (const item of lost) {
@@ -105,7 +122,8 @@ function repairTask(g, t, date, bank, source, today, random) {
     const [mode] = modes.splice(pos,1);
     if (!needed.includes(item)) continue;
     const fits = q => !t.questionIds.includes(q.id) && q.parts.every(p => !used.has(p.text));
-    const q = pool.find(q=>q.mode===mode && fits(q)) || pool.find(fits);
+    const q = pool.find(q=>q.mode===mode && q.form && fits(q)) ||
+      pool.find(q=>q.mode===mode && fits(q)) || pool.find(q=>q.mode==='single' && fits(q)) || pool.find(fits);
     check(q);
     q.parts.forEach(p => used.add(p.text));
     slots[item.index] = {q,order:shuffle(q.options,random)};
@@ -129,8 +147,9 @@ export function upgrade(g, bank, now = new Date(), random = Math.random) {
   const {record,restart} = practice(g.practice,bank,g.questionProgress);
   const changed = source !== bank.version || restart;
   if (changed) {
+    const archive = source !== bank.version ? retired(g.practice,bank,restart) : g.migration?.retired;
     g.practice = record;
-    g.migration = {from:source,to:bank.version,source:'growth-v1',at:+now,restart,
+    g.migration = {from:source,to:bank.version,source:'growth-v1',at:+now,restart,retired:archive,
       history:g.migration?.history || {},retiredProgress:g.migration?.retiredProgress || {}};
     if (source !== bank.version) {
       for (const [id,p] of Object.entries(g.questionProgress)) {

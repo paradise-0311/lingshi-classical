@@ -1,7 +1,7 @@
-import {loadBank, reviewable, allowedBooks, localDay, ensureTask, recordAttempt} from './growth.js?v=121';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=121';
-import {brand, homeTitle} from './product.js?v=121';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=121';
+import {loadBank, learned, reviewable, allowedBooks, localDay, ensureTask, recordAttempt} from './growth.js?v=130';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=130';
+import {brand, homeTitle} from './product.js?v=130';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=130';
 
 brand();
 let view = new URLSearchParams(location.search).get('view');
@@ -150,7 +150,7 @@ async function loadRecord(info = '') {
 }
 
 function reviewPicks() {
-  return draw(reviewable(bank,state), state.settings.count);
+  return draw(reviewable(bank,state,store.data.profile), state.settings.count);
 }
 
 async function launch(picks, review = false) {
@@ -172,6 +172,9 @@ function settings() {
   const f = state.settings;
   const range = allowedBooks(books,store.data.profile);
   const selection = store.data.practiceScope;
+  const limit = learned(bank,store.data.profile);
+  const onlyVirtual = () => f.mode === 'usage' || (f.mode === 'single' && f.kind === '虚词');
+  let form = '';
   const follow = selection === 'profile' || (!selection && !f.book && !f.work);
   let cumulative = range.length > 1 && (selection === 'cumulative' || follow);
   if (follow) {
@@ -183,11 +186,21 @@ function settings() {
   for (const {code} of books) bookSelect.add(new Option(grade(code), code));
   bookSelect.value = cumulative ? 'cumulative' : f.book;
   function workList() {
+    for (const opt of bookSelect.options) {
+      opt.disabled = onlyVirtual() && opt.value !== 'cumulative' && opt.value !== '' && !limit.includes(opt.value);
+    }
+    if (onlyVirtual() && f.book && !limit.includes(f.book)) {
+      f.book = bookSelect.value = limit.at(-1);
+      f.work = '';
+    }
+    bookSelect.options[0].textContent = onlyVirtual() ? '全部已学册次' : '全部册次';
     workSelect.replaceChildren(new Option('全部课文', ''));
     bank.works.forEach((w, i) => {
+      if (onlyVirtual() && !limit.includes(w.book)) return;
       if (cumulative ? range.includes(w.book) : !f.book || w.book === f.book) workSelect.add(new Option(title(w.title), i));
     });
     workSelect.value = f.work;
+    if (workSelect.selectedIndex < 0) workSelect.value = f.work = '';
   }
   workList();
   bookSelect.onchange = () => { cumulative = bookSelect.value === 'cumulative'; f.book = cumulative ? '' : bookSelect.value; f.work = ''; workList(); update(); };
@@ -195,6 +208,8 @@ function settings() {
   $('#history').onclick = historyPage;
   const modeButtons = stage.querySelectorAll('[data-mode]');
   const kinds = stage.querySelectorAll('#kind button');
+  const formats = stage.querySelectorAll('#formats button');
+  for (const b of formats) b.onclick = () => { form = b.dataset.form; update(); };
   const sizes = stage.querySelectorAll('#amount button');
   for (const b of modeButtons) b.onclick = () => { f.mode = b.dataset.mode; update(); };
   for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
@@ -210,13 +225,13 @@ function settings() {
     workSelect.disabled = cross;
     workSelect.parentElement.hidden = cross;
     $('.sources').classList.toggle('cross', cross);
-    const note = $('#scope-note');
-    note.hidden = false;
-    note.textContent = cross ? '每题对照两篇课文中的同一个实词，按册次选范围。' :
-      f.mode === 'usage' ? '比较两句中虚词的意义或用法。“其”和“之”只比较用法。' :
-      '读教材原句，判断高亮词的意思或用法。';
-    const pool = candidates(bank, f).filter(q => !cumulative ||
-      q.parts.every(p => range.includes(bank.works[p.work].book)));
+    $('#formats').hidden = f.mode !== 'usage';
+    for (const b of formats) b.setAttribute('aria-pressed', b.dataset.form === form);
+    workList();
+    const pool = candidates(bank, f).filter(q => {
+      if (q.form && (!limit.includes(q.focus) || (f.mode === 'usage' && form && q.form !== form))) return false;
+      return !cumulative || q.parts.every(p => range.includes(bank.works[p.work].book));
+    });
     poolSize = pool.length;
     batch = draw(pool, 30);
     displayCount();
@@ -231,7 +246,7 @@ function settings() {
     tip.textContent = '可选 ' + poolSize.toLocaleString('zh-CN') + ' 题 · 本轮 ' + actual + ' 题 · 原句不重复';
     if (!n) {
       tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
-      tip.append(button('查看全部册次', () => {
+      tip.append(button(onlyVirtual() ? '查看已学册次' : '查看全部册次', () => {
         cumulative = false;
         f.book = f.work = bookSelect.value = '';
         workList();
@@ -241,7 +256,7 @@ function settings() {
     $('#start').disabled = !n;
     $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
     const amount = reviewPicks().length;
-    $('#review-count').textContent = amount ? '全部范围共 ' + state.wrong.length + ' 题，本轮重练 ' + amount + ' 题。'
+    $('#review-count').textContent = amount ? '本轮重练 ' + amount + ' 题'
       : '答错的题目会保存在这里。';
     $('#review').disabled = !amount;
     $('#review').textContent = amount ? '重练 ' + amount + ' 题' : '暂无错题';
@@ -267,12 +282,17 @@ function historyPage() {
   }
   const bar = el('div', undefined, 'review-line');
   bar.append(el('p', s.last ? '最近练习　' + new Date(s.last).toLocaleString('zh-CN') : '还没有作答记录。', 'muted'));
-  if (s.wrong.length) {
+  const available = new Set(reviewable(bank,s,store.data.profile));
+  if (available.size) {
     const review = button('全部错题重练', () => launch(reviewPicks(), true));
     review.id = 'review-all';
     bar.append(review);
   }
   summary.append(stats, bar);
+  const archive = store.data.migration?.retired;
+  if (archive && (archive.wrong.length || archive.mastered.length)) {
+    summary.append(el('p','旧题已归档　错题 ' + archive.wrong.length + ' · 已掌握 ' + archive.mastered.length,'muted'));
+  }
   page.append(heading, summary);
   if (words.length) {
     page.append(el('h2', '当前题目状态'),
@@ -299,8 +319,9 @@ function historyPage() {
         tr.insertCell().textContent = mastered;
         tr.insertCell().textContent = wrong.length;
         const action = tr.insertCell();
-        if (wrong.length) {
-          const retry = button('重练', () => launch(draw(wrong, s.settings.count), true), 'link');
+        const ready = wrong.filter(q => available.has(q));
+        if (ready.length) {
+          const retry = button('重练', () => launch(draw(ready, s.settings.count), true), 'link');
           retry.setAttribute('aria-label', '重练“' + label + '”的错题');
           action.append(retry);
         } else action.textContent = '—';
@@ -501,6 +522,79 @@ function feedback(q, value) {
   box.append(footer);
 }
 
+const formNames = {sense:'看句辨义', match:'例句匹配', odd:'四句选异', groups:'综合辨析'};
+
+function excerpt(p) {
+  const node = el('span', undefined, 'excerpt');
+  const [[a,b]] = p.spans;
+  node.append(p.display.slice(0,a), el('mark',p.display.slice(a,b)),p.display.slice(b));
+  return node;
+}
+function trainingPrompt(q) {
+  const direction = q.different ? '不同' : '相同';
+  const term = '“' + q.w.term + '”';
+  const aspect = q.w.term === '其' ? '译法' : q.w.term === '而' ? '用法' :
+    q.w.term === '之' ? '用法' : '意义和用法';
+  const prompt = q.prompt || ({
+    sense: '句中' + term + '是什么意思？',
+    match: '哪句中' + term + '的' + aspect + '与例句' + direction + '？',
+    odd: '哪句中' + term + '的' + aspect + '与其余三项不同？',
+    groups: '哪一组中加点词的意义和用法' + direction + '？'
+  })[q.form];
+  for (const chunk of prompt.split(/(相同|不同|一样)/)) {
+    $('#prompt').append(/^(相同|不同|一样)$/.test(chunk) ? el('strong',chunk) : chunk);
+  }
+  if (q.form === 'sense' || q.form === 'match') {
+    const quote = el('div',undefined,'quotation example');
+    if (q.form === 'match') quote.append(el('b','例句'));
+    quote.append(excerpt(q.parts[0]));
+    $('#quotes').append(quote);
+  }
+}
+function trainingOption(q, i) {
+  if (q.form === 'sense') return el('span',q.choiceLabels[i]);
+  if (q.form !== 'groups') return excerpt(q.parts[i + Number(q.form === 'match')]);
+  const pair = el('span',undefined,'parallel');
+  pair.append(excerpt(q.parts[2*i]),excerpt(q.parts[2*i+1]));
+  return pair;
+}
+function explainOption(q, i) {
+  if (q.notes) return q.notes[i];
+  if (q.form === 'groups') {
+    const [a,b] = q.parts.slice(i*2,i*2+2);
+    const gloss = p => ['而','之'].includes(p.w.term) || p.semantic.startsWith('引出')
+      ? p.semantic : '“' + p.semantic + '”';
+    return '“' + a.w.term + '”' + (a.semantic === b.semantic ?
+      '相同，两处都是' + gloss(a) + '。' : '不同，前者是' + gloss(a) + '，后者是' + gloss(b) + '。');
+  }
+  const p = q.parts[i + Number(q.form === 'match')];
+  return p.semantic + '。' + p.reason;
+}
+function explainTraining(q, chosen, order) {
+  const box = $('#feedback'), ok = chosen === q.answer;
+  box.hidden = false;
+  box.className = ok ? 'right' : 'wrong';
+  box.append(el('h2',(ok ? '回答正确' : '回答错误') + '　答案 ' + 'ABCD'[order.indexOf(q.answer)]));
+  if (q.form === 'sense') {
+    box.append(el('p',q.notes[q.answer],'usage-reason'));
+    const details = el('details',undefined,'other-options');
+    details.append(el('summary','其余选项'));
+    order.forEach((v,i) => {
+      if (v !== q.answer) details.append(el('p','ABCD'[i] + '　' + q.choiceLabels[v] + '　' + q.notes[v],'usage-reason'));
+    });
+    box.append(details);
+    return;
+  }
+  if (q.form === 'match' && !q.notes) {
+    box.append(el('p','例句　' + q.parts[0].semantic + '。' + q.parts[0].reason,'usage-reason'));
+  }
+  order.forEach((v,i) => {
+    const row = el('p',undefined,'usage-reason rationale');
+    row.append(el('b','ABCD'[i]),el('span',explainOption(q,v)));
+    box.append(row);
+  });
+}
+
 function question(afterAction = false) {
   const top = window.scrollY;
   template('question');
@@ -508,14 +602,15 @@ function question(afterAction = false) {
   const {id, order} = r.queue[i], q = bank.all.get(id);
   const pair = q.parts.length === 2;
   const chosen = r.answers[i], answered = chosen !== undefined;
-  $('#mode').textContent = (r.review ? '错题重练' : modes[q.mode]);
+  const mode = formNames[q.form] || modes[q.mode];
+  $('#mode').textContent = r.review ? '错题重练' : mode;
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
   $('progress').max = r.queue.length;
   $('progress').value = i + 1;
   const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
   if (daily) {
     const n = store.data.dailyRecords[day].count;
-    $('#mode').textContent = '今日学习 · ' + modes[q.mode];
+    $('#mode').textContent = '今日学习 · ' + mode;
     $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
     $('progress').max = currentTask.target;
     $('progress').value = n;
@@ -544,7 +639,10 @@ function question(afterAction = false) {
   $('.tag').textContent = q.w.kind;
   $('.tag').classList.toggle('virtual', virtual);
   const term = '“' + q.w.term + '”';
-  if (q.prompt) {
+  if (q.form) {
+    $('.paper').dataset.form = q.form;
+    trainingPrompt(q);
+  } else if (q.prompt) {
     $('#prompt').textContent = q.prompt;
   } else if (pair) {
     $('#prompt').textContent = virtual
@@ -553,7 +651,7 @@ function question(afterAction = false) {
   } else {
     $('#prompt').textContent = term + '在句中应理解为？';
   }
-  q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
+  if (!q.form) q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
   async function respond(value) {
     if (busy || answered || !choices.isConnected) return;
     for (const b of choices.children) b.disabled = true;
@@ -574,7 +672,7 @@ function question(afterAction = false) {
   order.forEach((v, j) => {
     const b = button('', () => respond(v), 'option');
     b.dataset.value = v;
-    b.append(el('span', String.fromCharCode(65 + j)), el('span', option(q, v)));
+    b.append(el('span', String.fromCharCode(65 + j)), q.form ? trainingOption(q,v) : el('span', option(q, v)));
     if (answered) {
       b.disabled = true;
       if (v === q.answer || v === chosen) {
@@ -584,7 +682,8 @@ function question(afterAction = false) {
     }
     choices.append(b);
   });
-  if (answered) feedback(q, chosen);
+  if (answered && q.form) explainTraining(q,chosen,order);
+  else if (answered) feedback(q, chosen);
   if (answered) {
     const b = button(last ? (daily ? '查看今日结果' : '查看本轮结果') : '下一题', async () => {
       if (busy) return;

@@ -1,5 +1,5 @@
-import {begin, check, draw, makeBank, modes, shuffle, fresh, restore} from './quiz-core.js?v=121';
-import {hashes} from './quiz-integrity.js?v=121';
+import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=130';
+import {hashes} from './quiz-integrity.js?v=130';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
@@ -22,9 +22,14 @@ export function allowedBooks(books, profile) {
 }
 
 export const eligible = (bank, q, allowed) => !!q && bank.all.get(q.id) === q &&
-  q.parts.every(p => allowed.includes(bank.works[p.work].book) && p.semantic && p.w.labels[p.sense]) &&
-  new Set(q.parts.map(p => p.text)).size === q.parts.length;
-export const reviewable = (bank, record) => record.wrong.map(id => bank.all.get(id)).filter(Boolean);
+  (q.form ? allowed.includes(q.focus) && (!q.reviewOnly || allowed.length > 1) :
+    q.parts.every(p => allowed.includes(bank.works[p.work].book) && p.semantic && p.w.labels[p.sense]) &&
+    originalLines(q).size === q.parts.length);
+export const learned = (bank, profile) => allowedBooks(catalogue(bank.works), {...profile, learningScope:'cumulative'});
+export function reviewable(bank, record, profile) {
+  const range = learned(bank, profile);
+  return record.wrong.map(id => bank.all.get(id)).filter(q => q && (!q.form || range.includes(q.focus)));
+}
 
 async function read(name) {
   const result = await fetch('data/' + name + '.json', {mode: 'same-origin', credentials: 'omit',
@@ -36,9 +41,9 @@ async function read(name) {
   return JSON.parse(new TextDecoder().decode(bytes));
 }
 export async function loadBank() {
-  const [manifest, data, index, texts] = await Promise.all(['manifest','quiz','index','textbook-index'].map(read));
+  const [manifest, data, index, texts, training] = await Promise.all(['manifest','quiz','index','textbook-index','training'].map(read));
   check(manifest.schema === 2 && manifest.version === data.version);
-  const bank = makeBank(data, index, texts);
+  const bank = makeBank(data, index, texts, training);
   return {bank, index, texts, books: catalogue(texts.works)};
 }
 
@@ -91,6 +96,14 @@ export function selectQuestions(pool, target, wrong, progress, random = Math.ran
       else if (priority(q) === 1) unseen++;
     }
     function take(group, mode) {
+      if (mode === 'usage') {
+        for (const form of shuffle(['match','odd','groups'],random)) {
+          if (counts.usage >= quota.usage) return;
+          if (picked.some(q => q.form === form)) continue;
+          const q = group.find(q => q.form === form && fits(q));
+          if (q) add(q);
+        }
+      }
       for (const q of group) {
         if (picked.length === target || (mode && counts[mode] === quota[mode])) break;
         if ((!mode || mode === q.mode) && fits(q)) add(q);
@@ -214,7 +227,7 @@ export function validate(g, bank) {
       const q = bank.all.get(id), order = t.orders[i];
       check(eligible(bank,q,allowed) && Array.isArray(order) && new Set(order).size === q.options.length &&
         order.length === q.options.length && order.every(o => q.options.includes(o)));
-      q.parts.forEach(p => {check(!used.has(p.text)); used.add(p.text);});
+      for (const line of originalLines(q)) {check(!used.has(line)); used.add(line);}
       return q;
     });
     const dist = distribution(questions);

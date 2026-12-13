@@ -1,6 +1,6 @@
-import {brand, homeTitle as HOME} from './product.js?v=121';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=121';
-import {loadBank, ensureTask, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=121';
+import {brand, homeTitle as HOME} from './product.js?v=130';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=130';
+import {loadBank, ensureTask, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=130';
 
 brand();
 const $ = selector => document.querySelector(selector);
@@ -583,7 +583,7 @@ async function init() {
   try {
     const [loaded, order] = await Promise.all([loadBank(), getData('data/lesson-order.json')]);
     bank = loaded.bank;
-    version = bank.version;
+    version = loaded.index.version;
     check(order.version === version);
     volumes = loaded.books;
     books = volumes.map(b => b.code);
@@ -714,7 +714,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=121')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=130')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -877,7 +877,7 @@ function dashboard(g, today) {
   $('#total').textContent = total;
   const s = g.practice;
   $('#stats').replaceChildren();
-  for (const [name,value] of [['累计答题',s.answered],['累计正确',s.correct],['待重练',reviewable(bank,s).length],['历史练习次数',s.completed]]) {
+  for (const [name,value] of [['累计答题',s.answered],['累计正确',s.correct],['待重练',reviewable(bank,s,p).length],['历史练习次数',s.completed]]) {
     const cell = node('div');
     cell.append(node('dt','',name),node('dd','',value.toLocaleString('zh-CN')));
     $('#stats').append(cell);

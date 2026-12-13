@@ -4,14 +4,14 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="V1.2.1">
+  <meta name="application-version" content="V1.3.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>专项自测</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=121">
-  <link rel="stylesheet" href="quiz.css?v=121">
-  <script type="module" src="quiz.js?v=121"></script>
+  <link rel="stylesheet" href="styles.css?v=130">
+  <link rel="stylesheet" href="quiz.css?v=130">
+  <script type="module" src="quiz.js?v=130"></script>
   <script src="analytics.js?v=639e162b3ac5" defer></script>
 </head>
 <body>
@@ -38,7 +38,7 @@
       <div class="modes" role="group" aria-label="训练类型">
         <button data-mode="single"><span>01</span><strong>看句辨义</strong><small>读原句，辨词义或用法</small></button>
         <button data-mode="meaning"><span>02</span><strong>一词多义</strong><small>对照两篇课文中的实词</small></button>
-        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>对照两句中的虚词用法</small></button>
+        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>例句匹配、选异与综合辨析</small></button>
       </div>
       <div class="settings">
         <div id="kind" class="field-row">
@@ -47,7 +47,10 @@
             <button>混合</button><button>实词</button><button>虚词</button>
           </div>
         </div>
-        <p id="scope-note" class="muted" hidden></p>
+        <div id="formats" class="switch" role="group" aria-label="虚词辨析题型" hidden>
+          <button data-form="">混合</button><button data-form="match">例句匹配</button>
+          <button data-form="odd">四句选异</button><button data-form="groups">综合辨析</button>
+        </div>
         <div class="sources">
           <label>教材册次<select id="grade"><option value="">全部册次</option></select></label>
           <label>课文<select id="work"></select></label>

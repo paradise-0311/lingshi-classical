@@ -46,7 +46,57 @@ export function sameExamUsage(a, b) {
   return Number(a.examUsageKey === b.examUsageKey);
 }
 
-export function makeBank(data, index, texts) {
+// Keep the complete line for deduplication. The student sees just the excerpt
+// and one verified occurrence, even when the same character appears twice.
+function attachTraining(data, parts, works, add) {
+  check(data.schema === 1 && /^[a-f0-9]{20}$/.test(data.version) && data.questions.length);
+  const sources = new Map(parts.filter(Boolean).map(p => [p.id,p]));
+  const excerpts = new Map();
+  for (const [key, {item, start, end, at, label, why}] of Object.entries(data.parts)) {
+    const source = sources.get(item);
+    const stop = at + source.w.term.length;
+    check([start,end,at].every(Number.isInteger) && start >= 0 && start <= at && stop <= end &&
+      end <= source.text.length && source.spans.some(([a,b]) => a === at && b === stop) &&
+      source.text.slice(at,stop) === source.w.term && label.trim() && why.trim());
+    excerpts.set(Number(key), {...source, display:source.text.slice(start,end), semantic:label,
+      reason:why, lead:'', spans:[[at-start,stop-start]]});
+  }
+  const group = {id:'composite', kind:'虚词', term:'综合辨析'};
+  for (const row of data.questions) {
+    const {id, form, answer, different = false, notes, prompt = '', reviewOnly = false} = row;
+    const ps = row.parts.map(k => excerpts.get(k));
+    check(/^v[a-f0-9]{24}$/.test(id) && ps.length === ({sense:1,match:5,odd:4,groups:8})[form] &&
+      new Set(ps.map(p => p.display)).size === ps.length);
+    const options = [0,1,2,3], w = form === 'groups' ? group : ps[0].w;
+    check(w.kind === '虚词' && (form === 'groups' || ps.every(p => p.w === w)) &&
+      (!notes || (notes.length === 4 && notes.every(v => v.trim()))));
+    const focus = works[Math.max(...ps.map(p => p.work))].book;
+    check(reviewOnly === (form === 'match' && works[ps[0].work].book !== focus));
+    const labels = ps.map(p => p.semantic);
+    const choiceLabels = row.choices || [];
+    let correct;
+    if (form === 'sense') {
+      check(!different && notes && choiceLabels.length === 4 && new Set(choiceLabels).size === 4);
+      correct = options.filter(i => choiceLabels[i] === labels[0]);
+    } else if (form === 'odd') {
+      check(!different && new Set(labels).size === 2);
+      correct = options.filter(i => labels.indexOf(labels[i]) === labels.lastIndexOf(labels[i]));
+    } else if (form === 'match') {
+      correct = options.filter(i => (labels[i+1] !== labels[0]) === different);
+    } else {
+      check(new Set(options.map(i => ps[2*i].w.term)).size === 4 &&
+        options.every(i => ps[2*i].w.term === ps[2*i+1].w.term));
+      correct = options.filter(i => (labels[2*i] !== labels[2*i+1]) === different);
+    }
+    check(correct.length === 1 && correct[0] === answer);
+    add({id, form, mode:form === 'sense' ? 'single' : 'usage', focus, reviewOnly, w, parts:ps,
+      answer, options, different, prompt, notes, choiceLabels});
+  }
+}
+export const originalLines = q => new Set(q.parts.map(p => p.text));
+
+export function makeBank(data, index, texts, training) {
+  check(training.base === data.version);
   check(data.schema === 2 && data.version === index.version && index.version === texts.version);
   const words = new Map(index.words.map(w => [w.id, w]));
   const works = texts.works;
@@ -94,7 +144,7 @@ export function makeBank(data, index, texts) {
       check(typeof item.examClue === 'string' && item.examClue.trim());
       p.examClue = item.examClue;
     }
-    add({id: 's' + id, mode: 'single', w, parts: [p], options: ids,
+    if (w.kind === '实词') add({id: 's' + id, mode: 'single', w, parts: [p], options: ids,
       choiceLabels, answer: answerId, reason, prompt: prompt || '', explanation: explanation || '', ...examFields});
     return p;
   });
@@ -105,28 +155,29 @@ export function makeBank(data, index, texts) {
     const usage = a.w.kind === '虚词';
     check(a.w === b.w && a.text !== b.text &&
       (usage ? a.w.id.startsWith('f') : a.work !== b.work && a.w.labels.length >= 2));
-    const exam = examSenses.has(a.w.id), er = a.w.term === '而';
-    const multiple = a.spans.length + b.spans.length > 2;
-    const prompt = exam
-      ? '两句中' + (multiple ? '全部' : '') + '高亮的“' + a.w.term + '”用法相同吗？'
-      : er ? '两句中高亮的“而”连接前后意思的方式相同吗？每句看全部高亮处。'
-      : a.spans.length + b.spans.length > 2 ? '比较两句中全部高亮的“' + a.w.term + '”，意思是否相同？' : '';
-    const choiceLabels = exam ? {1: '用法相同', 0: '用法不同'} : er ? {1: '关系相同', 0: '关系不同'} : usage
-      ? {1: '意义相同', 0: '意义不同'}
-      : {1: '意思相同', 0: '意思不同'};
-    add({id: 'p' + [a.id, b.id].sort().join(''), mode: usage ? 'usage' : 'meaning',
-      w: a.w, parts: [a, b], options: [1, 0], choiceLabels,
-      prompt, answer: exam ? sameExamUsage(a, b) : Number(a.semantic === b.semantic)});
+    if (usage) continue;
+    const prompt = a.spans.length + b.spans.length > 2
+      ? '比较两句中全部高亮的“' + a.w.term + '”，意思是否相同？' : '';
+    add({id: 'p' + [a.id, b.id].sort().join(''), mode: 'meaning',
+      w: a.w, parts: [a, b], options: [1, 0], choiceLabels:{1:'意思相同', 0:'意思不同'},
+      prompt, answer:Number(a.semantic === b.semantic)});
   }
-  return {all, works, version: data.version, isolated, skippedPairs};
+  attachTraining(training, parts, works, add);
+  const legacyLines = new Map(parts.filter(Boolean).map(p => [p.id,p.text]));
+  return {all, works, version:training.version, isolated, skippedPairs, legacyLines};
 }
 
 export function candidates(bank, settings) {
   const {mode, kind, book, work} = settings;
-  return [...bank.all.values()].filter(q => q.mode === mode &&
-    (mode !== 'single' || kind === '混合' || kind === q.w.kind) &&
-    q.parts.every(p => (!book || bank.works[p.work].book === book) &&
-      (mode === 'meaning' || work === '' || String(p.work) === work)));
+  return [...bank.all.values()].filter(q => {
+    if (q.mode !== mode || (mode === 'single' && kind !== '混合' && kind !== q.w.kind)) return false;
+    if (!q.form) return q.parts.every(p => (!book || bank.works[p.work].book === book) &&
+      (mode === 'meaning' || work === '' || String(p.work) === work));
+    if (book && (q.focus !== book || q.reviewOnly)) return false;
+    if (!work) return true;
+    const anchors = q.form === 'match' ? q.parts.slice(0,1) : q.parts;
+    return anchors.some(p => String(p.work) === work && bank.works[p.work].book === q.focus);
+  });
 }
 
 export function shuffle(values, random = Math.random) {
@@ -252,7 +303,25 @@ export function draw(pool, limit, random = Math.random) {
     q.parts.forEach(p => used.add(p.text));
     if (picks.length === limit) return picks;
   }
-  return order.some(q => q.parts.length === 2) ? fillMatching(order, limit) : picks;
+  if (order.every(q => q.parts.length <= 2)) {
+    return order.some(q => q.parts.length === 2) ? fillMatching(order, limit) : picks;
+  }
+  // Four- to eight-sentence questions cannot be matched as two endpoints.
+  let best = picks;
+  for (let i = 0; i < 12 && best.length < limit; i++) {
+    const trial = shuffle(order, random), batch = [];
+    if (i % 3 === 0) trial.sort((a,b) => a.parts.length-b.parts.length);
+    used.clear();
+    for (const q of trial) {
+      if (q.parts.some(p => used.has(p.text))) continue;
+      batch.push(q);
+      q.parts.forEach(p => used.add(p.text));
+      if (batch.length === limit) break;
+    }
+    if (batch.length > best.length) best = batch;
+  }
+  return best;
+
 }
 
 // These are current states of distinct questions. Attempts have no per-word log.
@@ -320,7 +389,7 @@ function migrate(s, bank) {
   const earlier = s.version === '68f2f0ab489294b458b7';
   // 1.1.2.4 and the 1.1.2.5 preview already used exam scoring for 其 and 之.
   // Retained IDs keep their keys. Drop withdrawn singles and pairs in keep().
-  const reviewed = ['07cbb773a72f86e477cd', 'a30de2fac167df484d0b'].includes(s.version);
+  const reviewed = ['07cbb773a72f86e477cd', 'a30de2fac167df484d0b','7dbc45d92dd11c7ca02e'].includes(s.version);
   check(s.schema === 2 && (reviewed || earlier || s.version === 'ac737674cd9c73c2fd5c'));
   check(Array.isArray(s.wrong) && Array.isArray(s.mastered));
   const seen = new Set();
@@ -375,7 +444,7 @@ export function restore(raw, bank) {
     check(q && Array.isArray(order) && order.length === q.options.length &&
       new Set(order).size === order.length && order.every(v => q.options.includes(v)));
     check(review ? i < answers.length || wrong.has(id) : allowed.has(q));
-    for (const p of q.parts) { check(!used.has(p.text)); used.add(p.text); }
+    for (const line of originalLines(q)) { check(!used.has(line)); used.add(line); }
     if (i < answers.length) {
       check(order.includes(answers[i]));
       check((answers[i] === q.answer ? mastered : wrong).has(id));

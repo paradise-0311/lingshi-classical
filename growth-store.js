@@ -1,7 +1,7 @@
-import {check, fresh, storageKey} from './quiz-core.js?v=121';
-import {initial, localDay, validate} from './growth.js?v=121';
+import {check, fresh, storageKey} from './quiz-core.js?v=130';
+import {initial, localDay, validate} from './growth.js?v=130';
 
-import {legacy, unknownVersion, upgrade} from './migration.js?v=121';
+import {legacy, unknownVersion, upgrade} from './migration.js?v=130';
 
 export const key = 'lingshi.classical.growth.v1';
 const backup = key + '.backup', temp = key + '.temporary';
@@ -152,6 +152,15 @@ export class GrowthStore {
         this.guard();
         // The generation pointer changes only after the entire large snapshot
         // has committed. Keep the immediately preceding generation recoverable.
+        // Keep a pre-upgrade snapshot independent of rolling backups.
+        if (this.raw && updated.migration?.to === this.bank.version && !this.snapshotChecked) {
+          const header = JSON.parse(this.raw);
+          const prior = header.snapshot ? await snapshot('get',header.snapshot) : header;
+          if (prior?.practice?.version !== this.bank.version) {
+            await snapshot('put','before-' + this.bank.version,prior);
+          }
+          this.snapshotChecked = true;
+        }
         let id;
         if (raw.length > 850000) {
           id = crypto.randomUUID();

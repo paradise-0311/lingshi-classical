@@ -1,0 +1,1 @@
+export const hashes = {"manifest":"b47e347f8c6c948c506e1d4fefe6e580db4f03d8b57ca9ec896999b9924c096d","index":"c88989accd9af7d97deefc749065da86f2a5ed96b36f4dca1f324f6613fa8f11","textbook-index":"bb221aae011a47c6b73ae07c75b17ab5aa320ee7fc5602ecc63b4662ea6a4f49","quiz":"8143f79c2988c3f5082c8a64dfb0e6b8a158a0388b378d1aa9a5b76bf6e40540"};

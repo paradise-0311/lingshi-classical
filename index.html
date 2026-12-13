@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>文言词语学习中心 · 领世文学</title>
+  <meta name="description" content="面向初中生的文言词语学习中心，可按读音、释义、课文和例句查找实词与虚词，结合教材原句辨析词义和用法。">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="领世文学">
+  <meta property="og:locale" content="zh_CN">
+  <meta property="og:title" content="文言词语学习中心 · 领世文学">
+  <meta property="og:description" content="面向初中生的文言词语学习中心，可按读音、释义、课文和例句查找实词与虚词，结合教材原句辨析词义和用法。">
+  <meta property="og:image" content="assets/share-card.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="文言词语学习中心 · 领世文学">
+  <meta name="twitter:description" content="面向初中生的文言词语学习中心，可按读音、释义、课文和例句查找实词与虚词，结合教材原句辨析词义和用法。">
+  <meta name="twitter:image" content="assets/share-card.png">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
+  <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
+  <link rel="stylesheet" href="styles.css">
+  <script src="app.js" defer></script>
+</head>
+<body>
+  <header>
+    <div class="bar frame">
+      <a class="logo" href="./" aria-label="领世文学 · 返回学习中心首页">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>
+        <span>领世文学</span><span class="product">学生自主学习</span>
+      </a>
+      <nav class="shortcuts" aria-label="学习工具">
+      <button id="catalog" aria-haspopup="dialog" disabled>
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2ZM3 17h16M8 7h7M8 11h4"/></svg>
+        按课文查找
+      </button>
+      <button id="start-quiz">词语自测</button>
+      </nav>
+    </div>
+  </header>
+  <main>
+    <div id="home" class="frame">
+      <div class="intro">
+        <h1>文言词语学习中心</h1>
+        <p>从课内出发，理解词义，辨析用法。</p>
+        <form id="search" role="search">
+          <div class="field">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7.5"/><path d="m16 16 5 5"/></svg>
+            <input id="query" type="search" maxlength="256" autocomplete="off" spellcheck="false"
+              aria-label="搜索词语、别名、拼音、释义、课文或例句" placeholder="词语、拼音、释义、课文或例句">
+            <button type="button" id="clear" aria-label="清空搜索" hidden>×</button>
+          </div>
+          <button class="primary" type="submit">搜索</button>
+        </form>
+        <div class="try"><span>试试</span><button>之</button><button>俄而</button><button>以为</button><button>《咏雪》</button></div>
+      </div>
+      <div class="filters">
+        <div id="kinds" role="group" aria-label="词语类型">
+          <button aria-pressed="true">全部</button><button aria-pressed="false">实词</button><button aria-pressed="false">虚词</button>
+        </div>
+        <span id="count" role="status"></span>
+        <label class="book">
+          <select id="book" aria-label="教材册次"><option value="">全部册次</option></select>
+        </label>
+      </div>
+      <section id="results" aria-label="词语列表" tabindex="-1">
+        <p class="notice" role="status">正在加载词语…</p>
+      </section>
+      <noscript>请启用 JavaScript 后重新打开学习中心。</noscript>
+    </div>
+    <article id="reader" hidden>
+      <button id="back"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 12H3m7-7-7 7 7 7"/></svg>返回词语列表</button>
+      <div id="content" tabindex="-1"></div>
+    </article>
+  </main>
+  <dialog id="picker" aria-labelledby="pick-title">
+    <div class="dialog-top">
+      <h2 id="pick-title">按课文查找</h2>
+      <button id="close" aria-label="关闭课文目录" autofocus>×</button>
+    </div>
+    <div id="titles"></div>
+  </dialog>
+</body>
+</html>

@@ -1,4 +1,4 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=140';
+import {ensureTask,recordAttempt} from './recommendation.js?v=141';
 import {loadBank, learned, reviewable, allowedBooks, localDay} from './growth.js?v=140';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
 import {brand, homeTitle} from './product.js?v=140';

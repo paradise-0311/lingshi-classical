@@ -1,7 +1,7 @@
 import {ensureTask} from './recommendation.js?v=141';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {checkedData} from './growth.js?v=140';
-import {brand, homeTitle as HOME} from './product.js?v=140';
+import {brand, homeTitle as HOME} from './product.js?v=142';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
 import {loadBank, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=140';
 
@@ -713,7 +713,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=141')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=142')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;

@@ -1,7 +1,7 @@
 import {ensureTask,recordAttempt} from './recommendation.js?v=141';
 import {loadBank, learned, reviewable, allowedBooks, localDay} from './growth.js?v=140';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
-import {brand, homeTitle} from './product.js?v=140';
+import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=140';
 
 brand();

@@ -1,0 +1,944 @@
+import {ensureTask} from './trial.js';
+import {wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=132';
+import {checkedData} from './growth.js?v=132';
+import {brand, homeTitle as HOME} from './product.js?v=132';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=132';
+import {loadBank, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=132';
+
+brand();
+const $ = selector => document.querySelector(selector);
+let books, bank, store, volumes, editing = false, shownDay;
+const longBook = b => b[0] + '年级' + b[1] + '册';
+const bookTitle = t => t.startsWith('《') ? t : '《' + t + '》';
+
+const state = {kind: '全部', limit: 24, focus: '', top: 0};
+const cache = new Map();
+const byTerm = new Map();
+let version, words, works, results, routeId = 0, loading = false;
+const input = $('#query');
+const book = $('#book');
+const resultPanel = $('#matches');
+
+function node(tag, className, text) {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+}
+
+function button(text, action, className) {
+  const el = node('button', className, text);
+  el.type = 'button';
+  el.addEventListener('click', action);
+  return el;
+}
+
+function badge(kind) {
+  return node('span', kind === '实词' ? 'tag' : 'tag virtual', kind);
+}
+
+function notice(target, text, action, label = '重新加载') {
+  const box = node('div', 'notice');
+  box.setAttribute('role', 'status');
+  box.append(node('p', '', text));
+  if (action) box.append(button(label, action, 'outline'));
+  target.replaceChildren(box);
+}
+
+function check(ok) {
+  if (!ok) throw new Error('数据版本或格式不一致，请重新加载。');
+}
+
+const norm = s => s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’，,。！？；、：.?!;:]/g, '');
+const plain = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/v/g, 'u');
+const collator = new Intl.Collator('zh-CN');
+const allIds = w => w.labels.map((_, i) => i);
+const unique = items => [...new Set(items)];
+
+// Reviewed translation / grammar pairs. Keep source IDs and sense indexes intact.
+// Match the labels as well as the word, so a new use isn't silently folded in.
+const pairs = new Map([
+  ['且', ['将要', '表将要']],
+  ['乃', ['才', '表时间限止']],
+  ['但', ['只，只是', '表范围限止']],
+  ['偕', ['一起、一同', '表共同']],
+  ['复', ['又，再', '表重复']],
+  ['尝', ['曾经', '表时间']],
+  ['尤', ['格外、尤其', '表程度']],
+  ['既', ['已经', '表已然']],
+  ['甚', ['很，非常', '表程度']],
+  ['盖', ['大概', '表推测']],
+  ['自', ['自己', '反身代词']],
+  ['辄', ['总是，就（每次便）', '表频率']]
+]);
+
+function entry(rows, lesson = null) {
+  const term = rows[0].w.term;
+  const family = byTerm.get(term);
+  rows = [...rows].sort((a, b) => Number(a.w.kind === '虚词') - Number(b.w.kind === '虚词'));
+  const groups = [];
+  const pair = pairs.get(term);
+  for (const {w, senses, refs} of rows) {
+    for (const i of senses) {
+      const name = w.labels[i], reading = w.readings[i];
+      // 盖 carries the usage in its POS field as well as its grammar record.
+      const pos = w.pos[i];
+      const paired = pair && pair[w.kind === '实词' ? 0 : 1] === name;
+      const match = paired && groups.find(g => g.name === pair[0] &&
+        g.reading === reading && g.pos.replace('（' + pair[1] + '）', '') === pos &&
+        g.members[0].w.kind !== w.kind);
+      const group = match || {name, reading, pos, members: []};
+      if (match) group.pos = pos;
+      group.members.push({w, i, refs});
+      if (!match) groups.push(group);
+    }
+  }
+  if (lesson) {
+    // Take the earliest reviewed occurrence among the visible senses, never
+    // the first substring (e.g. 徐 in the name 徐厉 is not 徐 in 徐行).
+    for (const group of groups) {
+      group.position = Math.min(...group.members.map(({w, i}) => lesson.first[w.id][i]));
+    }
+    groups.sort((a, b) => a.position - b.position);
+  }
+  const readings = unique(groups.map(g => g.members[0].w.phrases && phraseAt(g.members[0].w,g.members[0].i) ? g.members[0].w.readings[0] : g.reading));
+  if (!lesson) groups.sort((a, b) => (readings.includes(a.reading) ? readings.indexOf(a.reading) : readings.length) - (readings.includes(b.reading) ? readings.indexOf(b.reading) : readings.length));
+  return {term, id: family[0].id, rows, groups, readings, lesson};
+}
+
+function fullEntry(term) {
+  return entry(byTerm.get(term).map(w => ({w, senses: allIds(w), refs: null})));
+}
+
+function heading(tag, {term, readings, rows}) {
+  const top = node('div', 'headword');
+  const tags = node('span', 'tags');
+  tags.append(...unique(rows.map(r => r.w.kind)).map(badge));
+  top.append(node(tag, '', term), node('span', 'pinyin', readings.join(' / ')), tags);
+  return top;
+}
+
+function label(group) {
+  if (group.members.length === 1) return group.name;
+  const usage = group.members[1].w.labels[group.members[1].i];
+  if (group.name.endsWith('）')) return group.name.slice(0, -1) + '，' + usage + '）';
+  return usage === '表' + group.name ? group.name : group.name + '（' + usage + '）';
+}
+
+function search() {
+  const q = norm(input.value);
+  const exact = q && words.some(w => norm(w.term) === q);
+  // Some works begin with their title. A pasted sentence retains its final stop.
+  const sentenceQuery = /[。！？!?][”’]*$/.test(input.value.trim());
+  const lesson = !sentenceQuery && !exact && q ? works.find(w => norm(w.title) === q) : null;
+  const reading = /^[a-züāáǎàōóǒòēéěèīíǐìūúǔùǖǘǚǜ]+$/.test(q);
+  const tonal = /[^a-zü]/.test(q);
+  const rows = [];
+  for (const w of words) {
+    if (state.kind !== '全部' && w.kind !== state.kind) continue;
+    const entries = w.refs.filter(ref => !book.value || ref.work.book === book.value);
+    if (book.value && !entries.length) continue;
+    const allowed = book.value ? [...new Set(entries.flatMap(x => x.senses))] : allIds(w);
+    const matchWord = norm(w.term) === q;
+    const phrase = allowed.find(i=>phraseAt(w,i) && norm(phraseAt(w,i).term)===q);
+    const alias = w.aliases.some(a => norm(a) === q);
+    const sounds = reading ? allowed.filter(i => tonal
+      ? norm(w.readings[i]).includes(q) : plain(norm(w.readings[i])).includes(plain(q))) : [];
+    const meanings = allowed.filter(i => w.gloss[i].some(x => x.includes(q)));
+    const hits = entries.filter(x => lesson ? x.work === lesson :
+      (!sentenceQuery && q.length > 1 && x.title.includes(q)) || x.line.includes(q));
+    let rank = 0, senses = allowed, refs = book.value ? entries : null;
+    if (q) {
+      if (lesson) {
+        if (!hits.length) continue;
+        refs = hits;
+        senses = [...new Set(hits.flatMap(x => x.senses))];
+       } else if (phrase !== undefined) {
+        senses = [phrase];
+        rank = 0;
+      } else if (sounds.length) {
+        rank = sounds.some(i => plain(norm(w.readings[i])) === plain(q)) ? 1 : 2;
+        senses = sounds;
+      } else if (matchWord || alias || norm(w.term).includes(q)
+          || w.aliases.some(a => norm(a).includes(q))) {
+        rank = matchWord ? 0 : alias ? 1 : 2;
+      } else if (exact) {
+        continue;
+      } else if (meanings.length) {
+        rank = 3;
+        senses = meanings;
+      } else if (hits.length) {
+        rank = 4;
+        refs = hits;
+        senses = [...new Set(hits.flatMap(x => x.senses))];
+      } else continue;
+    }
+    senses.sort((a, b) => a - b);
+    rows.push({w, rank, senses, refs});
+  }
+  // Filter each original record first. Otherwise a matching lesson or reading
+  // could bring unrelated examples from the other part of speech into scope.
+  const matches = new Map();
+  for (const row of rows) {
+    const term = row.w.term;
+    if (!matches.has(term)) matches.set(term, {rank: row.rank, rows: []});
+    const hit = matches.get(term);
+    hit.rank = Math.min(hit.rank, row.rank);
+    hit.rows.push(row);
+  }
+  const items = [...matches.values()].map(hit => {
+    const item = entry(hit.rows, lesson);
+    item.rank = lesson ? item.groups[0].position : hit.rank;
+    return item;
+  });
+  // At the same starting character show the whole phrase first (以为, 以).
+  return items.sort((a, b) => a.rank - b.rank ||
+    (lesson ? b.term.length - a.term.length : 0) || collator.compare(a.term, b.term));
+}
+
+function card(item) {
+  const {id, groups} = item;
+  const el = node('a', 'card');
+  el.href = '#word/' + id;
+  el.id = id;
+  const sub = node('div', 'summary');
+  const pos = unique(groups.map(g => g.pos));
+  const preview = groups.length === 1 ? [label(groups[0])] : groups.map(g => g.name);
+  const limit = preview.slice(0, 3).join('；').length > 17 ? 2 : 3;
+  if (pos.length === 1) sub.append(node('span', 'pos', pos[0]));
+  sub.append(node('span', 'gloss', preview.slice(0, limit).join('；')));
+  if (preview.length > limit) sub.append(node('span', 'extra', '另有 ' + (preview.length - limit) + ' 项'));
+  el.append(heading('strong', item), sub);
+  el.addEventListener('click', () => {
+    state.focus = id;
+    state.top = window.scrollY;
+    history.replaceState({list: true, filters: listState()}, '');
+  });
+  return el;
+}
+
+function renderList(more = false) {
+  $('#clear').hidden = !input.value;
+  if (!words) return;
+  if (!more) state.limit = 24;
+  results = search();
+  const order = results[0]?.lesson ? '按课文顺序 · ' : '';
+  $('#count').textContent = order + '共 ' + results.length + ' 个词语';
+  const area = $('#results');
+  if (!results.length) {
+    notice(area, '没有找到匹配的词语，请换个关键词或调整筛选。', reset, '清除所有筛选');
+    return;
+  }
+  const grid = node('div', 'grid');
+  grid.append(...results.slice(0, state.limit).map(card));
+  area.replaceChildren(grid);
+  if (more) grid.children[state.limit - 24]?.focus();
+  if (results.length > state.limit) {
+    area.append(button('查看更多词语', () => {
+      state.limit += 24;
+      renderList(true);
+    }, 'outline more'));
+  }
+}
+
+function setKind(value) {
+  state.kind = value;
+  for (const b of document.querySelectorAll('#kinds button')) {
+    b.setAttribute('aria-pressed', String(value === b.textContent));
+  }
+  renderList();
+}
+
+function choose(text) {
+  expandSearch(true);
+  input.value = text;
+  updateMatchesVisibility();
+  if (!$('#reader').hidden) {
+    history.replaceState(null, '', location.pathname + location.search);
+    state.focus = '';
+    state.top = 0;
+    route();
+  }
+  renderList();
+  if (text) $('#results').focus({preventScroll: true});
+  else input.focus();
+  $('#dictionary').scrollIntoView({block:'start'});
+}
+
+function reset() {
+  book.value = '';
+  setKind('全部');
+  choose('');
+  resultPanel.hidden = false;
+}
+
+function catalog() {
+  $('#titles').replaceChildren();
+  for (const grade of books) {
+    const group = node('section');
+    group.dataset.book = grade;
+    group.append(node('h3', '', longBook(grade)));
+    for (const work of works.filter(w => w.book === grade)) {
+      group.append(button(work.title, () => {
+        $('#picker').close();
+        book.value = grade;
+        setKind('全部');
+        choose(work.title);
+      }));
+    }
+    $('#titles').append(group);
+  }
+
+  $('#study-lesson').disabled = false;
+}
+
+// A position in a specific work and sentence is the unit of deduplication.
+// One sentence can legitimately have two different uses of the same word.
+function collectExamples(item, details) {
+  const sentences = new Map();
+  const groups = item.groups.map(g => ({...g, examples: [], exam: [], notes: new Set()}));
+  for (const group of groups) {
+    for (const {w, i, refs} of group.members) {
+      const data = details.get(w.id), sense = data.senses[i];
+      const notes = [sense.special, sense.standardUsage, sense.grammarFunction, sense.condition];
+      if (item.term === '乃' && sense.name === '表顺承') notes.push('常译为“于是”或“就”');
+      for (const note of notes) {
+        if (note && !label(group).includes(note)) group.notes.add(note);
+      }
+      if (!refs) for (const e of data.examExamples) {
+        if(e.sense===i) group.exam.push({text:e.sentence, marks:e.targetSpans.map(([start,end])=>({start,end,notes:[e.gloss]})),exam:true});
+      }
+      for (const e of data.examples) {
+        if (refs && !refs.some(r => r.number === e.work && r.text === e.sentence && r.senses.includes(i))) continue;
+        for (const link of e.links) {
+          if (link.sense !== i) continue;
+          const key = JSON.stringify([e.work, e.sentence]);
+          if (!sentences.has(key)) sentences.set(key, {work: e.work, text: e.sentence, spans: new Map()});
+          const {spans} = sentences.get(key);
+          for (const [start, end] of link.targetSpans) {
+            if (!spans.has(start)) spans.set(start, {start, end, uses: []});
+            const span = spans.get(start);
+            check(span.end === end);
+            span.uses.push({group, kind: w.kind, name: sense.name, gloss: link.gloss});
+          }
+        }
+      }
+    }
+  }
+  for (const {work, text, spans} of sentences.values()) {
+    const byGroup = new Map();
+    for (const span of [...spans.values()].sort((a, b) => a.start - b.start)) {
+      // “亚夫乃传言开壁门” and two adjectival uses of 甚 have a separate
+      // grammatical annotation. Keep it beside the translation, only once.
+      const main = span.uses.find(u => u.kind === '实词') || span.uses[0];
+      if (!byGroup.has(main.group)) byGroup.set(main.group, []);
+      const notes = [];
+      if (main.gloss && main.gloss !== main.name) notes.push(main.gloss);
+      for (const u of span.uses) {
+        if (u.group !== main.group) {
+          notes.push(item.term === '乃' && u.name === '表顺承' ? '这里译为“才”，也表顺承' : u.name);
+        }
+      }
+      byGroup.get(main.group).push({...span, notes});
+    }
+    for (const [group, marks] of byGroup) group.examples.push({work, text, marks});
+  }
+  const visible = groups.filter(g => g.examples.length || g.exam.length);
+  if (item.lesson) {
+    const at = e => item.lesson.starts.get(e.text) + e.marks[0].start;
+    for (const g of visible) g.examples.sort((a, b) => at(a) - at(b));
+    visible.sort((a, b) => at(a.examples[0]) - at(b.examples[0]));
+  }
+  return visible;
+}
+
+function example({work, text, marks, exam}, term) {
+  const row = node('li', 'example');
+  const source = works[work];
+  const p = node('p', 'quote');
+  const foot = node('div', 'source', exam ? '考题语境' : '教材例句 · ' + bookTitle(source.title) + ' · ' + source.book);
+  const first = marks[0].start, last = marks[marks.length - 1].end;
+  // Only shorten long paragraphs at sentence boundaries, retaining every
+  // highlighted occurrence. Offsets always refer to the unmodified original.
+  const stops = /[。！？；][”’」』]*/g;
+  let from = 0, to = text.length;
+  if (text.length > 70) {
+    for (const stop of text.matchAll(stops)) {
+      const end = stop.index + stop[0].length;
+      if (end <= first) from = end;
+      if (end >= last) { to = end; break; }
+    }
+    if (from < 8) from = 0;
+    if (to > text.length - 8) to = text.length;
+  }
+  function show(full) {
+    let cursor = full ? 0 : from;
+    p.replaceChildren(cursor ? '……' : '');
+    for (const {start, end} of marks) {
+      check(cursor <= start && start < end && end <= text.length);
+      p.append(text.slice(cursor, start), node('mark', '', text.slice(start, end)));
+      cursor = end;
+    }
+    p.append(text.slice(cursor, full ? text.length : to), !full && to < text.length ? '……' : '');
+  }
+  show(false);
+  if (from || to !== text.length) {
+    const toggle = button('展开原句', () => {
+      const full = toggle.getAttribute('aria-expanded') === 'false';
+      show(full);
+      toggle.setAttribute('aria-expanded', String(full));
+      toggle.textContent = full ? '收起原句' : '展开原句';
+    }, 'restore');
+    toggle.setAttribute('aria-expanded', 'false');
+    foot.append(toggle);
+  }
+  row.append(p);
+  const captions = new Map();
+  for (const {start, notes} of marks) {
+    const key = notes.join('，');
+    if (!captions.has(key)) captions.set(key, []);
+    captions.get(key).push(text.slice(0, start).split(term).length);
+  }
+  const multiple = text.split(term).length > 2;
+  for (const [note, positions] of captions) {
+    const prefix = multiple ? '第 ' + positions.join('、') + ' 个“' + term + '”' : '';
+    if (note || prefix) row.append(node('p', 'context',
+      [prefix, note && '语境理解　' + note].filter(Boolean).join(' · ')));
+  }
+  row.append(foot);
+  return row;
+}
+
+function renderSense(group, number, item) {
+  const section = node('section', 'sense');
+  const title = node('h2', 'concept-name');
+  const meta = item.readings.length > 1 ? group.reading + ' · ' + group.pos : group.pos;
+  title.append(node('span', 'number', number), node('strong', '', label(group)),
+    node('span', 'meta', meta), node('span', 'hint', (group.examples.length + group.exam.length) + ' 句'));
+  title.tabIndex = -1;
+  section.append(title);
+  if (group.notes.size) section.append(node('p', 'note', [...group.notes].join('，')));
+  const list = node('ol', 'examples');
+  list.append(...group.examples.slice(0, 2).map(e => example(e, item.term)));
+  if (group.examples.length) section.append(list);
+  if (group.exam.length) {
+    const extra = node('ol','examples exam-list');
+    extra.append(...group.exam.map(e=>example(e,item.term)));
+    section.append(extra);
+  }
+  const more = group.examples.length - 2;
+  if (more > 0) {
+    const openText = '展开其余 ' + more + ' 句';
+    const toggle = button(openText, () => {
+      const expand = toggle.getAttribute('aria-expanded') === 'false';
+      if (expand) {
+        if (list.children.length === 2) {
+          list.append(...group.examples.slice(2).map(e => example(e, item.term)));
+        }
+        for (const row of [...list.children].slice(2)) row.hidden = false;
+        list.children[2].tabIndex = -1;
+        list.children[2].focus({preventScroll: true});
+        list.children[2].scrollIntoView({block: 'nearest'});
+      } else {
+        for (const row of [...list.children].slice(2)) row.hidden = true;
+        toggle.scrollIntoView({block: 'nearest'});
+      }
+      toggle.setAttribute('aria-expanded', String(expand));
+      toggle.textContent = expand ? '收起例句' : openText;
+    }, 'expand');
+    toggle.setAttribute('aria-expanded', 'false');
+    section.append(toggle);
+  }
+  return section;
+}
+
+function renderDetail(item, details) {
+  const area = $('#content');
+  const groups = collectExamples(item, details);
+  check(groups.length > 0);
+  document.title = item.term + ' · ' + HOME;
+  area.replaceChildren(heading('h1', item));
+  const scoped = item.rows.length < byTerm.get(item.term).length ||
+    item.rows.some(({w, refs, senses}) => refs || senses.length < w.labels.length);
+  if (scoped) {
+    const line = node('div', 'scope');
+    const filters = [state.kind === '全部' ? '' : state.kind, book.value, input.value.trim()];
+    line.append(node('span', '', '当前范围 · ' + filters.filter(Boolean).join(' · ')),
+      button('查看完整词条', () => route(true)));
+    area.append(line);
+  }
+  const nav = node('nav', 'sense-nav');
+  nav.setAttribute('aria-label', '跳转到义项');
+  if (groups.length >= 4) area.append(nav);
+  groups.forEach((group, i) => {
+    const number = String(i + 1).padStart(2, '0');
+    const section = renderSense(group, number, item);
+    if (groups.length >= 4) {
+      nav.append(button(number + ' ' + group.name, () => {
+        section.firstChild.focus({preventScroll: true});
+        section.scrollIntoView({block: 'start'});
+      }));
+    }
+    area.append(section);
+  });
+
+}
+
+function listState() {
+  return {...state, query: input.value, book: book.value, dictionary: !$('#dictionary').hidden, expanded: !resultPanel.hidden};
+}
+
+// Store filters only in this tab's history entry, including across a detail reload.
+function restoreList() {
+  const f = history.state?.filters;
+  if (!f) return;
+  expandSearch(f.dictionary);
+  resultPanel.hidden = f.expanded === false;
+  book.value = f.book;
+  input.value = f.query;
+  setKind(f.kind);
+  state.focus = f.focus;
+  state.top = f.top;
+  if (f.limit > state.limit) {
+    state.limit = f.limit;
+    renderList(true);
+  }
+}
+
+async function loadDetail(w) {
+  const {id} = w;
+  if (cache.has(id)) return cache.get(id);
+  const d = detailView(w, await checkedData('details/' + id), works);
+  check(d.version === version);
+  const forms = new Set(w.kind === '虚词' ? [w.term] : [w.term, ...w.aliases]);
+  check(d.id === id && Array.isArray(d.senses) && d.senses.length > 0 &&
+    d.senses.length === w.labels.length && Array.isArray(d.examples) && (d.examples.length > 0 || d.examExamples.length > 0) &&
+    d.examples.length === w.refs.length &&
+    d.examples.every(e => works[e.work] && e.links?.length &&
+      w.refs.some(r => r.number === e.work && r.text === e.sentence &&
+        r.senses.every(i => e.links.some(l => l.sense === i)) &&
+        e.links.every(l => r.senses.includes(l.sense))) &&
+      e.links.every(l => Number.isInteger(l.sense) && l.sense >= 0 &&
+        l.sense < d.senses.length && Array.isArray(l.targetSpans) && l.targetSpans.length > 0 &&
+        l.targetSpans.every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) &&
+          0 <= a && a < b && b <= e.sentence.length && (phraseAt(w,l.sense) ? e.sentence.slice(a,b) === phraseAt(w,l.sense).term : forms.has(e.sentence.slice(a, b)))))) &&
+    d.senses.every((s, i) => s.name === w.labels[i] && (d.examples.some(e => e.links.some(l => l.sense === i)) || d.examExamples.some(e => e.sense === i))));
+  if (d.version === version) cache.set(id, d);
+  return d;
+}
+
+async function route(full = false) {
+  if (!store?.data?.profile || editing) return;
+  const request = ++routeId;
+  const id = location.hash.match(/^#word\/([cf][a-f0-9]{12})$/)?.[1];
+  const detail = location.hash.startsWith('#word/');
+  $('#home').hidden = detail;
+  $('#reader').hidden = !detail;
+  $('#change-profile').hidden = detail;
+  if (!detail) {
+    document.title = HOME;
+    if (words && history.state?.list) restoreList();
+    if (state.focus) {
+      document.getElementById(state.focus)?.focus({preventScroll: true});
+      window.scrollTo(0, state.top);
+    }
+    return;
+  }
+  if (words && id === state.focus && !history.state?.filters) {
+    history.replaceState({filters: listState()}, '');
+  }
+  window.scrollTo(0, 0);
+  const area = $('#content');
+  notice(area, '正在加载词条…');
+  area.focus({preventScroll: true});
+  if (!words) return;
+  const w = words.find(x => x.id === id);
+  if (!w) return notice(area, '没有找到这个词条，请返回列表重新查找。');
+  try {
+    // Either original ID (including links from the quiz) opens the same word.
+    const scoped = !full && history.state?.filters && results.find(r => r.term === w.term);
+    const item = scoped || fullEntry(w.term);
+    const records = await Promise.all(item.rows.map(r => loadDetail(r.w)));
+    if (routeId !== request) return;
+    renderDetail(item, new Map(records.map(d => [d.id, d])));
+    area.focus({preventScroll: true});
+  } catch (error) {
+    if (routeId === request) notice(area, error.message, init);
+  }
+}
+
+async function init() {
+  if (loading) return;
+  loading = true;
+  const area = $('#results');
+  notice(area, '正在加载词语…');
+  if (!$('#reader').hidden) notice($('#content'), '正在重新加载…');
+  $('#study-lesson').disabled = true;
+  words = null;
+  cache.clear();
+  byTerm.clear();
+  try {
+    const [loaded, order] = await Promise.all([loadBank(), checkedData('lesson-order')]);
+    bank = loaded.bank;
+    version = loaded.index.version;
+    check(order.version === version);
+    volumes = loaded.books;
+    books = volumes.map(b => b.code);
+    book.replaceChildren(new Option('全部册次',''));
+    for (const b of books) book.add(new Option(longBook(b), b));
+    const {index:idx, texts:booksIndex} = loaded;
+    check(Array.isArray(idx.words) && idx.words.length && Array.isArray(booksIndex.works) && booksIndex.works.length);
+    words = idx.words.map(wordView);
+    works = booksIndex.works;
+    check(order.works?.length === works.length);
+    const byId = new Map();
+    for (const w of words) {
+      check(/^[cf][a-f0-9]{12}$/.test(w.id) && !byId.has(w.id) && w.labels?.length);
+      w.refs = [];
+      w.gloss = w.labels.map((name, i) => [name, ...w.keywords[i]].map(norm));
+      byId.set(w.id, w);
+      if (!byTerm.has(w.term)) byTerm.set(w.term, []);
+      byTerm.get(w.term).push(w);
+    }
+    works.forEach((work, number) => {
+      const title = norm(work.title);
+      const positions = order.works[number];
+      check(positions.title === work.title && positions.starts?.length === work.lines.length);
+      work.first = catalogueRefs(byId,positions);
+      work.starts = new Map(work.lines.map(({text}, i) => [text, positions.starts[i]]));
+      for (const sourceLine of work.lines) {
+        const {text} = sourceLine, matches = viewMatches(sourceLine,byId);
+        const line = norm(text);
+        check(Number.isInteger(work.starts.get(text)) && work.starts.get(text) >= 0);
+        for (const [id, senses] of Object.entries(matches)) {
+          check(byId.has(id) && senses.length && senses.every(i => byId.get(id).labels[i] &&
+            Number.isInteger(work.first[id]?.[i]) && work.first[id][i] >= 0));
+          byId.get(id).refs.push({number, work, title, line, text, senses});
+        }
+      }
+    });
+    catalog();
+    if (history.state?.filters) restoreList();
+    else renderList();
+    store = new GrowthStore(bank);
+    await store.open();
+    $('#startup').hidden = true;
+    await enter();
+  } catch (error) {
+    $('#startup').hidden = false;
+    notice($('#startup'), '学习资料暂时无法读取，请重新加载。', init);
+    console.error(error);
+    words = null;
+    resultPanel.hidden = false;
+    $('#count').textContent = '';
+    const message = error instanceof TypeError ? '索引格式不正确，请检查学习资料。' : error.message;
+    for (const target of [area, $('#content')]) notice(target, message, init);
+  } finally {
+    loading = false;
+  }
+}
+
+history.scrollRestoration = 'manual';
+book.addEventListener('change', () => renderList());
+function updateMatchesVisibility() {
+  resultPanel.hidden = false;
+}
+input.addEventListener('input', () => {
+  updateMatchesVisibility();
+  renderList();
+});
+$('#clear').addEventListener('click', () => choose(''));
+$('#search').addEventListener('submit', event => {
+  event.preventDefault();
+  resultPanel.hidden = false;
+  if (!input.value.trim()) {
+    input.value = '';
+    book.value = '';
+    setKind('全部');
+  } else renderList();
+  $('#results').focus({preventScroll: true});
+  resultPanel.scrollIntoView({block: 'start'});
+});
+for (const el of document.querySelectorAll('#kinds button')) {
+  el.addEventListener('click', () => setKind(el.textContent));
+}
+for (const el of document.querySelectorAll('.try button')) {
+  el.addEventListener('click', () => choose(el.textContent));
+}
+function openCatalog(all = false) {
+  const current = allowedBooks(volumes,store.data.profile).at(-1);
+  for (const group of $('#titles').children) group.hidden = !all && group.dataset.book !== current;
+  $('#all-books').hidden = all;
+  if (!$('#picker').open) $('#picker').showModal();
+  $('#picker').scrollTop = 0;
+}
+$('#all-books').onclick = () => openCatalog(true);
+$('#study-lesson').onclick = () => openCatalog();
+function expandSearch(open) {
+  $('#dictionary').hidden = !open;
+  $('#lookup-toggle').setAttribute('aria-expanded', String(open));
+}
+$('#lookup-toggle').onclick = () => {
+  const open = $('#dictionary').hidden;
+  expandSearch(open);
+  if (open) {
+    reset();
+    input.focus({preventScroll:true});
+    $('#dictionary').scrollIntoView({block:'start'});
+  }
+};
+// If both storage APIs are blocked, keep this temporary session in the
+// same document. Normal and sessionStorage practice use the original URL.
+let volatileUI;
+async function memoryPractice(view) {
+  const home = document.querySelector('main');
+  if (!volatileUI) {
+    const response = await fetch('quiz.html',{mode:'same-origin',redirect:'error'});
+    check(response.ok);
+    const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    const panel = node('div');
+    panel.append(doc.querySelector('main'),...doc.querySelectorAll('template,dialog'));
+    const css = doc.querySelector('link[href^="quiz.css"]');
+    panel.append(css);
+    document.body.append(panel);
+    const back = node('a','return','学习首页');
+    back.href = './';
+    back.onclick = event => { event.preventDefault(); close(); };
+    $('.bar').append(back);
+    const close = () => {
+      home.hidden = false;
+      panel.hidden = back.hidden = true;
+      css.disabled = true;
+      document.title = HOME;
+      enter();
+    };
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=132')};
+  }
+  const {panel,back,close,css,quiz} = volatileUI;
+  panel.hidden = back.hidden = css.disabled = false;
+  home.hidden = $('#change-profile').hidden = true;
+  await quiz.temporaryPractice(view,store,bank,volumes,close);
+}
+function startQuiz(view) {
+  if (store.memoryOnly) return memoryPractice(view).catch(() => warn('暂时无法打开练习，请检查网页资源。'));
+  history.replaceState({list:true, filters:listState()}, '');
+  location.assign('quiz.html?view=' + view);
+}
+$('#study-quiz').onclick = () => startQuiz('practice');
+$('#wrong-quiz').onclick = () => startQuiz('review');
+$('#overview a').onclick = event => {
+  if (store.memoryOnly) { event.preventDefault(); startQuiz('history'); }
+};
+$('#close').addEventListener('click', () => $('#picker').close());
+$('#back').addEventListener('click', () => {
+  if (history.state?.filters && !history.state.list) history.back();
+  else {
+    history.replaceState(null, '', location.pathname + location.search);
+    route();
+    expandSearch(true);
+    resultPanel.hidden = false;
+    input.focus();
+  }
+});
+window.addEventListener('hashchange', () => route());
+
+function warn(message) {
+  const alert = $('#alert');
+  alert.hidden = false;
+  alert.replaceChildren(node('p','',message),button('重新读取', () => location.reload()));
+  alert.scrollIntoView({block:'nearest'});
+}
+
+let hintTimer;
+function clearSelectionHint() {
+  clearTimeout(hintTimer);
+  $('#grades-hint').textContent = '';
+  $('#volumes-hint').textContent = '';
+}
+function promptSelection(group, message) {
+  clearSelectionHint();
+  const input = $(group + ' input:enabled');
+  input?.focus();
+  $(group + '-hint').textContent = message;
+  $(group).closest('fieldset').scrollIntoView({block:'nearest'});
+  hintTimer = setTimeout(clearSelectionHint, 2400);
+}
+
+function profileForm(current) {
+  clearSelectionHint();
+  editing = true;
+  $('#alert').hidden = true;
+  $('#profile').hidden = false;
+  $('#home').hidden = $('#change-profile').hidden = true;
+  const draft = current ? {...current} : {grade:'',volume:'',learningScope:'current_volume', dailyTarget:10};
+  $('#cancel-profile').hidden = !current;
+  $('#welcome').textContent = current ? '学习设置' : '开启你的文言学习之旅';
+  $('#guidance').hidden = !current;
+  $('#save-profile').textContent = current ? '保存设置' : '开启学习';
+  function choices(group,field,items,change) {
+    const container = $('#'+group);
+    container.replaceChildren();
+    for (const [value,label] of items) {
+      const option = node('label');
+      const radio = node('input');
+      radio.type = 'radio';
+      radio.name = field;
+      radio.required = field === 'grade' || field === 'volume';
+      radio.disabled = value === null;
+      radio.value = value ?? '';
+      radio.checked = !radio.disabled && value === draft[field];
+      radio.onchange = () => { clearSelectionHint(); draft[field] = value; change?.(); };
+      option.append(radio,node('span','choice',label));
+      container.append(option);
+    }
+  }
+  function updateVolumes() {
+    const options = volumes.filter(b => b.grade === draft.grade);
+    if (!options.some(b => b.volume === draft.volume)) draft.volume = '';
+    choices('volumes','volume',options.length ? options.map(b => [b.volume,b.volume.slice(-2)]) :
+      [[null,'上册'],[null,'下册']],updateScope);
+    updateScope();
+  }
+  function updateScope(){
+    const exam=draft.volume==='九年级下册';
+    if(exam)draft.learningScope='cumulative';
+    choices('scopes','learningScope',exam?[['cumulative','中考复习 · 七上至九下六册']]:Object.entries(scopes));
+  }
+  choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
+  updateVolumes();
+  $('#personal').checked=current?.recommendationEnabled===true;
+  choices('targets','dailyTarget',targets.map(n => [n,n+' 道题']));
+  $('#cancel-profile').onclick = () => { editing = false; enter(); };
+  $('#profile-form').onsubmit = async event => {
+    event.preventDefault();
+    if (store.busy) return;
+    if (!draft.grade) return promptSelection('#grades','请先选择年级');
+    if (!volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) {
+      return promptSelection('#volumes','请选择教材册次');
+    }
+    clearSelectionHint();
+    const g = structuredClone(store.data), now = new Date();
+    // On a new date, a first visit uses the newly selected profile.
+    const {grade,volume,learningScope,dailyTarget} = draft;
+    if (current && (volume !== current.volume || learningScope !== current.learningScope)) g.practiceScope = 'profile';
+    const enabled=$('#personal').checked;
+    g.profile = {grade,volume,learningScope,dailyTarget,recommendationEnabled:enabled,enrolledAt:current?.enrolledAt??(enabled?+now:null),createdAt:current?.createdAt ?? +now,updatedAt:+now};
+    await ensureTask(g,bank,g.practice,now);
+    $('#save-profile').disabled = true;
+    try {
+      await store.save(g);
+      editing = false;
+      await enter();
+      window.scrollTo(0,0);
+      if (!location.hash) $('#daily').focus({preventScroll:true});
+    } catch (e) { warn(e.message); }
+    finally { $('#save-profile').disabled = false; }
+  };
+  window.scrollTo(0,0);
+}
+$('#change-profile').onclick = () => profileForm(store.data.profile);
+
+function dashboard(g, today) {
+  const task = g.dailyTasks[today], p = g.profile;
+  const n = g.dailyRecords[today].count, max = task.target;
+  $('#scope-label').textContent = p.volume+' · '+(p.volume==='九年级下册'?'中考复习':scopes[p.learningScope]);
+  const date = new Date(today+'T12:00:00');
+  $('#date').dateTime = today;
+  $('#date').textContent = date.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
+  $('#done').textContent = n;
+  $('#goal').textContent = '/ '+max+' 题';
+  $('#remaining').textContent = !max ? '暂无题目' : n === max ? '今日已完成' : '还剩 '+(max-n)+' 题';
+  $('#daily-progress').max = max || 1;
+  $('#daily-progress').value = n;
+  const notes = ['今日范围 · '+task.books.join('、')];
+  if(task.pilotVersion)notes.push('本日使用个性化推荐。');
+  else if(task.pilotFallback)notes.push('推荐暂不可用，今天已使用原抽题。');
+  else if(p.recommendationEnabled&&p.dailyTarget===10&&Date.now()>=p.enrolledAt+14*864e5)notes.push('试用期已结束，已恢复原抽题。');
+  else notes.push('本日使用原抽题。');
+  if (task.volume !== p.volume || task.learningScope !== p.learningScope || task.dailyTarget !== p.dailyTarget) {
+    notes.push('今天仍练'+task.volume+' · '+scopes[task.learningScope]+'，新设置从明天的任务开始生效。');
+  }
+  if (max < task.dailyTarget) notes.push('当前学习范围今日可练'+max+'道题。可在学习设置中选择跨册综合复习。');
+  $('#task-note').hidden = !notes.length;
+  $('#task-note').textContent = notes.join(' ');
+  $('#daily').textContent = {ready:'开始今日学习',started:'继续今日学习',completed:'今日目标已达成',empty:'暂无可练题目'}[task.status];
+  $('#daily').disabled = !max;
+  $('#today').dataset.status = task.status;
+  $('#daily').onclick = () => startQuiz('daily');
+  const {week, weekCount, streak, longest, total} = calendar(g.dailyRecords,date);
+  $('#weekly').textContent = '本周已完成 '+weekCount+'/5 天';
+  $('#days').replaceChildren();
+  week.forEach((d,i) => {
+    const r = g.dailyRecords[d], future = d > today, unknown = d < localDay(new Date(p.createdAt)) && !r;
+    const item = node('li', r?.valid ? 'achieved' : '');
+    if (d === today) item.setAttribute('aria-current','date');
+    const weekday = '周'+'一二三四五六日'[i];
+    const stamp = node('time','',String(Number(d.slice(-2))));
+    stamp.dateTime = d;
+    const label = d+' '+weekday+' '+(future ? '尚未开始' : unknown ? '暂无记录' : (r?.count || 0)+' 题，'+(r?.valid ? '已达成' : '未达成'));
+    item.title = label;
+    item.setAttribute('aria-label',label);
+    item.append(node('span','',weekday),stamp,node('small','',future || unknown ? '—' : (r?.count || 0)+'题'));
+    $('#days').append(item);
+  });
+  $('#streak').textContent = streak;
+  $('#longest').textContent = longest;
+  $('#total').textContent = total;
+  const s = g.practice;
+  $('#stats').replaceChildren();
+  for (const [name,value] of [['累计答题',s.answered],['累计正确',s.correct],['待重练',reviewable(bank,s,p).length],['历史练习次数',s.completed]]) {
+    const cell = node('div');
+    cell.append(node('dt','',name),node('dd','',value.toLocaleString('zh-CN')));
+    $('#stats').append(cell);
+  }
+  shownDay = today;
+}
+async function enter() {
+  const alert = $('#alert');
+  alert.hidden = true;
+  if (store.issue) {
+    alert.hidden = false;
+    $('#home').hidden = $('#profile').hidden = $('#change-profile').hidden = true;
+    alert.replaceChildren(node('h2','',store.issue), node('p','','原记录会保留。你可以临时练习，或在原版本中查看记录。'));
+    if (store.recovery) alert.append(button('恢复上次备份',async () => {
+      try { await store.recover(); await enter(); } catch { warn('恢复失败，原数据已保留。'); }
+    },'ink'));
+    alert.append(button('临时练习',() => {store.useTemporary(); enter();}));
+    return;
+  }
+  if (store.data.migration?.restart && !store.data.practice.round) {
+    alert.hidden = false;
+    alert.textContent = '版本更新后，原练习中有题目或选项无法继续。本轮需要重新开始，已答成绩已保留。';
+  }
+  const foot = $('#storage-note');
+  foot.textContent = store.temporary ? localNotice(store) : '进度仅保存在当前浏览器，清除数据后会丢失。';
+  if (store.temporary) foot.append(button('退出临时练习',exitTemporary));
+  if (!store.data.profile) return profileForm(null);
+  const today = localDay();
+  if (!store.data.dailyTasks[today]) {
+    const next = structuredClone(store.data);
+    await ensureTask(next,bank,next.practice);
+    try { await store.save(next); } catch(e) { return warn(e.message); }
+  }
+  $('#profile').hidden = true;
+  dashboard(store.data,today);
+  await route();
+}
+async function refresh() {
+  if (!store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;
+  if (editing) {
+    if (store.changed()) warn('另一页面已更新记录，请重新读取后再设置。');
+    return;
+  }
+  if (store.changed()) {
+    await store.open();
+    if (store.issue || !store.data?.profile) return enter();
+    if (store.data.dailyTasks[localDay()]) return dashboard(store.data,localDay());
+  }
+  if (shownDay !== localDay()) await enter();
+}
+window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh(); });
+window.addEventListener('pageshow',refresh);
+document.addEventListener('visibilitychange',refresh);
+setInterval(refresh,30000);
+init();

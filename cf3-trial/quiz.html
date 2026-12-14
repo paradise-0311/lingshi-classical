@@ -1,0 +1,97 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta name="robots" content="noindex,nofollow,noarchive">
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="application-version" content="CF-3-trial">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <title>专项自测</title>
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
+  <link rel="stylesheet" href="styles.css?v=132">
+  <link rel="stylesheet" href="quiz.css?v=132">
+  <script type="module" src="quiz.js?v=132"></script>
+
+</head>
+<body>
+  <header>
+    <div class="bar frame">
+      <a class="logo" href="./" aria-label="返回学习首页">
+        <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>
+        <span class="brand-name"></span><span class="product"></span>
+      </a>
+      <a class="return" href="./">学习首页</a>
+    </div>
+  </header>
+  <main class="frame">
+    <p id="warning" role="status" hidden></p>
+    <div id="stage" tabindex="-1"><div class="notice">正在读取自测题目…</div></div>
+    <noscript>请启用 JavaScript 后重新打开。</noscript>
+  </main>
+  <template id="settings">
+    <div class="heading">
+      <h1>专项自测</h1>
+      <button id="history" class="link">学习记录</button>
+    </div>
+    <section class="setup panel" aria-label="练习设置">
+      <div class="modes" role="group" aria-label="训练类型">
+        <button data-mode="single"><span>01</span><strong>看句辨义</strong><small>读原句，辨词义或用法</small></button>
+        <button data-mode="meaning"><span>02</span><strong>一词多义</strong><small>对照两篇课文中的实词</small></button>
+        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>例句匹配、选异与综合辨析</small></button>
+      </div>
+      <div class="settings">
+        <div id="kind" class="field-row">
+          <h2>词语类型</h2>
+          <div class="switch" role="group" aria-label="词语类型">
+            <button>混合</button><button>实词</button><button>虚词</button>
+          </div>
+        </div>
+        <div id="formats" class="switch" role="group" aria-label="虚词辨析题型" hidden>
+          <button data-form="">混合</button><button data-form="match">例句匹配</button>
+          <button data-form="odd">四句选异</button><button data-form="groups">综合辨析</button>
+        </div>
+        <div class="sources">
+          <label>教材册次<select id="grade"><option value="">全部册次</option></select></label>
+          <label>课文<select id="work"></select></label>
+        </div>
+        <div class="field-row">
+          <h2>每轮题量</h2>
+          <div class="switch" id="amount" role="group" aria-label="练习题量">
+            <button data-size="10">10 题</button><button data-size="20">20 题</button><button data-size="30">30 题</button>
+          </div>
+        </div>
+        <p class="tip" id="available" role="status"></p>
+        <button id="start" class="solid"></button>
+      </div>
+    </section>
+    <div class="review-line">
+      <div><h2>错题重练</h2><p class="muted" id="review-count"></p></div>
+      <button id="review" class="light">开始重练</button>
+    </div>
+  </template>
+  <template id="question">
+    <article class="practice">
+      <div class="topline">
+        <span id="mode"></span>
+        <span id="progress"></span>
+        <button id="quit" class="link">退出练习</button>
+      </div>
+      <progress aria-label="本轮进度"></progress>
+      <div class="panel paper">
+        <div class="topic"><span class="tag"></span><h1 id="prompt"></h1></div>
+        <div id="quotes"></div>
+        <div id="choices"></div>
+        <section id="feedback" tabindex="-1" aria-live="polite" hidden></section>
+        <div id="actions"></div>
+      </div>
+    </article>
+  </template>
+  <dialog id="dialog" aria-labelledby="dialog-title">
+    <h2 id="dialog-title"></h2>
+    <p id="dialog-message"></p>
+    <div class="buttons"><button id="cancel" class="light" autofocus>取消</button><button id="confirm" class="solid"></button></div>
+  </dialog>
+</body>
+</html>

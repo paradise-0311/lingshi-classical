@@ -1,5 +1,5 @@
-import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=130';
-import {hashes} from './quiz-integrity.js?v=130';
+import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=140';
+import {hashes} from './quiz-integrity.js?v=140';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
@@ -40,11 +40,13 @@ async function read(name) {
   check([...digest].map(n => n.toString(16).padStart(2, '0')).join('') === hashes[name]);
   return JSON.parse(new TextDecoder().decode(bytes));
 }
+export {read as checkedData};
 export async function loadBank() {
   const [manifest, data, index, texts, training] = await Promise.all(['manifest','quiz','index','textbook-index','training'].map(read));
-  check(manifest.schema === 2 && manifest.version === data.version);
+  check(manifest.schema === 2 && manifest.version === data.version &&
+    manifest.lessonOrder === 'lesson-order.json');
   const bank = makeBank(data, index, texts, training);
-  return {bank, index, texts, books: catalogue(texts.works)};
+  bank.contentVersion=manifest.version;return {bank, index, texts, books: catalogue(texts.works)};
 }
 
 export const localDay = (date = new Date()) => [date.getFullYear(), date.getMonth()+1, date.getDate()]

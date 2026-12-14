@@ -1,6 +1,5 @@
-// 正式名称确定后只需填写 name。
-export const product = Object.freeze({brand: '领世文学', name: '', description: '课内文言学习'});
-export const homeTitle = product.brand + ' · ' + (product.name || product.description);
+export const product = Object.freeze({brand: '领世文学', name: '词之以恒', description: '初中文言词语学习工具'});
+export const homeTitle = (product.name || product.description) + ' · ' + product.brand;
 export function brand() {
   document.querySelector('.brand-name').textContent = product.brand;
   document.querySelector('.product').textContent = '· ' + (product.name || product.description);

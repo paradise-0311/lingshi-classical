@@ -1,6 +1,9 @@
-import {brand, homeTitle as HOME} from './product.js?v=130';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=130';
-import {loadBank, ensureTask, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=130';
+import {ensureTask} from './recommendation.js?v=140';
+import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
+import {checkedData} from './growth.js?v=140';
+import {brand, homeTitle as HOME} from './product.js?v=140';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
+import {loadBank, localDay, calendar, scopes, targets, allowedBooks, reviewable} from './growth.js?v=140';
 
 brand();
 const $ = selector => document.querySelector(selector);
@@ -44,26 +47,6 @@ function notice(target, text, action, label = '重新加载') {
 
 function check(ok) {
   if (!ok) throw new Error('数据版本或格式不一致，请重新加载。');
-}
-
-async function getData(file, expected) {
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 12000);
-  let data;
-  try {
-    const response = await fetch(file + (expected ? '?v=' + expected : ''), {
-      mode: 'same-origin', redirect: 'error', credentials: 'omit',
-      cache: 'no-cache', signal: controller.signal
-    });
-    if (!response.ok) throw new Error();
-    data = await response.json();
-  } catch {
-    throw new Error('暂时无法读取学习资料，请稍后重试。');
-  } finally {
-    clearTimeout(timer);
-  }
-  check(data && (!expected || data.version === expected));
-  return data;
 }
 
 const norm = s => s.normalize('NFKC').toLowerCase().replace(/[\s《》〈〉“”‘’，,。！？；、：.?!;:]/g, '');
@@ -118,8 +101,8 @@ function entry(rows, lesson = null) {
     }
     groups.sort((a, b) => a.position - b.position);
   }
-  const readings = unique(groups.map(g => g.reading));
-  if (!lesson) groups.sort((a, b) => readings.indexOf(a.reading) - readings.indexOf(b.reading));
+  const readings = unique(groups.map(g => g.members[0].w.phrases && phraseAt(g.members[0].w,g.members[0].i) ? g.members[0].w.readings[0] : g.reading));
+  if (!lesson) groups.sort((a, b) => (readings.includes(a.reading) ? readings.indexOf(a.reading) : readings.length) - (readings.includes(b.reading) ? readings.indexOf(b.reading) : readings.length));
   return {term, id: family[0].id, rows, groups, readings, lesson};
 }
 
@@ -157,6 +140,7 @@ function search() {
     if (book.value && !entries.length) continue;
     const allowed = book.value ? [...new Set(entries.flatMap(x => x.senses))] : allIds(w);
     const matchWord = norm(w.term) === q;
+    const phrase = allowed.find(i=>phraseAt(w,i) && norm(phraseAt(w,i).term)===q);
     const alias = w.aliases.some(a => norm(a) === q);
     const sounds = reading ? allowed.filter(i => tonal
       ? norm(w.readings[i]).includes(q) : plain(norm(w.readings[i])).includes(plain(q))) : [];
@@ -169,6 +153,9 @@ function search() {
         if (!hits.length) continue;
         refs = hits;
         senses = [...new Set(hits.flatMap(x => x.senses))];
+       } else if (phrase !== undefined) {
+        senses = [phrase];
+        rank = 0;
       } else if (sounds.length) {
         rank = sounds.some(i => plain(norm(w.readings[i])) === plain(q)) ? 1 : 2;
         senses = sounds;
@@ -309,7 +296,7 @@ function catalog() {
 // One sentence can legitimately have two different uses of the same word.
 function collectExamples(item, details) {
   const sentences = new Map();
-  const groups = item.groups.map(g => ({...g, examples: [], notes: new Set()}));
+  const groups = item.groups.map(g => ({...g, examples: [], exam: [], notes: new Set()}));
   for (const group of groups) {
     for (const {w, i, refs} of group.members) {
       const data = details.get(w.id), sense = data.senses[i];
@@ -317,6 +304,10 @@ function collectExamples(item, details) {
       if (item.term === '乃' && sense.name === '表顺承') notes.push('常译为“于是”或“就”');
       for (const note of notes) {
         if (note && !label(group).includes(note)) group.notes.add(note);
+      }
+      if (!refs && supplement[w.id] === sense.name) group.supplement = true;
+      if (!refs) for (const e of data.examExamples) {
+        if(e.sense===i) group.exam.push({text:e.sentence, marks:e.targetSpans.map(([start,end])=>({start,end,notes:[e.gloss]})),exam:true});
       }
       for (const e of data.examples) {
         if (refs && !refs.some(r => r.number === e.work && r.text === e.sentence && r.senses.includes(i))) continue;
@@ -353,7 +344,7 @@ function collectExamples(item, details) {
     }
     for (const [group, marks] of byGroup) group.examples.push({work, text, marks});
   }
-  const visible = groups.filter(g => g.examples.length);
+  const visible = groups.filter(g => g.examples.length || g.exam.length || g.supplement);
   if (item.lesson) {
     const at = e => item.lesson.starts.get(e.text) + e.marks[0].start;
     for (const g of visible) g.examples.sort((a, b) => at(a) - at(b));
@@ -362,11 +353,11 @@ function collectExamples(item, details) {
   return visible;
 }
 
-function example({work, text, marks}, term) {
+function example({work, text, marks, exam}, term) {
   const row = node('li', 'example');
   const source = works[work];
   const p = node('p', 'quote');
-  const foot = node('div', 'source', bookTitle(source.title) + ' · ' + source.book);
+  const foot = node('div', 'source', exam ? '考题语境' : '教材例句 · ' + bookTitle(source.title) + ' · ' + source.book);
   const first = marks[0].start, last = marks[marks.length - 1].end;
   // Only shorten long paragraphs at sentence boundaries, retaining every
   // highlighted occurrence. Offsets always refer to the unmodified original.
@@ -424,13 +415,18 @@ function renderSense(group, number, item) {
   const title = node('h2', 'concept-name');
   const meta = item.readings.length > 1 ? group.reading + ' · ' + group.pos : group.pos;
   title.append(node('span', 'number', number), node('strong', '', label(group)),
-    node('span', 'meta', meta), node('span', 'hint', group.examples.length + ' 句'));
+    node('span', 'meta', meta), node('span', 'hint', group.examples.length || group.exam.length ? (group.examples.length + group.exam.length) + ' 句' : '补充释义'));
   title.tabIndex = -1;
   section.append(title);
   if (group.notes.size) section.append(node('p', 'note', [...group.notes].join('，')));
   const list = node('ol', 'examples');
   list.append(...group.examples.slice(0, 2).map(e => example(e, item.term)));
-  section.append(list);
+  if (group.examples.length) section.append(list);
+  if (group.exam.length) {
+    const extra = node('ol','examples exam-list');
+    extra.append(...group.exam.map(e=>example(e,item.term)));
+    section.append(extra);
+  }
   const more = group.examples.length - 2;
   if (more > 0) {
     const openText = '展开其余 ' + more + ' 句';
@@ -486,6 +482,7 @@ function renderDetail(item, details) {
     }
     area.append(section);
   });
+
 }
 
 function listState() {
@@ -512,10 +509,11 @@ function restoreList() {
 async function loadDetail(w) {
   const {id} = w;
   if (cache.has(id)) return cache.get(id);
-  const d = await getData('data/details/' + id + '.json', version);
+  const d = detailView(w, await checkedData('details/' + id), works);
+  check(d.version === version);
   const forms = new Set(w.kind === '虚词' ? [w.term] : [w.term, ...w.aliases]);
   check(d.id === id && Array.isArray(d.senses) && d.senses.length > 0 &&
-    d.senses.length === w.labels.length && Array.isArray(d.examples) && d.examples.length > 0 &&
+    d.senses.length === w.labels.length && Array.isArray(d.examples) && (d.examples.length > 0 || d.examExamples.length > 0 || Object.hasOwn(supplement,id)) &&
     d.examples.length === w.refs.length &&
     d.examples.every(e => works[e.work] && e.links?.length &&
       w.refs.some(r => r.number === e.work && r.text === e.sentence &&
@@ -524,8 +522,8 @@ async function loadDetail(w) {
       e.links.every(l => Number.isInteger(l.sense) && l.sense >= 0 &&
         l.sense < d.senses.length && Array.isArray(l.targetSpans) && l.targetSpans.length > 0 &&
         l.targetSpans.every(([a, b]) => Number.isInteger(a) && Number.isInteger(b) &&
-          0 <= a && a < b && b <= e.sentence.length && forms.has(e.sentence.slice(a, b))))) &&
-    d.senses.every((s, i) => s.name === w.labels[i] && d.examples.some(e => e.links.some(l => l.sense === i))));
+          0 <= a && a < b && b <= e.sentence.length && (phraseAt(w,l.sense) ? e.sentence.slice(a,b) === phraseAt(w,l.sense).term : forms.has(e.sentence.slice(a, b)))))) &&
+    d.senses.every((s, i) => s.name === w.labels[i] && (d.examples.some(e => e.links.some(l => l.sense === i)) || d.examExamples.some(e => e.sense === i) || supplement[id] === s.name)));
   if (d.version === version) cache.set(id, d);
   return d;
 }
@@ -581,7 +579,7 @@ async function init() {
   cache.clear();
   byTerm.clear();
   try {
-    const [loaded, order] = await Promise.all([loadBank(), getData('data/lesson-order.json')]);
+    const [loaded, order] = await Promise.all([loadBank(), checkedData('lesson-order')]);
     bank = loaded.bank;
     version = loaded.index.version;
     check(order.version === version);
@@ -591,7 +589,7 @@ async function init() {
     for (const b of books) book.add(new Option(longBook(b), b));
     const {index:idx, texts:booksIndex} = loaded;
     check(Array.isArray(idx.words) && idx.words.length && Array.isArray(booksIndex.works) && booksIndex.works.length);
-    words = idx.words;
+    words = idx.words.map(wordView);
     works = booksIndex.works;
     check(order.works?.length === works.length);
     const byId = new Map();
@@ -607,9 +605,10 @@ async function init() {
       const title = norm(work.title);
       const positions = order.works[number];
       check(positions.title === work.title && positions.starts?.length === work.lines.length);
-      work.first = positions.first;
+      work.first = catalogueRefs(byId,positions);
       work.starts = new Map(work.lines.map(({text}, i) => [text, positions.starts[i]]));
-      for (const {text, matches} of work.lines) {
+      for (const sourceLine of work.lines) {
+        const {text} = sourceLine, matches = viewMatches(sourceLine,byId);
         const line = norm(text);
         check(Number.isInteger(work.starts.get(text)) && work.starts.get(text) >= 0);
         for (const [id, senses] of Object.entries(matches)) {
@@ -714,7 +713,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=130')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=140')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -798,16 +797,21 @@ function profileForm(current) {
     const options = volumes.filter(b => b.grade === draft.grade);
     if (!options.some(b => b.volume === draft.volume)) draft.volume = '';
     choices('volumes','volume',options.length ? options.map(b => [b.volume,b.volume.slice(-2)]) :
-      [[null,'上册'],[null,'下册']]);
+      [[null,'上册'],[null,'下册']],updateScope);
+    updateScope();
+  }
+  function updateScope(){
+    const exam=draft.volume==='九年级下册';
+    if(exam)draft.learningScope='cumulative';
+    choices('scopes','learningScope',exam?[['cumulative','中考复习 · 七上至九下六册']]:Object.entries(scopes));
   }
   choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
   updateVolumes();
-  choices('scopes','learningScope',Object.entries(scopes));
   choices('targets','dailyTarget',targets.map(n => [n,n+' 道题']));
   $('#cancel-profile').onclick = () => { editing = false; enter(); };
   $('#profile-form').onsubmit = async event => {
     event.preventDefault();
-    if (store.busy) return;
+    if (store.busy || $('#save-profile').disabled) return;
     if (!draft.grade) return promptSelection('#grades','请先选择年级');
     if (!volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) {
       return promptSelection('#volumes','请选择教材册次');
@@ -818,9 +822,9 @@ function profileForm(current) {
     const {grade,volume,learningScope,dailyTarget} = draft;
     if (current && (volume !== current.volume || learningScope !== current.learningScope)) g.practiceScope = 'profile';
     g.profile = {grade,volume,learningScope,dailyTarget,createdAt:current?.createdAt ?? +now,updatedAt:+now};
-    ensureTask(g,bank,g.practice,now);
     $('#save-profile').disabled = true;
     try {
+      await ensureTask(g,bank,g.practice,now);
       await store.save(g);
       editing = false;
       await enter();
@@ -836,7 +840,7 @@ $('#change-profile').onclick = () => profileForm(store.data.profile);
 function dashboard(g, today) {
   const task = g.dailyTasks[today], p = g.profile;
   const n = g.dailyRecords[today].count, max = task.target;
-  $('#scope-label').textContent = p.volume+' · '+scopes[p.learningScope];
+  $('#scope-label').textContent = p.volume+' · '+(p.volume==='九年级下册'?'中考复习':scopes[p.learningScope]);
   const date = new Date(today+'T12:00:00');
   $('#date').dateTime = today;
   $('#date').textContent = date.toLocaleDateString('zh-CN',{month:'long',day:'numeric',weekday:'long'});
@@ -846,8 +850,9 @@ function dashboard(g, today) {
   $('#daily-progress').max = max || 1;
   $('#daily-progress').value = n;
   const notes = ['今日范围 · '+task.books.join('、')];
+  if (task.recommendationVersion) notes.push('今日已按学习情况推荐。');
   if (task.volume !== p.volume || task.learningScope !== p.learningScope || task.dailyTarget !== p.dailyTarget) {
-    notes.push('今天仍练'+task.volume+' · '+scopes[task.learningScope]+'，新设置从明天的任务开始生效。');
+    notes.push('今天仍练'+task.volume+' · '+(task.books.length===6?'中考复习':scopes[task.learningScope])+'，新设置从明天的任务开始生效。');
   }
   if (max < task.dailyTarget) notes.push('当前学习范围今日可练'+max+'道题。可在学习设置中选择跨册综合复习。');
   $('#task-note').hidden = !notes.length;
@@ -908,7 +913,7 @@ async function enter() {
   const today = localDay();
   if (!store.data.dailyTasks[today]) {
     const next = structuredClone(store.data);
-    ensureTask(next,bank,next.practice);
+    await ensureTask(next,bank,next.practice);
     try { await store.save(next); } catch(e) { return warn(e.message); }
   }
   $('#profile').hidden = true;

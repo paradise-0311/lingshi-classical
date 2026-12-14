@@ -437,3 +437,5 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
   #alert:not([hidden]) { margin-top: 48px; margin-bottom: 16px; }
   #alert:not([hidden]) ~ #home { margin-top: 16px; }
 }
+
+#scopes:has(>label:only-child){grid-template-columns:1fr}

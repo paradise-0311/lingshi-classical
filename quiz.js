@@ -1,7 +1,8 @@
-import {loadBank, learned, reviewable, allowedBooks, localDay, ensureTask, recordAttempt} from './growth.js?v=130';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=130';
-import {brand, homeTitle} from './product.js?v=130';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=130';
+import {ensureTask,recordAttempt} from './recommendation.js?v=140';
+import {loadBank, learned, reviewable, allowedBooks, localDay} from './growth.js?v=140';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
+import {brand, homeTitle} from './product.js?v=140';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=140';
 
 brand();
 let view = new URLSearchParams(location.search).get('view');
@@ -75,12 +76,12 @@ async function save(attempt, start = false) {
       reloadNotice('已到新的一天，请打开今天的任务。');
       return false;
     }
-    const task = ensureTask(g,bank,store.data.practice,now);
+    const task = await ensureTask(g,bank,store.data.practice,now);
     if (start && task.status === 'ready') {
       task.status = 'started';
       task.startedAt = +now;
     }
-    if (attempt) recordAttempt(g,attempt.id,attempt.correct,now);
+    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now);
     await store.save(g);
     currentTask = task;
     return true;

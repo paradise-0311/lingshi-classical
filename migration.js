@@ -1,6 +1,6 @@
-import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=130';
-import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=130';
-import {sameChoices} from './round-compat.js?v=130';
+import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=140';
+import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=140';
+import {sameChoices} from './round-compat.js?v=140';
 
 const supported = ['7dbc45d92dd11c7ca02e','07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];
 const idPattern = /^(s[a-f0-9]{20}|p[a-f0-9]{40}|v[a-f0-9]{24})$/;

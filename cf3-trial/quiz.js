@@ -1,0 +1,755 @@
+import {ensureTask,recordAttempt} from './trial.js';
+import {loadBank, learned, reviewable, allowedBooks, localDay} from './growth.js?v=132';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=132';
+import {brand, homeTitle} from './product.js?v=132';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=132';
+
+brand();
+let view = new URLSearchParams(location.search).get('view');
+let daily = view === 'daily';
+let home = () => location.assign('./');
+document.title = (daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+const $ = selector => document.querySelector(selector);
+const stage = $('#stage');
+let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
+const title = t => t.startsWith('《') ? t : '《' + t + '》';
+const grade = b => b[0] + '年级' + b[1] + '册';
+function el(tag, text, style) {
+  const element = document.createElement(tag);
+  if (text !== undefined) element.textContent = text;
+  if (style) element.className = style;
+  return element;
+}
+
+function button(text, click, style = 'solid') {
+  const b = el('button', text, style);
+  b.onclick = click;
+  return b;
+}
+
+function show(...children) {
+  stage.replaceChildren(...children);
+  stage.focus({preventScroll: true});
+  window.scrollTo(0, 0);
+}
+
+function template(id) {
+  show($('#' + id).content.cloneNode(true));
+}
+
+function message(text) {
+  if (bank?.isolated.length) {
+    text += ' 部分教材位置未通过核验，已隔离 ' + bank.isolated.length + ' 道单句题和 ' +
+      bank.skippedPairs + ' 道比较题。请联系老师。';
+  }
+  if (memory) text = localNotice(store) + text;
+  $('#warning').hidden = !text;
+  $('#warning').textContent = text;
+}
+
+function confirmAction(label, text, action) {
+  const dialog = $('#dialog');
+  dialog.querySelector('#pause')?.remove();
+  $('#dialog-title').textContent = label;
+  $('#dialog-message').textContent = text;
+  $('#cancel').onclick = () => dialog.close();
+  $('#confirm').textContent = label;
+  $('#confirm').onclick = () => { dialog.close(); action(); };
+  dialog.showModal();
+}
+
+function reloadNotice(text) {
+  const page = el('section',undefined,'panel report');
+  page.append(el('h1','请重新读取进度'),el('p',text),button('重新读取',()=>location.reload()),
+    button('返回学习首页',home,'light'));
+  show(page);
+}
+async function save(attempt, start = false) {
+  if (busy) return false;
+  busy = true;
+  try {
+    const g = structuredClone(store.data);
+    g.practice = structuredClone(state);
+    if (state.round && g.migration?.restart) g.migration.restart = false;
+    const now = new Date();
+    if (daily && day !== localDay(now)) {
+      reloadNotice('已到新的一天，请打开今天的任务。');
+      return false;
+    }
+    const task = await ensureTask(g,bank,store.data.practice,now);
+    if (start && task.status === 'ready') {
+      task.status = 'started';
+      task.startedAt = +now;
+    }
+    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now);
+    await store.save(g);
+    currentTask = task;
+    return true;
+  } catch (err) {
+    reloadNotice(err.message);
+    return false;
+  } finally { busy = false; }
+}
+function clearRecord() {
+  confirmAction('清除自测统计','将清除本版自测统计、错题和练习轮次。每日进度、成长记录和升级前的原始数据仍保留。', async () => {
+    state = fresh(bank.version);
+    if (await save()) settings();
+  });
+}
+function dailyQuestion() {
+  const t = currentTask;
+  const i = t.questionIds.findIndex(id => !t.completedIds.includes(id));
+  if (i === -1) return dailySummary();
+  dailyRound = {index:0,queue:[{id:t.questionIds[i],order:t.orders[i]}],answers:[],review:false};
+  question();
+}
+function dailySummary() {
+  const t = currentTask, box = el('section',undefined,'panel report daily-summary');
+  box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
+  if (t.target) box.append(el('p',t.books.join('、')+' · '+t.target+' 题已完成','muted'),
+    el('p','首次作答正确 '+t.correctCount+' 题，今天已计入本周学习。'));
+  box.append(button('返回学习首页',home));
+  if (reviewPicks().length) box.append(button('错题重练',() => {
+    if (store.memoryOnly) return temporaryPractice('review',store,bank,books,home);
+    location.assign('quiz.html?view=review');
+  },'light'));
+  show(box);
+}
+async function loadRecord(info = '') {
+  $('#dialog').close();
+  if (!store.memoryOnly) await store.open();
+  memory = store.temporary;
+  if (store.issue || !store.data?.profile) return location.replace('./');
+  message(store.data.migration?.restart ? '版本更新后原练习需重新开始，已答成绩已保留。' : info);
+  state = structuredClone(store.data.practice);
+  day = localDay();
+  currentTask = store.data.dailyTasks[day];
+  if (!currentTask || (daily && currentTask.status === 'ready')) {
+    if (!await save(null,daily)) return;
+  }
+  if (daily) return dailyQuestion();
+  if (view === 'history') return historyPage();
+  if (state.round) {
+    if (view === 'review' && !state.round.review) {
+      const box = el('section',undefined,'panel report');
+      box.append(el('h1','还有未完成的专项自测'),button('继续原练习',()=>question()));
+      if (reviewPicks().length) box.append(button('结束原练习，开始重练',() => {
+        state.round = null;
+        launch(reviewPicks(),true);
+      },'light'));
+      else box.append(el('p','暂无待重练的题目。'));
+      return show(box);
+    }
+    return question();
+  }
+  if (view === 'review') {
+    const picks = reviewPicks();
+    if (picks.length) return launch(picks,true);
+    message('暂无待重练的题目，可以先做专项自测。');
+  }
+  settings();
+}
+
+function reviewPicks() {
+  return draw(reviewable(bank,state,store.data.profile), state.settings.count);
+}
+
+async function launch(picks, review = false) {
+  if (!picks.length || busy) return;
+  if (state.round) {
+    confirmAction('结束原练习并重练','原练习还有未完成的题目。结束后保留已答成绩，取消可继续原练习。', () => {
+      state.round = null;
+      launch(picks, review);
+    });
+    return;
+  }
+  if (!review) store.data.practiceScope = $('#grade')?.value === 'cumulative' ? 'cumulative' : 'custom';
+  begin(state, picks, review);
+  if (await save()) question();
+}
+
+function settings() {
+  template('settings');
+  const f = state.settings;
+  const range = allowedBooks(books,store.data.profile);
+  const selection = store.data.practiceScope;
+  const limit = learned(bank,store.data.profile);
+  const onlyVirtual = () => f.mode === 'usage' || (f.mode === 'single' && f.kind === '虚词');
+  let form = '';
+  const follow = selection === 'profile' || (!selection && !f.book && !f.work);
+  let cumulative = range.length > 1 && (selection === 'cumulative' || follow);
+  if (follow) {
+    f.book = cumulative ? '' : range[0];
+    f.work = '';
+  }
+  const bookSelect = $('#grade'), workSelect = $('#work');
+  if (range.length > 1) bookSelect.add(new Option('跨册 · 至'+range.at(-1),'cumulative'));
+  for (const {code} of books) bookSelect.add(new Option(grade(code), code));
+  bookSelect.value = cumulative ? 'cumulative' : f.book;
+  function workList() {
+    for (const opt of bookSelect.options) {
+      opt.disabled = onlyVirtual() && opt.value !== 'cumulative' && opt.value !== '' && !limit.includes(opt.value);
+    }
+    if (onlyVirtual() && f.book && !limit.includes(f.book)) {
+      f.book = bookSelect.value = limit.at(-1);
+      f.work = '';
+    }
+    bookSelect.options[0].textContent = onlyVirtual() ? '全部已学册次' : '全部册次';
+    workSelect.replaceChildren(new Option('全部课文', ''));
+    bank.works.forEach((w, i) => {
+      if (onlyVirtual() && !limit.includes(w.book)) return;
+      if (cumulative ? range.includes(w.book) : !f.book || w.book === f.book) workSelect.add(new Option(title(w.title), i));
+    });
+    workSelect.value = f.work;
+    if (workSelect.selectedIndex < 0) workSelect.value = f.work = '';
+  }
+  workList();
+  bookSelect.onchange = () => { cumulative = bookSelect.value === 'cumulative'; f.book = cumulative ? '' : bookSelect.value; f.work = ''; workList(); update(); };
+  workSelect.onchange = () => { f.work = workSelect.value; update(); };
+  $('#history').onclick = historyPage;
+  const modeButtons = stage.querySelectorAll('[data-mode]');
+  const kinds = stage.querySelectorAll('#kind button');
+  const formats = stage.querySelectorAll('#formats button');
+  for (const b of formats) b.onclick = () => { form = b.dataset.form; update(); };
+  const sizes = stage.querySelectorAll('#amount button');
+  for (const b of modeButtons) b.onclick = () => { f.mode = b.dataset.mode; update(); };
+  for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
+  let batch, poolSize;
+  for (const b of sizes) b.onclick = () => { f.count = Number(b.dataset.size); displayCount(); };
+  $('#start').onclick = () => launch(batch.slice(0, f.count));
+  $('#review').onclick = () => launch(reviewPicks(), true);
+  function update() {
+    for (const b of modeButtons) b.setAttribute('aria-pressed', b.dataset.mode === f.mode);
+    for (const b of kinds) b.setAttribute('aria-pressed', b.textContent === f.kind);
+    $('#kind').hidden = f.mode !== 'single';
+    const cross = f.mode === 'meaning';
+    workSelect.disabled = cross;
+    workSelect.parentElement.hidden = cross;
+    $('.sources').classList.toggle('cross', cross);
+    $('#formats').hidden = f.mode !== 'usage';
+    for (const b of formats) b.setAttribute('aria-pressed', b.dataset.form === form);
+    workList();
+    const pool = candidates(bank, f).filter(q => {
+      if (q.form && (!limit.includes(q.focus) || (f.mode === 'usage' && form && q.form !== form))) return false;
+      return !cumulative || q.parts.every(p => range.includes(bank.works[p.work].book));
+    });
+    poolSize = pool.length;
+    batch = draw(pool, 30);
+    displayCount();
+  }
+  function displayCount() {
+    const n = batch.length, actual = Math.min(n, f.count);
+    for (const b of sizes) {
+      const size = Number(b.dataset.size);
+      b.setAttribute('aria-pressed', size === f.count);
+    }
+    const tip = $('#available');
+    tip.textContent = '可选 ' + poolSize.toLocaleString('zh-CN') + ' 题 · 本轮 ' + actual + ' 题 · 原句不重复';
+    if (!n) {
+      tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
+      tip.append(button(onlyVirtual() ? '查看已学册次' : '查看全部册次', () => {
+        cumulative = false;
+        f.book = f.work = bookSelect.value = '';
+        workList();
+        update();
+      }, 'link'));
+    }
+    $('#start').disabled = !n;
+    $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
+    const amount = reviewPicks().length;
+    $('#review-count').textContent = amount ? '本轮重练 ' + amount + ' 题'
+      : '答错的题目会保存在这里。';
+    $('#review').disabled = !amount;
+    $('#review').textContent = amount ? '重练 ' + amount + ' 题' : '暂无错题';
+  }
+  update();
+}
+
+function historyPage() {
+  const s = state, {kinds, training, words} = progress(s, bank);
+  const heading = el('div', undefined, 'heading');
+  heading.append(el('h1', '学习记录'), button(s.round ? '继续原练习' : '返回练习设置', s.round ? () => question() : settings, 'link'));
+  const page = el('section', undefined, 'history');
+  const summary = el('div', undefined, 'panel summary-stats');
+  const stats = el('dl');
+  const rate = s.answered ? Number((s.correct * 100 / s.answered).toFixed(1)) + '%' : '—';
+  for (const [name, value] of [
+    ['完成练习', s.completed + ' 次'], ['累计答题', s.answered], ['累计正确', s.correct],
+    ['累计正确率', rate], ['已掌握题目', s.mastered.length], ['待重练题目', s.wrong.length]
+  ]) {
+    const cell = el('div');
+    cell.append(el('dt', name), el('dd', value));
+    stats.append(cell);
+  }
+  const bar = el('div', undefined, 'review-line');
+  bar.append(el('p', s.last ? '最近练习　' + new Date(s.last).toLocaleString('zh-CN') : '还没有作答记录。', 'muted'));
+  const available = new Set(reviewable(bank,s,store.data.profile));
+  if (available.size) {
+    const review = button('全部错题重练', () => launch(reviewPicks(), true));
+    review.id = 'review-all';
+    bar.append(review);
+  }
+  summary.append(stats, bar);
+  const archive = store.data.migration?.retired;
+  if (archive && (archive.wrong.length || archive.mastered.length)) {
+    summary.append(el('p','旧题已归档　错题 ' + archive.wrong.length + ' · 已掌握 ' + archive.mastered.length,'muted'));
+  }
+  page.append(heading, summary);
+  if (words.length) {
+    page.append(el('h2', '当前题目状态'),
+      el('p', '每题只计最近一次对错，重练答对后移入已掌握。每轮最多 ' + s.settings.count + ' 题，同一句原文只出现一次。', 'muted'));
+    const groups = el('div', undefined, 'progress-groups');
+    function breakdown(scope, title, rows) {
+      const table = el('table', undefined, 'breakdown');
+      table.dataset.group = scope;
+      table.append(el('caption', title));
+      const header = table.createTHead().insertRow();
+      for (const label of [title, '已掌握', '待重练', '操作']) {
+        const th = el('th', label);
+        th.scope = 'col';
+        header.append(th);
+      }
+      const body = table.createTBody();
+      for (const {key, mastered, wrong} of rows) {
+        const tr = body.insertRow();
+        tr.dataset.key = key;
+        const label = scope === 'mode' ? modes[key] : key;
+        const th = el('th', label);
+        th.scope = 'row';
+        tr.append(th);
+        tr.insertCell().textContent = mastered;
+        tr.insertCell().textContent = wrong.length;
+        const action = tr.insertCell();
+        const ready = wrong.filter(q => available.has(q));
+        if (ready.length) {
+          const retry = button('重练', () => launch(draw(ready, s.settings.count), true), 'link');
+          retry.setAttribute('aria-label', '重练“' + label + '”的错题');
+          action.append(retry);
+        } else action.textContent = '—';
+      }
+      return table;
+    }
+    const rows = (map, keys) => keys.map(key => map.get(key) || {key, wrong: [], mastered: 0});
+    groups.append(breakdown('kind', '词语类型', rows(kinds, ['实词', '虚词'])),
+      breakdown('mode', '训练模式', rows(training, Object.keys(modes))));
+    const wordTable = breakdown('word', '词语', words);
+    const tools = el('div', undefined, 'word-tools');
+    tools.append(el('h2', '按词语查看'));
+    const search = el('input');
+    search.type = 'search';
+    search.placeholder = '查找练过的词';
+    search.setAttribute('aria-label', search.placeholder);
+    const empty = el('p', '没有符合条件的词语。', 'muted');
+    empty.hidden = true;
+    search.oninput = () => {
+      let any = false;
+      for (const row of wordTable.tBodies[0].rows) {
+        row.hidden = !row.dataset.key.includes(search.value.trim());
+        if (!row.hidden) any = true;
+      }
+      empty.hidden = any;
+    };
+    tools.append(search);
+    page.append(groups, tools, el('p', '同一词语的实词题和虚词题合计，待重练多的排在前面。', 'muted'), wordTable, empty);
+  } else {
+    page.append(el('p', s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，这里会按词语类型、训练模式和词语列出练习情况。', 'muted'),
+      button(s.round ? '继续原练习' : '去练习', s.round ? () => question() : settings, 'light'));
+  }
+  const foot = el('div', undefined, 'review-line');
+  foot.append(el('p', memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。', 'muted'),
+    button('清除自测统计', clearRecord, 'link'));
+  if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
+  page.append(foot);
+  show(page);
+}
+
+function renderQuote(part, index, pair) {
+  const {book, title: name} = bank.works[part.work];
+  const box = el('div', undefined, 'quotation');
+  const source = el('div', undefined, 'source');
+  if (pair) source.append(el('b', index ? '乙' : '甲'));
+  source.append(title(name) + ' · ' + grade(book));
+  if (part.spans.length > 1) source.append(el('span', '高亮 ' + part.spans.length + ' 处', 'mark-count'));
+  const p = el('p', undefined, 'quote');
+  let cursor = 0;
+  for (const [a, b] of part.spans) {
+    p.append(part.text.slice(cursor, a), el('mark', part.text.slice(a, b)));
+    cursor = b;
+  }
+  p.append(part.text.slice(cursor));
+  box.append(source);
+  if (part.lead) box.append(el('p', '上文　' + part.lead, 'muted lead'));
+  box.append(p);
+  return box;
+}
+
+function displaySense(w, sense) {
+  return w.labels[sense];
+}
+
+function option(q, value) {
+  return q.choiceLabels[value];
+}
+
+// Convert useful dictionary annotations to short hints. Never print the
+// dictionary's reading, part-of-speech column or the whole keyword list.
+function wordHint({w, sense, text, spans}) {
+  const term = w.term;
+  for (const note of w.keywords[sense]) {
+    const variant = note.match(/^(?:通假字?：)?(.)?同“?(.)”?$/u);
+    if (variant && (!variant[1] || variant[1] === term)) return '“' + term + '”同“' + variant[2] + '”。';
+    switch (note) {
+      case '意动用法': return '这是意动用法，表达的是当事人对事物的感受。';
+      case '形容词使动':
+      case '使动用法': {
+        const object = text.slice(spans[0][1]).match(/^(其所为|其心志|其筋骨|耳|形|神)/);
+        if (object) return '这里是使动用法，受到影响的是“' + object[0] + '”。';
+        if (text.includes('富贵不能淫')) return '这里是使动用法，受影响的人“大丈夫”在句中省略了。';
+        return '这里是使动用法。';
+      }
+      case '以（之）为的省略结构': return '“以”和“为”之间省略了“之”。';
+      case '置于数量短语之后': return '“许”跟在表示数量的成分后面。';
+      case '这里指自我命名': return '“自”表明这个称呼是太守自己取的。';
+      case '古今异义（该语境为所述事件后的次日）':
+      case '古今异义':
+        return {
+          儿女: '从“内集”和后文的“兄子”“兄女”可以看出，这里的范围比今天的“儿女”更广。',
+          明年: '要从文中所述的那一年往后算。',
+          明日: '要从文中所述的那一天往后算。',
+          鲜美: '这里描写的是芳草的样子，与食物的味道无关。'
+        }[term];
+      case '名词作状语':
+        return {斗: '“斗”描写溪流转折的形状。', 蛇: '“蛇”描写溪流蜿蜒的样子。', 日: '“日”说明动作发生的频率。'}[term];
+      case '方位名词用作动词': return '“上”在这里写事物运动或生长的方向。';
+      case '时间次序词的状语性用法': return '把“先”和下文的“后”对照起来看。';
+      case '动词用作名词': return '“习”的对象是所传的内容。';
+      case '形容词用作名词': return '这里的“湍”指水流本身。';
+      case '形容词名词化': return '能“发”的是山野中的植物。';
+      case '形容词作动词': return '“广”强调由小到大、由少到多的变化。';
+      case '名词作动词':
+        if (term === '名') {
+          if (text.includes('名之者谁')) return '“名”后面接“之”，与下文的“太守自谓也”相照应。';
+          if (text.includes('有仙则名')) return '“则”引出山中有仙之后的结果。';
+          if (text.includes('硕师名人')) return '“硕师”与“名人”并列，“名”修饰后面的“人”。';
+        }
+        return {
+          宴: '结合前文陈列的酒菜，理解太守在做什么。',
+          将: '“兵”是“将”的宾语，指受到指挥的士兵。',
+          步: '“于中庭”交代了这个动作发生的地点。',
+          毛: '“不毛”说的是这片土地上草木的生长情况。',
+          策: '“策”后面接“之”，这里写的是人对马做的动作。',
+          腰: '“腰”和后文的“佩”相照应，都在写人物的装束。',
+          过: '“然后能改”说明前面说的是人需要改正的行为。'
+        }[term];
+    }
+  }
+}
+
+// For 以, use the highlighted occurrence. The sentence may contain other uses.
+function yiHint({text, spans, w, sense, explanation}, correct) {
+  if (explanation) return explanation.replace('；', '。').replace('整句意为' + correct + '。', '');
+  const after = text.slice(spans[0][1]);
+  if (w.labels[sense] === '引出处置对象') {
+    const object = after.match(/^(顺|君)为/);
+    if (object) return '“以……为……”中，“' + object[1] + '”是“以”引出的对象。';
+    if (/^(为底|为贽|分人|咨之)/.test(after)) return '“以”后省略了对象，理解时可以补上“之”。';
+    return '“以”引出处置的对象。';
+  }
+  if (w.labels[sense] === '引出询问、告知等内容') {
+    if (after.startsWith('当世之事')) return '“以”后面是先帝询问的内容。';
+    if (/^(大事|讨贼兴复之效)/.test(after)) return '“以”后面交代了所托付的具体任务。';
+  }
+}
+
+function usageHint(part) {
+  const {examUsageKey, examClue, explanation} = part;
+  if (examClue) return examClue;
+  if (!explanation) return '';
+  // Keep the quoted evidence, without naming the same answer a second time.
+  switch (examUsageKey) {
+    case 'pronoun':
+      return explanation.replace(/(?:，起指代作用)?，(?:属于|仍是)代词。$/, '。');
+    case 'attr':
+      return explanation.replace(/，相当于“的”。$/, '。');
+    case 'clause': {
+      const phrases = explanation.match(/^(.+)中的“之”都?用于主谓之间，取消句子独立性。$/);
+      if (!phrases) return explanation.replace(/两处“之”都用于主谓之间，取消句子独立性。$/, '');
+      const parts = [...phrases[1].matchAll(/“([^”之]+)之([^”之]+)”/g)];
+      if (!parts.length || parts.length !== part.spans.length) return explanation;
+      return parts.map(([, subject, predicate]) => '“' + subject + '”是主语，“' + predicate + '”是谓语。').join('');
+    }
+    case 'object_front':
+      return explanation.replace(/“之”标示宾语前置。$/, '');
+    case 'rhythm':
+      return explanation.replace(/，用于补足音节。$/, '。');
+    default: return explanation;
+  }
+}
+
+function sameFeedbackText(a, b) {
+  const normalize = text => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
+  return normalize(a) === normalize(b);
+}
+
+function feedback(q, value) {
+  const box = $('#feedback'), pair = q.parts.length === 2;
+  const ok = value === q.answer;
+  const correct = option(q, q.answer);
+  box.hidden = false;
+  box.className = ok ? 'right' : 'wrong';
+  box.append(el('h2', ok ? '回答正确' : '回答错误'),
+    el('p', '正确答案：' + correct, 'definition'), el('h3', '语境解析'));
+
+  q.parts.forEach((part, i) => {
+    const {w, sense, examUsageKey, semantic, explanation} = part;
+    const label = examUsageKey ? examLabels[examUsageKey] :
+      explanation ? semantic : displaySense(w, sense);
+    if (pair) box.append(el('p', (i ? '乙句　' : '甲句　') + label, 'definition'));
+    let reason = part.reason || usageHint(part);
+    if (!reason && w.kind === '实词') reason = wordHint(part);
+    if (!reason && !pair && w.term === '以') reason = yiHint(part, correct);
+    if (reason && sameFeedbackText(reason, pair ? label : correct)) reason = '';
+    box.append(el('p', reason || '这句的解析待核对，可查看词语详情中的教材例句。', 'usage-reason'));
+  });
+  if (pair) box.append(el('p', '结论　两句' + correct + '。', 'conclusion'));
+  const footer = el('div', undefined, 'feedback-footer');
+  if (!ok) footer.append(el('span', '已加入错题重练'));
+  const a = el('a', '查看“' + q.w.term + '”的词语详情 →', 'link');
+  a.href = './#word/' + q.w.id;
+  a.target = '_blank';
+  a.rel = 'noopener noreferrer';
+  a.setAttribute('aria-label', a.textContent + '（新标签页）');
+  footer.append(a);
+  box.append(footer);
+}
+
+const formNames = {sense:'看句辨义', match:'例句匹配', odd:'四句选异', groups:'综合辨析'};
+
+function excerpt(p) {
+  const node = el('span', undefined, 'excerpt');
+  const [[a,b]] = p.spans;
+  node.append(p.display.slice(0,a), el('mark',p.display.slice(a,b)),p.display.slice(b));
+  return node;
+}
+function trainingPrompt(q) {
+  const direction = q.different ? '不同' : '相同';
+  const term = '“' + q.w.term + '”';
+  const aspect = q.w.term === '其' ? '译法' : q.w.term === '而' ? '用法' :
+    q.w.term === '之' ? '用法' : '意义和用法';
+  const prompt = q.prompt || ({
+    sense: '句中' + term + '是什么意思？',
+    match: '哪句中' + term + '的' + aspect + '与例句' + direction + '？',
+    odd: '哪句中' + term + '的' + aspect + '与其余三项不同？',
+    groups: '哪一组中加点词的意义和用法' + direction + '？'
+  })[q.form];
+  for (const chunk of prompt.split(/(相同|不同|一样)/)) {
+    $('#prompt').append(/^(相同|不同|一样)$/.test(chunk) ? el('strong',chunk) : chunk);
+  }
+  if (q.form === 'sense' || q.form === 'match') {
+    const quote = el('div',undefined,'quotation example');
+    if (q.form === 'match') quote.append(el('b','例句'));
+    quote.append(excerpt(q.parts[0]));
+    $('#quotes').append(quote);
+  }
+}
+function trainingOption(q, i) {
+  if (q.form === 'sense') return el('span',q.choiceLabels[i]);
+  if (q.form !== 'groups') return excerpt(q.parts[i + Number(q.form === 'match')]);
+  const pair = el('span',undefined,'parallel');
+  pair.append(excerpt(q.parts[2*i]),excerpt(q.parts[2*i+1]));
+  return pair;
+}
+function explainOption(q, i) {
+  if (q.notes) return q.notes[i];
+  if (q.form === 'groups') {
+    const [a,b] = q.parts.slice(i*2,i*2+2);
+    const gloss = p => ['而','之'].includes(p.w.term) || p.semantic.startsWith('引出')
+      ? p.semantic : '“' + p.semantic + '”';
+    return '“' + a.w.term + '”' + (a.semantic === b.semantic ?
+      '相同，两处都是' + gloss(a) + '。' : '不同，前者是' + gloss(a) + '，后者是' + gloss(b) + '。');
+  }
+  const p = q.parts[i + Number(q.form === 'match')];
+  return p.semantic + '。' + p.reason;
+}
+function explainTraining(q, chosen, order) {
+  const box = $('#feedback'), ok = chosen === q.answer;
+  box.hidden = false;
+  box.className = ok ? 'right' : 'wrong';
+  box.append(el('h2',(ok ? '回答正确' : '回答错误') + '　答案 ' + 'ABCD'[order.indexOf(q.answer)]));
+  if (q.form === 'sense') {
+    box.append(el('p',q.notes[q.answer],'usage-reason'));
+    const details = el('details',undefined,'other-options');
+    details.append(el('summary','其余选项'));
+    order.forEach((v,i) => {
+      if (v !== q.answer) details.append(el('p','ABCD'[i] + '　' + q.choiceLabels[v] + '　' + q.notes[v],'usage-reason'));
+    });
+    box.append(details);
+    return;
+  }
+  if (q.form === 'match' && !q.notes) {
+    box.append(el('p','例句　' + q.parts[0].semantic + '。' + q.parts[0].reason,'usage-reason'));
+  }
+  order.forEach((v,i) => {
+    const row = el('p',undefined,'usage-reason rationale');
+    row.append(el('b','ABCD'[i]),el('span',explainOption(q,v)));
+    box.append(row);
+  });
+}
+
+function question(afterAction = false) {
+  const top = window.scrollY;
+  template('question');
+  const r = daily ? dailyRound : state.round, i = r.index;
+  const {id, order} = r.queue[i], q = bank.all.get(id);
+  const pair = q.parts.length === 2;
+  const chosen = r.answers[i], answered = chosen !== undefined;
+  const mode = formNames[q.form] || modes[q.mode];
+  $('#mode').textContent = r.review ? '错题重练' : mode;
+  $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
+  $('progress').max = r.queue.length;
+  $('progress').value = i + 1;
+  const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
+  if (daily) {
+    const n = store.data.dailyRecords[day].count;
+    $('#mode').textContent = '今日学习 · ' + mode;
+    $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
+    $('progress').max = currentTask.target;
+    $('progress').value = n;
+  }
+  $('#quit').textContent = last ? '查看结果' : '退出练习';
+  if (daily && !last) $('#quit').textContent = '暂离';
+  $('#quit').onclick = () => {
+    if (busy) return;
+    if (daily) return last ? dailySummary() : home();
+    if (last) return finish();
+    confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
+      '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', async () => {
+      state.round = null;
+      if (await save()) settings();
+    });
+    if (!memory) {
+      const pause = button('保存并暂离', async () => {
+        if (await save() && !memory) location.assign('./');
+        else $('#dialog').close();
+      }, 'light');
+      pause.id = 'pause';
+      $('#confirm').before(pause);
+    }
+  };
+  const virtual = q.w.kind === '虚词';
+  $('.tag').textContent = q.w.kind;
+  $('.tag').classList.toggle('virtual', virtual);
+  const term = '“' + q.w.term + '”';
+  if (q.form) {
+    $('.paper').dataset.form = q.form;
+    trainingPrompt(q);
+  } else if (q.prompt) {
+    $('#prompt').textContent = q.prompt;
+  } else if (pair) {
+    $('#prompt').textContent = virtual
+      ? '两处虚词' + term + '在句中的意义是否相同？'
+      : '两处高亮词语' + term + '的意思是否相同？';
+  } else {
+    $('#prompt').textContent = term + '在句中应理解为？';
+  }
+  if (!q.form) q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
+  async function respond(value) {
+    if (busy || answered || !choices.isConnected) return;
+    for (const b of choices.children) b.disabled = true;
+    // Keep the paused normal round separate. The daily queue uses the same
+    // core answer function, and counts one completed session at the end.
+    const paused = state.round, completed = state.completed, before = state.correct;
+    if (daily) state.round = dailyRound;
+    answer(state,q,value);
+    if (daily) {
+      state.round = paused;
+      if (store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
+    }
+    if (await save({id:q.id,correct:state.correct > before})) question(true);
+  }
+  const actions = $('#actions'), choices = $('#choices');
+  if (pair) choices.className = 'pair';
+  else if (q.examUsageKey) choices.className = q.options.length === 2 ? 'binary' : 'usage-list';
+  order.forEach((v, j) => {
+    const b = button('', () => respond(v), 'option');
+    b.dataset.value = v;
+    b.append(el('span', String.fromCharCode(65 + j)), q.form ? trainingOption(q,v) : el('span', option(q, v)));
+    if (answered) {
+      b.disabled = true;
+      if (v === q.answer || v === chosen) {
+        b.classList.add(v === q.answer ? 'right' : 'wrong');
+        b.append(el('small', v === chosen ? '你的选择' : '正确答案'));
+      }
+    }
+    choices.append(b);
+  });
+  if (answered && q.form) explainTraining(q,chosen,order);
+  else if (answered) feedback(q, chosen);
+  if (answered) {
+    const b = button(last ? (daily ? '查看今日结果' : '查看本轮结果') : '下一题', async () => {
+      if (busy) return;
+      if (daily) return dailyQuestion();
+      if (last) return finish();
+      next(state);
+      if (await save()) question();
+    });
+    b.id = 'next';
+    actions.append(b);
+  }
+  if (afterAction) {
+    window.scrollTo(0, top);
+    $('#feedback').focus({preventScroll: true});
+    if (actions.getBoundingClientRect().bottom > innerHeight - 12) {
+      if ($('#feedback').offsetHeight + actions.offsetHeight + 56 > innerHeight) {
+        $('#feedback').scrollIntoView({block: 'start'});
+      } else actions.scrollIntoView({block: 'end'});
+    }
+  }
+}
+
+async function finish() {
+  const r = state.round;
+  const correct = r.queue.reduce((sum, {id}, i) => sum + Number(bank.all.get(id).answer === r.answers[i]), 0);
+  next(state);
+  if (!await save()) return;
+  const n = r.queue.length, report = el('section', undefined, 'panel report');
+  report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
+    el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
+  const missed = r.queue.filter(({id}, i) => bank.all.get(id).answer !== r.answers[i]).map(({id}) => bank.all.get(id));
+  if (missed.length) report.append(button('重练本轮错题 · ' + missed.length + ' 题',
+    () => launch(draw(missed, state.settings.count), true)));
+  report.append(button('返回练习设置', settings, 'light'), button('学习记录', historyPage, 'link'));
+  show(report);
+}
+
+async function init() {
+  try {
+    ({bank,books} = await loadBank());
+    store = new GrowthStore(bank);
+    await loadRecord();
+  } catch {
+    const box = el('div', undefined, 'notice');
+    box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载',init,'outline'));
+    show(box);
+  }
+}
+function sync() {
+  if (!store?.data || busy || document.hidden) return;
+  if (store.changed() || (daily && day !== localDay())) loadRecord('已读取最新学习进度。');
+}
+export async function temporaryPractice(mode,session,loaded,volumes,back) {
+  view = mode;
+  daily = view === 'daily';
+  home = back;
+  store = session;
+  bank = loaded;
+  books = volumes;
+  await loadRecord();
+}
+if (!$('#home')) {
+  window.addEventListener('storage',e => { if (!e.key || e.key === key) sync(); });
+  window.addEventListener('pageshow',sync);
+  document.addEventListener('visibilitychange',sync);
+  setInterval(sync,30000);
+  init();
+}

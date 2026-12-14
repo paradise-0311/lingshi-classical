@@ -6,7 +6,7 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
   if (g.dailyTasks[date]) return g.dailyTasks[date];
   if (g.profile.volume === '九年级下册') g.profile.learningScope = 'cumulative';
   const original = () => life.ensureTask(g, bank, quiz, now);
-  if (g.profile.dailyTarget !== 10 || g.cf3Interrupted) return original();
+  if (g.cf3Interrupted) return original();
 
   try {
     const response = await fetch('./recommendation-config.json', {
@@ -16,10 +16,6 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
     const config = await response.json();
     if (config.recommendationEnabled !== true) return original();
     const api = await import('./recommendation-engine.js?v=140');
-    // Count from the first successful D2 task, even when the profile is edited later.
-    const start = g.cf3StartedAt ?? +now;
-    const elapsed = api.ordinal(now) - api.ordinal(start);
-    if (!Number.isSafeInteger(start) || elapsed < 0 || elapsed >= 14) return original();
     const model = await api.projection(bank);
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     let candidate;
@@ -30,10 +26,7 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
         return shadow;
       });
     // A rejected candidate returns the original selector's task. Identify it without changing any scores.
-    if (task === candidate) {
-      task.recommendationVersion = api.policy.version;
-      g.cf3StartedAt = start;
-    }
+    if (task === candidate) task.recommendationVersion = api.policy.version;
     return task;
   } catch {
     return original();

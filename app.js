@@ -1,46 +1,47 @@
-// 与 reading.html 共用篇目 ID。首页配图以同一 ID 取两档大小之一。
+// ID、署名和课号来自 reading.html 同一份篇目数据。
 const readingLessons = {
-  "咏雪": ["xue","南朝宋 · 刘义庆"],
-  "陈太丘与友期行": ["w02","南朝宋 · 刘义庆"],
-  "《论语》十二章": ["w03","先秦 · 孔子弟子及再传弟子"],
-  "诫子书": ["w04","三国蜀汉 · 诸葛亮"],
-  "狼": ["lang","清 · 蒲松龄"],
-  "穿井得一人": ["w06","战国 · 《吕氏春秋》"],
-  "杞人忧天": ["w07","先秦 · 《列子》"],
-  "孙权劝学": ["w08","北宋 · 司马光"],
-  "卖油翁": ["w09","北宋 · 欧阳修"],
-  "陋室铭": ["w10","唐 · 刘禹锡"],
-  "爱莲说": ["w11","北宋 · 周敦颐"],
-  "活板": ["w12","北宋 · 沈括"],
-  "三峡": ["w13","北魏 · 郦道元"],
-  "答谢中书书": ["w14","南朝梁 · 陶弘景"],
-  "记承天寺夜游": ["w15","北宋 · 苏轼"],
-  "与朱元思书": ["w16","南朝梁 · 吴均"],
-  "得道多助，失道寡助": ["w17","战国 · 《孟子》"],
-  "富贵不能淫": ["w18","战国 · 《孟子》"],
-  "生于忧患，死于安乐": ["w19","战国 · 《孟子》"],
-  "愚公移山": ["w20","先秦 · 《列子》"],
-  "周亚夫军细柳": ["w21","西汉 · 司马迁"],
-  "桃花源记": ["w22","东晋 · 陶渊明"],
-  "小石潭记": ["w23","唐 · 柳宗元"],
-  "核舟记": ["w24","明 · 魏学洢"],
-  "北冥有鱼": ["w25","战国 · 《庄子》"],
-  "庄子与惠子游于濠梁之上": ["w26","战国 · 《庄子》"],
-  "虽有嘉肴": ["w27","西汉 · 戴圣编"],
-  "大道之行也": ["w28","西汉 · 戴圣编"],
-  "马说": ["w29","唐 · 韩愈"],
-  "岳阳楼记": ["yue","北宋 · 范仲淹"],
-  "醉翁亭记": ["w31","北宋 · 欧阳修"],
-  "湖心亭看雪": ["w32","明末清初 · 张岱"],
-  "曹刿论战": ["w33","先秦 · 《左传》"],
-  "邹忌讽齐王纳谏": ["w34","西汉 · 刘向编订"],
-  "陈涉世家": ["w35","西汉 · 司马迁"],
-  "出师表": ["w36","三国蜀汉 · 诸葛亮"],
-  "鱼我所欲也": ["w37","战国 · 《孟子》"],
-  "唐雎不辱使命": ["w38","西汉 · 刘向编订"],
-  "送东阳马生序": ["w39","明 · 宋濂"]
+  "咏雪": ["xue","南朝宋 · 刘义庆","第8课"],
+  "陈太丘与友期行": ["w02","南朝宋 · 刘义庆","第8课"],
+  "《论语》十二章": ["w03","先秦 · 孔子弟子及再传弟子","第12课"],
+  "诫子书": ["w04","三国蜀汉 · 诸葛亮","第16课"],
+  "狼": ["lang","清 · 蒲松龄","第20课"],
+  "穿井得一人": ["w06","战国 · 《吕氏春秋》","第24课"],
+  "杞人忧天": ["w07","先秦 · 《列子》","第24课"],
+  "孙权劝学": ["w08","北宋 · 司马光","第4课"],
+  "卖油翁": ["w09","北宋 · 欧阳修","第13课"],
+  "陋室铭": ["w10","唐 · 刘禹锡","第17课"],
+  "爱莲说": ["w11","北宋 · 周敦颐","第17课"],
+  "活板": ["w12","北宋 · 沈括","第25课"],
+  "三峡": ["w13","北魏 · 郦道元","第11课"],
+  "答谢中书书": ["w14","南朝梁 · 陶弘景","第12课"],
+  "记承天寺夜游": ["w15","北宋 · 苏轼","第12课"],
+  "与朱元思书": ["w16","南朝梁 · 吴均","第13课"],
+  "得道多助，失道寡助": ["w17","战国 · 《孟子》","第23课"],
+  "富贵不能淫": ["w18","战国 · 《孟子》","第23课"],
+  "生于忧患，死于安乐": ["w19","战国 · 《孟子》","第23课"],
+  "愚公移山": ["w20","先秦 · 《列子》","第24课"],
+  "周亚夫军细柳": ["w21","西汉 · 司马迁","第25课"],
+  "桃花源记": ["w22","东晋 · 陶渊明","第9课"],
+  "小石潭记": ["w23","唐 · 柳宗元","第10课"],
+  "核舟记": ["w24","明 · 魏学洢","第11课"],
+  "北冥有鱼": ["w25","战国 · 《庄子》","第21课"],
+  "庄子与惠子游于濠梁之上": ["w26","战国 · 《庄子》","第21课"],
+  "虽有嘉肴": ["w27","西汉 · 戴圣编","第22课"],
+  "大道之行也": ["w28","西汉 · 戴圣编","第22课"],
+  "马说": ["w29","唐 · 韩愈","第23课"],
+  "岳阳楼记": ["yue","北宋 · 范仲淹","第11课"],
+  "醉翁亭记": ["w31","北宋 · 欧阳修","第12课"],
+  "湖心亭看雪": ["w32","明末清初 · 张岱","第13课"],
+  "曹刿论战": ["w33","先秦 · 《左传》","第23课"],
+  "邹忌讽齐王纳谏": ["w34","西汉 · 刘向编订","第24课"],
+  "陈涉世家": ["w35","西汉 · 司马迁","第25课"],
+  "出师表": ["w36","三国蜀汉 · 诸葛亮","第26课"],
+  "鱼我所欲也": ["w37","战国 · 《孟子》","第9课"],
+  "唐雎不辱使命": ["w38","西汉 · 刘向编订","第10课"],
+  "送东阳马生序": ["w39","明 · 宋濂","第11课"]
 };
 
+import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
 import {ensureTask} from './recommendation.js?v=9201a1e58c91';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {checkedData} from './growth.js?v=9422a5aef611';
@@ -314,27 +315,16 @@ function reset() {
   resultPanel.hidden = false;
 }
 
+let chooseVolume;
 function catalog() {
-  $('#titles').replaceChildren();
-  for (const grade of books) {
-    const group = node('section');
-    group.dataset.book = grade;
-    group.append(node('h3', '', longBook(grade)));
-    for (const work of works.filter(w => w.book === grade)) {
-      group.append(button(work.title + (Object.hasOwn(readingLessons,work.title) ? ' · 原文' : ''), () => {
-        $('#picker').close();
-        if (Object.hasOwn(readingLessons, work.title)) {
-          location.assign('reading.html?from=catalog#'+readingLessons[work.title][0]);
-          return;
-        }
-        book.value = grade;
-        setKind('全部');
-        choose(work.title);
-      }));
-    }
-    $('#titles').append(group);
-  }
-
+  const lessons = works.map(({book, title}) => {
+    const [key, , unit] = readingLessons[title];
+    return {key, title, unit, book: longBook(book)};
+  });
+  chooseVolume = createLessonCatalog($('#picker'), lessons, {
+    select: item => location.assign('reading.html?from=catalog#' + item.key),
+    recent: volume => lastLesson(volume, store.temporary)
+  });
   $('#study-lesson').disabled = false;
 }
 
@@ -725,15 +715,10 @@ for (const el of document.querySelectorAll('#kinds button')) {
 for (const el of document.querySelectorAll('.try button')) {
   el.addEventListener('click', () => choose(el.textContent));
 }
-function openCatalog(all = true) {
-  const current = allowedBooks(volumes,store.data.profile).at(-1);
-  for (const group of $('#titles').children) group.hidden = !all && group.dataset.book !== current;
-  $('#all-books').textContent = all ? '只看'+longBook(current) : '查看全部教材';
-  $('#all-books').onclick = () => openCatalog(!all);
-  if (!$('#picker').open) $('#picker').showModal();
-  $('#picker').scrollTop = 0;
+function openCatalog() {
+  chooseVolume(store.data.profile.volume);
 }
-$('#study-lesson').onclick = () => openCatalog();
+$('#study-lesson').onclick = openCatalog;
 function expandSearch(open) {
   resultPanel.hidden = $('#cancel-search').hidden = $('.try').hidden = !open;
   $('#dashboard').hidden = open;
@@ -803,7 +788,6 @@ $('#wrong-quiz').onclick = () => startQuiz('review');
 $('#history-link').onclick = event => {
   if (store.memoryOnly) { event.preventDefault(); startQuiz('history'); }
 };
-$('#close').addEventListener('click', () => $('#picker').close());
 $('#back').addEventListener('click', () => {
   if (history.state?.filters && !history.state.list) history.back();
   else {
@@ -913,11 +897,7 @@ function showLesson() {
   if (!profile || store.issue) return;
   const current = allowedBooks(volumes,profile).at(-1);
   const choices = works.filter(w => w.book === current && Object.hasOwn(readingLessons,w.title));
-  let recent;
-  try {
-    const storage = store.temporary ? sessionStorage : localStorage;
-    recent = storage.getItem('lingshi.classical.reading.'+profile.volume);
-  } catch { /* Storage is optional for the reading shortcut. */ }
+  const recent = lastLesson(profile.volume, store.temporary);
   const last = choices.find(w => readingLessons[w.title][0] === recent);
   const work = last || choices[0];
   const link = $('#recent-lesson');
@@ -1013,7 +993,7 @@ async function enter() {
   await route();
   if (location.hash === '#catalog') {
     history.replaceState(null, '', location.pathname+location.search);
-    openCatalog(true);
+    openCatalog();
   }
 }
 async function refresh() {

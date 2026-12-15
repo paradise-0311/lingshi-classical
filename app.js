@@ -1,3 +1,4 @@
+const readingLessons = {"咏雪":"xue","陈太丘与友期行":"w02","《论语》十二章":"w03","诫子书":"w04","狼":"lang","穿井得一人":"w06","杞人忧天":"w07","孙权劝学":"w08","卖油翁":"w09","陋室铭":"w10","爱莲说":"w11","活板":"w12","三峡":"w13","答谢中书书":"w14","记承天寺夜游":"w15","与朱元思书":"w16","得道多助，失道寡助":"w17","富贵不能淫":"w18","生于忧患，死于安乐":"w19","愚公移山":"w20","周亚夫军细柳":"w21","桃花源记":"w22","小石潭记":"w23","核舟记":"w24","北冥有鱼":"w25","庄子与惠子游于濠梁之上":"w26","虽有嘉肴":"w27","大道之行也":"w28","马说":"w29","岳阳楼记":"yue","醉翁亭记":"w31","湖心亭看雪":"w32","曹刿论战":"w33","邹忌讽齐王纳谏":"w34","陈涉世家":"w35","出师表":"w36","鱼我所欲也":"w37","唐雎不辱使命":"w38","送东阳马生序":"w39"};
 import {ensureTask} from './recommendation.js?v=141';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {checkedData} from './growth.js?v=140';
@@ -279,8 +280,12 @@ function catalog() {
     group.dataset.book = grade;
     group.append(node('h3', '', longBook(grade)));
     for (const work of works.filter(w => w.book === grade)) {
-      group.append(button(work.title, () => {
+      group.append(button(work.title + (Object.hasOwn(readingLessons,work.title) ? ' · 原文' : ''), () => {
         $('#picker').close();
+        if (Object.hasOwn(readingLessons, work.title)) {
+          location.assign('reading.html?from=catalog#'+readingLessons[work.title]);
+          return;
+        }
         book.value = grade;
         setKind('全部');
         choose(work.title);
@@ -919,6 +924,10 @@ async function enter() {
   $('#profile').hidden = true;
   dashboard(store.data,today);
   await route();
+  if (location.hash === '#catalog') {
+    history.replaceState(null, '', location.pathname+location.search);
+    openCatalog(true);
+  }
 }
 async function refresh() {
   if (!store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;

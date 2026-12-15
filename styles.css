@@ -223,7 +223,7 @@ mark { background: #f4e6bd; box-shadow: inset 0 -2px #d4b464; color: inherit; fo
   --mist: #e9f0f3;
   --pine: #466c60;
   --gold: #895b25;
-  --landscape: url("assets/morning.webp");
+  --landscape: url("assets/morning-wide.webp");
   --ls-accent: #345f76;
 }
 ::selection { background: #d9e9eb; color: var(--ls-ink); }
@@ -439,3 +439,5 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
 }
 
 #scopes:has(>label:only-child){grid-template-columns:1fr}
+
+@media (max-width:600px) { :root { --landscape:url("assets/morning-small.webp"); } }

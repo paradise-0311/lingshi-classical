@@ -285,7 +285,7 @@ summary{cursor:pointer;color:var(--teal);font-size:14px;padding:12px 0 0}
 </svg>
 <header>
  <div class="wrap top">
-  <div class="logo"><svg><use href="#book"/></svg>领世文学<span>词之以恒</span></div>
+  <a class="logo" href="./" aria-label="返回词之以恒首页" style="text-decoration:none;color:inherit"><svg><use href="#book"/></svg>领世文学<span>词之以恒</span></a>
   <nav id="desktop" aria-label="各册课文目录"></nav>
   <button class="catalog" id="catalog"><svg><use href="#list"/></svg>课文目录</button>
  </div>
@@ -495,6 +495,11 @@ function load(){
   $('#translation-note').textContent='译文据万唯《试题研究·古诗文阅读》（2025 河北）第 '+lesson.translationPages+' 页“教参译文”整理。';
   paintLandscape(lesson.key);
   lessonNav();controls();display();showDetail(false);window.scrollTo(0,0);
+  // Only remember actual reading, outside the versioned practice record.
+  if(fromSite)try{
+    const store=sessionStorage.getItem('lingshi.classical.growth.v1.temporary')===null?localStorage:sessionStorage;
+    store.setItem('lingshi.classical.reading.'+lesson.book,lesson.key);
+  }catch{}
 }
 function controls(){
   const tabs=$('#tabs'), filters=$('#filters');

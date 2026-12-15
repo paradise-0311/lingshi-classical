@@ -1,4 +1,4 @@
-import * as life from './growth.js?v=140';
+import * as life from './growth.js?v=9422a5aef611';
 
 // Keep the original task and all its saved orders when changing settings or toggling the engine.
 export async function ensureTask(g, bank, quiz, now = new Date()) {

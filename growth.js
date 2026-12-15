@@ -1,4 +1,4 @@
-import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=140';
+import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=37d6968b842b';
 import {hashes} from './quiz-integrity.js?v=140';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};

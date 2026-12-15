@@ -326,7 +326,7 @@ export function draw(pool, limit, random = Math.random) {
 
 // These are current states of distinct questions. Attempts have no per-word log.
 export function progress(record, bank) {
-  const kinds = new Map(), training = new Map(), words = new Map();
+  const kinds = new Map(), training = new Map();
   function bucket(map, key, q, wrong) {
     if (!map.has(key)) map.set(key, {key, mastered: 0, wrong: []});
     const row = map.get(key);
@@ -338,12 +338,9 @@ export function progress(record, bank) {
       const q = bank.all.get(id);
       bucket(kinds, q.w.kind, q, group === 'wrong');
       bucket(training, q.mode, q, group === 'wrong');
-      bucket(words, q.w.term, q, group === 'wrong');
     }
   }
-  const sorted = [...words.values()].sort((a, b) => b.wrong.length - a.wrong.length ||
-    a.key.localeCompare(b.key, 'zh-CN'));
-  return {kinds, training, words: sorted};
+  return {kinds, training};
 }
 
 export function fresh(version) {

@@ -1,8 +1,8 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=141';
-import {loadBank, learned, reviewable, allowedBooks, localDay} from './growth.js?v=140';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=140';
+import {ensureTask,recordAttempt} from './recommendation.js?v=9201a1e58c91';
+import {loadBank, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9422a5aef611';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=889d65018803';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=140';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
 
 brand();
 let view = new URLSearchParams(location.search).get('view');
@@ -28,7 +28,17 @@ function button(text, click, style = 'solid') {
 }
 
 function show(...children) {
+  const hadSettings = !!stage.querySelector('#start, .report');
   stage.replaceChildren(...children);
+  const records = !!stage.querySelector('.history');
+  document.title = (records ? '学习记录' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+  const back = $('.bar .return');
+  if (back && !store?.memoryOnly) {
+    const fromSetup = records && (hadSettings || view !== 'history');
+    back.textContent = fromSetup ? '练习设置' : '学习首页';
+    back.href = fromSetup ? 'quiz.html?view=practice' : './';
+    back.onclick = fromSetup ? event => { event.preventDefault(); settings(); } : null;
+  }
   stage.focus({preventScroll: true});
   window.scrollTo(0, 0);
 }
@@ -265,99 +275,204 @@ function settings() {
   update();
 }
 
-function historyPage() {
-  const s = state, {kinds, training, words} = progress(s, bank);
-  const heading = el('div', undefined, 'heading');
-  heading.append(el('h1', '学习记录'), button(s.round ? '继续原练习' : '返回练习设置', s.round ? () => question() : settings, 'link'));
-  const page = el('section', undefined, 'history');
-  const summary = el('div', undefined, 'panel summary-stats');
-  const stats = el('dl');
-  const rate = s.answered ? Number((s.correct * 100 / s.answered).toFixed(1)) + '%' : '—';
-  for (const [name, value] of [
-    ['完成练习', s.completed + ' 次'], ['累计答题', s.answered], ['累计正确', s.correct],
-    ['累计正确率', rate], ['已掌握题目', s.mastered.length], ['待重练题目', s.wrong.length]
-  ]) {
-    const cell = el('div');
-    cell.append(el('dt', name), el('dd', value));
-    stats.append(cell);
-  }
-  const bar = el('div', undefined, 'review-line');
-  bar.append(el('p', s.last ? '最近练习　' + new Date(s.last).toLocaleString('zh-CN') : '还没有作答记录。', 'muted'));
-  const available = new Set(reviewable(bank,s,store.data.profile));
-  if (available.size) {
-    const review = button('全部错题重练', () => launch(reviewPicks(), true));
-    review.id = 'review-all';
-    bar.append(review);
-  }
-  summary.append(stats, bar);
-  const archive = store.data.migration?.retired;
-  if (archive && (archive.wrong.length || archive.mastered.length)) {
-    summary.append(el('p','旧题已归档　错题 ' + archive.wrong.length + ' · 已掌握 ' + archive.mastered.length,'muted'));
-  }
-  page.append(heading, summary);
-  if (words.length) {
-    page.append(el('h2', '当前题目状态'),
-      el('p', '每题只计最近一次对错，重练答对后移入已掌握。每轮最多 ' + s.settings.count + ' 题，同一句原文只出现一次。', 'muted'));
-    const groups = el('div', undefined, 'progress-groups');
-    function breakdown(scope, title, rows) {
-      const table = el('table', undefined, 'breakdown');
-      table.dataset.group = scope;
-      table.append(el('caption', title));
-      const header = table.createTHead().insertRow();
-      for (const label of [title, '已掌握', '待重练', '操作']) {
-        const th = el('th', label);
-        th.scope = 'col';
-        header.append(th);
-      }
-      const body = table.createTBody();
-      for (const {key, mastered, wrong} of rows) {
-        const tr = body.insertRow();
-        tr.dataset.key = key;
-        const label = scope === 'mode' ? modes[key] : key;
-        const th = el('th', label);
-        th.scope = 'row';
-        tr.append(th);
-        tr.insertCell().textContent = mastered;
-        tr.insertCell().textContent = wrong.length;
-        const action = tr.insertCell();
-        const ready = wrong.filter(q => available.has(q));
-        if (ready.length) {
-          const retry = button('重练', () => launch(draw(ready, s.settings.count), true), 'link');
-          retry.setAttribute('aria-label', '重练“' + label + '”的错题');
-          action.append(retry);
-        } else action.textContent = '—';
-      }
-      return table;
+// Counts for all attempts and each question's latest result have different denominators.
+function percentage(correct, total) {
+  return total ? Number((100 * correct / total).toFixed(1)) + '%' : '—';
+}
+
+function practiceTime(ms, now) {
+  const when = new Date(ms), yesterday = new Date(now);
+  yesterday.setDate(yesterday.getDate() - 1);
+  const prefix = localDay(when) === localDay(now) ? '今天' :
+    localDay(when) === localDay(yesterday) ? '昨天' :
+    (when.getFullYear() === now.getFullYear() ? '' : when.getFullYear()+'年') +
+      (when.getMonth()+1)+'月'+when.getDate()+'日';
+  const time = el('time', prefix+' '+when.toLocaleTimeString('zh-CN',{hour:'2-digit',minute:'2-digit',hourCycle:'h23'}));
+  time.dateTime = when.toISOString();
+  return time;
+}
+
+function historyOverview(s, available, now) {
+  const box = el('section', undefined, 'history-overview');
+  const intro = el('div', undefined, 'history-intro');
+  intro.append(el('h1','学习记录'));
+  const last = el('p', undefined, 'last-practice');
+  if (s.last) last.append('最近练习　',practiceTime(s.last,now));
+  else last.textContent = '答题后可查看累计正确率。';
+  intro.append(last);
+  box.append(intro);
+
+  const overview = el('div', undefined, 'summary-stats');
+  if (s.answered) {
+    const stats = el('dl');
+    const rate = percentage(s.correct,s.answered);
+    for (const [name,value] of [['累计答题',s.answered],['累计正确率',rate],['待重练',available.size]]) {
+      const cell = el('div');
+      const num = el('dd',String(value));
+      if (String(value).length >= 5) num.className = 'compact';
+      cell.append(el('dt',name),num);
+      stats.append(cell);
     }
-    const rows = (map, keys) => keys.map(key => map.get(key) || {key, wrong: [], mastered: 0});
-    groups.append(breakdown('kind', '词语类型', rows(kinds, ['实词', '虚词'])),
-      breakdown('mode', '训练模式', rows(training, Object.keys(modes))));
-    const wordTable = breakdown('word', '词语', words);
-    const tools = el('div', undefined, 'word-tools');
-    tools.append(el('h2', '按词语查看'));
-    const search = el('input');
-    search.type = 'search';
-    search.placeholder = '查找练过的词';
-    search.setAttribute('aria-label', search.placeholder);
-    const empty = el('p', '没有符合条件的词语。', 'muted');
-    empty.hidden = true;
-    search.oninput = () => {
-      let any = false;
-      for (const row of wordTable.tBodies[0].rows) {
-        row.hidden = !row.dataset.key.includes(search.value.trim());
-        if (!row.hidden) any = true;
-      }
-      empty.hidden = any;
-    };
-    tools.append(search);
-    page.append(groups, tools, el('p', '同一词语的实词题和虚词题合计，待重练多的排在前面。', 'muted'), wordTable, empty);
-  } else {
-    page.append(el('p', s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，这里会按词语类型、训练模式和词语列出练习情况。', 'muted'),
-      button(s.round ? '继续原练习' : '去练习', s.round ? () => question() : settings, 'light'));
+    overview.append(stats);
   }
-  const foot = el('div', undefined, 'review-line');
-  foot.append(el('p', memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。', 'muted'),
-    button('清除自测统计', clearRecord, 'link'));
+  const archive = store.data.migration?.retired;
+  const info = el('details',undefined,'history-info');
+  const toggle = el('summary','统计详情');
+  const notes = el('div',undefined,'details-text');
+  if (s.answered) {
+    notes.append(el('p','累计答对 '+s.correct+' 题，完成 '+s.completed+' 轮练习。累计正确率包含重复作答。'),
+      el('p','按题型、词类统计时，每道题只计最后一次的结果。最近一次答对 '+s.mastered.length+' 题，答错 '+s.wrong.length+' 题。'));
+  }
+  notes.append(el('p','每周目标为 5 天。完成当天的全部任务就算达标，周历只显示计入每日任务的题数。'),
+    el('p','重练只抽取当前范围内的错题。每轮最多 '+s.settings.count+' 题，同一句原文只出现一次。'));
+  if (s.wrong.length > available.size) notes.append(el('p','另有 '+(s.wrong.length-available.size)+' 道错题暂不在当前可重练范围内。'));
+  if (archive && (archive.wrong.length || archive.mastered.length)) {
+    notes.append(el('p','已归档的旧题中，最近答对 '+archive.mastered.length+' 题，答错 '+archive.wrong.length+' 题。'));
+  }
+  info.append(toggle,notes);
+  const controls = el('div',undefined,'record-controls');
+  controls.append(info);
+  if (available.size) {
+    const retry = button('错题重练', () => launch(reviewPicks(),true), 'solid retry-now');
+    retry.id = 'review-all';
+    controls.append(retry);
+  }
+  if (s.round) controls.append(button('继续原练习',()=>question(),'link resume-practice'));
+  if (s.answered || s.round || archive?.wrong.length || archive?.mastered.length) overview.append(controls);
+  box.append(overview);
+  return box;
+}
+
+function weekPanel(now) {
+  const g = store.data, today = localDay(now);
+  const firstDay = localDay(new Date(g.profile.createdAt));
+  const box = el('section',undefined,'week-panel');
+  box.id = 'week';
+  const header = el('div',undefined,'record-heading');
+  const {week, weekCount, streak, longest, total} = calendar(g.dailyRecords,now);
+  const target = el('span',weekCount ? '已达标 '+weekCount+' 天 · 目标 5 天' : '本周目标 5 天');
+  target.id = 'weekly';
+  header.append(el('h2','本周学习'),target);
+  const days = el('ol');
+  days.id = 'days';
+  week.forEach((d,i) => {
+    const r = g.dailyRecords[d], future = d > today, unknown = d < firstDay && !r;
+    const item = el('li',undefined,r?.valid ? 'achieved' : r?.count ? 'participated' : '');
+    if (d === today) item.setAttribute('aria-current','date');
+    const weekday = '周'+'一二三四五六日'[i];
+    const stamp = el('time',String(Number(d.slice(-2))));
+    stamp.dateTime = d;
+    const label = d+' '+weekday+' '+(future ? '尚未开始' : unknown ? '暂无记录' : (r?.count || 0)+' 题，'+(r?.valid ? '已达标' : '未达标'));
+    item.title = label;
+    item.setAttribute('aria-label',label);
+    item.append(el('span',weekday),stamp,el('small',!future && r?.count ? r.count+'题' : '—'));
+    days.append(item);
+  });
+  box.append(header,days);
+  const record = g.dailyRecords[today];
+  if (record?.target) {
+    const action = record.valid ? '查看成果' : record.count ? '继续学习' : '开始学习';
+    const row = button('', () => {
+      if (store.memoryOnly) return temporaryPractice('daily',store,bank,books,home);
+      location.assign('quiz.html?view=daily');
+    },'daily-link');
+    const label = el('span',record.valid ? '今日目标已达成' : record.count ? '今日已完成 ' : '今日目标 ');
+    if (!record.valid) label.append(el('b',record.count ? record.count+' / '+record.target : String(record.target)), ' 题');
+    row.append(label,el('span',action,'record-go'));
+    box.append(row);
+  }
+  if (total) {
+    const streaks = el('div',undefined,'streaks');
+    for (const [label,count] of [['连续达标',streak],['历史最长',longest],['累计达标',total]]) {
+      const span = el('span',label+' ');
+      span.append(el('b',String(count)),' 天');
+      streaks.append(span);
+    }
+    box.append(streaks);
+  }
+  return box;
+}
+
+function retryLink(label, ready, text) {
+  const retry = button(text, () => launch(draw(ready,state.settings.count),true), 'record-go');
+  retry.setAttribute('aria-label','重练“'+label+'”的错题，共 '+ready.length+' 题可练');
+  return retry;
+}
+
+function practiceBreakdown({training,kinds}, available) {
+  const section = el('section',undefined,'practice-breakdown');
+  const top = el('div',undefined,'record-heading');
+  const tabs = el('div',undefined,'record-tabs');
+  tabs.setAttribute('role','group');
+  tabs.setAttribute('aria-label','选择统计分类');
+  const list = el('ul',undefined,'record-bars');
+  top.append(el('h2','专项练习'),tabs);
+  function display(scope) {
+    list.dataset.group = scope;
+    list.replaceChildren();
+    for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.scope === scope));
+    const byMode = scope === 'mode';
+    for (const key of byMode ? Object.keys(modes) : ['实词','虚词']) {
+      const row = (byMode ? training : kinds).get(key);
+      const label = byMode ? modes[key] : key;
+      const item = el('li');
+      item.dataset.key = key;
+      const correct = row?.mastered || 0, wrong = row?.wrong || [], count = correct + wrong.length;
+      const ready = wrong.filter(q=>available.has(q));
+      const content = el('div',undefined,'record-track');
+      const number = el('span',count ? '最近答对 '+correct+'/'+count+' 题' : '还没练过','record-count');
+      content.append(el('b',label),number);
+      if (count) {
+        const meter = el('progress');
+        meter.max = count;
+        meter.value = correct;
+        meter.setAttribute('aria-label',label+'最近一次答对的题目占比');
+        const rate = percentage(correct,count);
+        meter.setAttribute('aria-valuetext',rate);
+        content.append(meter,el('span',rate,'record-percent'));
+      }
+      item.append(content);
+      if (ready.length) item.append(retryLink(label,ready,'重练'));
+      else if (!state.round) {
+        const practice = button(count ? '再练习' : '去练习', () => {
+          state.settings.mode = byMode ? key : 'single';
+          state.settings.kind = byMode ? '混合' : key;
+          settings();
+        },'record-go');
+        practice.setAttribute('aria-label','练习'+label);
+        item.append(practice);
+      }
+      list.append(item);
+    }
+  }
+  for (const [scope,label] of [['mode','按题型'],['kind','按词类']]) {
+    const tab = button(label,()=>display(scope),'record-tab');
+    tab.dataset.scope = scope;
+    tabs.append(tab);
+  }
+  display('mode');
+  section.append(top,list);
+  return section;
+}
+
+function historyPage() {
+  const s = state, now = new Date(), breakdown = progress(s,bank);
+  const available = new Set(reviewable(bank,s,store.data.profile));
+  const page = el('section',undefined,'history');
+  page.append(historyOverview(s,available,now));
+  const body = el('div',undefined,'record-body');
+  body.append(weekPanel(now));
+  page.append(body);
+  if (breakdown.training.size) body.append(practiceBreakdown(breakdown,available));
+  else {
+    const empty = el('section',undefined,'no-practice');
+    empty.append(el('h2','专项练习'),el('p',s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，可以按题型和词类查看练习情况。','muted'));
+    if (!s.round) empty.append(button('去专项自测',settings,'record-go'));
+    page.append(empty);
+  }
+  const foot = el('footer', undefined, 'record-footer');
+  foot.append(el('span',memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。'));
+  if (s.answered || s.completed || s.round) foot.append(button('清除自测统计',clearRecord,'link'));
   if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
   page.append(foot);
   show(page);

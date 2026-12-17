@@ -1,5 +1,20 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" width="24" height="24" role="img" aria-labelledby="title">
-  <title id="title">领世文学</title>
-  <rect width="24" height="24" rx="5" fill="#203b4b"/>
-  <path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z M12 6v14" fill="none" stroke="#f8f6f0" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256" role="img" aria-labelledby="title">
+  <title id="title">词之以恒 · 朝日之</title>
+  <defs>
+    <linearGradient id="river" x1=".34" x2=".68" y1="0" y2="1">
+      <stop stop-color="#06a895"/>
+      <stop offset=".52" stop-color="#008886"/>
+      <stop offset="1" stop-color="#005b69"/>
+    </linearGradient>
+    <linearGradient id="sun" x1="0" x2=".2" y1="0" y2="1">
+      <stop stop-color="#ffe888"/>
+      <stop offset="1" stop-color="#ffb426"/>
+    </linearGradient>
+  </defs>
+  <rect rx="54" width="256" height="256" fill="url(#river)"/>
+  <g id="zhi">
+    <circle cx="120" cy="48" r="24" fill="url(#sun)"/>
+    <path fill="#fffdf4" d="M57 96C91 97 148 76 170 78C185 80 201 98 185 110C162 128 133 145 107 161H64Q103 132 145 111C102 117 61 146 57 96Z"/>
+    <path fill="#fffdf4" d="M36 186C78 108 141 201 226 168C200 249 116 167 78 188C65 196 58 214 45 209Q29 203 36 186Z"/>
+  </g>
 </svg>

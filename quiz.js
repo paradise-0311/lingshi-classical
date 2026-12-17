@@ -1,6 +1,5 @@
 import {ensureTask,recordAttempt} from './recommendation.js?v=6922093cc5f4';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {plan,reviewLine} from './revisit.js?v=7f948cadf267';
 import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=4cd2a2c68f21';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=5c9e4fdea975';
 import {brand, homeTitle} from './product.js?v=142';
@@ -248,15 +247,6 @@ function dailySummary() {
   if (missed.length) actions.append(button('重练今日错题',() => retryToday(missed)));
   actions.append(button('返回学习首页',home,missed.length ? 'light' : 'solid'));
   box.append(actions);
-  const rows = plan(store.data,t,bank);
-  if (rows.length) {
-    const scheduled = !memory && rows.every(row=>row.to);
-    const recap = el('section',undefined,'tomorrow');
-    recap.append(el('h2',scheduled ? '明日复习预告' : '原句回顾'));
-    for (const {from} of rows) recap.append(reviewLine(bank,from));
-    box.append(recap);
-    window.czStudy?.(scheduled?'preview_seen':'recap_seen',{mode:'daily',goal:t.target,store:storageMode()});
-  }
   show(box);
 }
 async function loadRecord(info = '') {

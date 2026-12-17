@@ -14,7 +14,7 @@
   const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
   const labels=new Set(['startup_error','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
-    'preview_seen','recap_seen','revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
+    'revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
     'quiz_load_error','home_load_error','word_load_error','storage_issue','save_error','quiz_no_profile',
@@ -105,16 +105,16 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.9.3';
+      state.version='1.9.4';
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.9.3',source:state.source||entry,storage,
+    const info={version:'1.9.4',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4'].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -143,7 +143,7 @@
       if(action==='reading_open'){
         for(const k of ['reading_use','reading_word','reading_parallel','reading_translation','reading_detail'])seen.delete(k);
       }else if(action.startsWith('reading_'))once('reading_use');
-      if(['daily_result','preview_seen','recap_seen','revisit_answer'].includes(action))return dayOnce(action);
+      if(['daily_result','revisit_answer'].includes(action))return dayOnce(action);
       if(uniquePage.has(action)||setup||(action.startsWith('reading_')&&action!=='reading_open'))return once(action);
       return emit(action);
     }

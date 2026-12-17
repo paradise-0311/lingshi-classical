@@ -827,7 +827,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=baff98494225')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=b5897068b265')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;

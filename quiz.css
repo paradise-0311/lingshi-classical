@@ -241,9 +241,6 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
 .daily-actions .solid { background: var(--pine); border-color: var(--pine); }
 .daily-actions .solid:enabled:hover { background: #193f3d; }
 .daily-actions .light { color: var(--pine); border-color: #a5bcb6; }
-.tomorrow { padding: 18px var(--inset) 6px; border-top: 1px solid #e3e3d8; background: #faf9f4; border-radius: 0 0 14px 14px; }
-.tomorrow h2 { color: var(--ls-muted); font: 600 16px/1.5 var(--sans); }
-.tomorrow .review-line-item:first-of-type { border-top: none; }
 .daily-summary .review-line-item { padding: 12px 0 14px; border-color: #e3e3d8; }
 .daily-summary .review-line-item small { display: inline-block; font-size: 14px; }
 .daily-summary .review-line-item .quote-toggle { min-height: 44px; }
@@ -265,7 +262,6 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
   .daily-focus ul { gap: 5px 18px; }
   .daily-focus li { gap: 6px; }
   .daily-actions { padding-block: 16px 18px; gap: 10px; }
-  .tomorrow { padding-block: 15px 4px; }
   .daily-summary .review-line-item p { font-size: 18px; }
 }
 @media (max-width: 359px) {

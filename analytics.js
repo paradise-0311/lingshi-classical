@@ -10,7 +10,6 @@
   const page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
-  const variants=['control','direct'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
   const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
@@ -97,7 +96,7 @@
     schedule();
   }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
-  function metric(action,{mode,goal,store,first,last,credit,completed,variant,kind,fit,via,
+  function metric(action,{mode,goal,store,first,last,credit,completed,kind,fit,via,
     stage,file,reason,attempt,elapsed}={}){
     if(disabled())return;
     if(['local','temporary','memory'].includes(store))storage=store;
@@ -106,19 +105,16 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.9.1';
-      if(variants.includes(variant))state.variant=variant;
+      state.version='1.9.2';
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
-      }else{storage='blocked';delete state.day;delete state.variant}
+      }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.9.1',source:state.source||entry,storage,
+    const info={version:'1.9.2',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
-    // The old V1.5.4 cohort predates random assignment. Do not mix it into either arm.
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1'].includes(state.version)?state.version:'1.5.4';
-      if(info.first_version!=='1.5.4' && variants.includes(state.variant))info.variant=state.variant;
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2'].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -142,6 +138,7 @@
       }
       once(name);
     }
+    if(action==='home_visible')return once(action);
     if(labels.has(action)){
       if(action==='reading_open'){
         for(const k of ['reading_use','reading_word','reading_parallel','reading_translation','reading_detail'])seen.delete(k);

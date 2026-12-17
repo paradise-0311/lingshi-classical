@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="version" content="V1.7.1">
+  <meta name="version" content="V1.8.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-yqe1TrOe4kUe9DxO6mdvDza+Eof6Tj+NL2Qm0WvQ4FA='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>词之以恒 · 领世文学</title>
@@ -27,7 +27,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=140ca0d22cac">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=45d00d05dfb2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=8d429d16cadf">
-  <link rel="stylesheet" href="styles.css?v=bcbaaea1f184">
+  <link rel="stylesheet" href="styles.css?v=a6a4a6d70f41">
   <link rel="preload" as="image" type="image/webp" media="(max-width:600px)" href="assets/morning-small.webp?v=f8e8cb09e509">
   <link rel="preload" as="image" type="image/webp" media="not all and (max-width:600px)" href="assets/morning-wide.webp">
   <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
@@ -109,7 +109,7 @@
     pending.length=0;
   };
 })();</script>
-  <script type="module" src="home.bundle.js?v=33206376a22e" fetchpriority="high"></script>
+  <script type="module" src="home.bundle.js?v=de34a72fed5f" fetchpriority="high"></script>
   <script>// Start the current student's materials alongside the homepage module.
 // Empty profiles render first. Saved data is only opened by GrowthStore.
 (() => {
@@ -127,7 +127,7 @@
   }
   globalThis.homeMaterials=pending;
 })();</script>
-  <script src="analytics.js?v=5ab789220158" defer></script>
+  <script src="analytics.js?v=1d9391cd28be" defer></script>
 </head>
 <body>
   <header>
@@ -168,6 +168,7 @@
         <nav id="browse" aria-label="自主学习" hidden>
           <button id="browse-words" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>查词</button>
           <button id="browse-lessons" type="button" aria-haspopup="dialog" aria-controls="picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 1-5-3-9-1ZM12 6v15"/></svg>读课文</button>
+          <button id="browse-term" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 1-2ZM4 18c0-1 .8-2 2-2h14M9 9.5l2 2 4-4"/></svg>期末复习</button>
         </nav>
       </form>
     </section>
@@ -226,6 +227,7 @@
         </section>
         <nav class="shortcuts" aria-label="学习工具">
           <div class="frame">
+            <button id="term-quiz"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 4h13a2 2 0 0 1 2 2v14H6a2 2 0 0 1-2-2V6a2 2 0 0 1 1-2ZM4 18c0-1 .8-2 2-2h14M9 9.5l2 2 4-4"/></svg>期末复习</button>
             <button id="study-quiz">
               <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 4H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h13a2 2 0 0 0 2-2v-7M18 3a2 2 0 0 1 3 3L11 16l-4 1 1-4Z"/></svg>专项自测</button>
             <button id="wrong-quiz">

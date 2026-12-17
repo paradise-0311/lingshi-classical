@@ -307,10 +307,10 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
 .direct #preferences { border-top: 1px solid var(--ls-line); padding-top: 12px; }
 .direct .profile-actions { margin-top: 10px; }
 #browse { justify-content: center; margin-top: 14px; }
-#browse button { width: 38%; max-width: 148px; gap: 8px; justify-content: center; color: var(--ls-accent); }
+#browse button { flex: 1 0 auto; max-width: 148px; gap: 5px; justify-content: center; color: var(--ls-accent); }
 #browse button:hover { text-decoration: underline; text-underline-offset: 4px; }
-#browse::before { content: ""; height: 16px; width: 1px; background: var(--ls-line); }
-#browse-words { order: -1; }
+#browse button + button { border-left: 1px solid var(--ls-line); }
+@media (max-width: 400px) { #browse button { flex-direction: column; gap: 3px; font-size: 15px; } }
 @media (max-width: 660px) {
   #profile.direct { margin-top: 18px; }
   .direct .profile-head { padding-block: 27px; }
@@ -418,7 +418,7 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
   position: fixed; inset: auto 0 0; z-index: 4; background: var(--ls-surface);
   border-top: 1px solid var(--ls-line); padding-bottom: var(--safe);
 }
-.shortcuts .frame { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); }
+.shortcuts .frame { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); }
 .shortcuts :is(a,button) {
   display: flex; align-items: center; justify-content: center; gap: 12px; min-height: var(--dock);
   font-weight: 500; font-size: 17px; line-height: 1.35;
@@ -680,4 +680,11 @@ dialog.legacy-modal[open] {
 dialog.legacy-modal[open]#entry { z-index: 1001; }
 @media (pointer:coarse) {
   input[type=search], select, .sources select { font-size: 16px; }
+}
+
+@media (max-width: 600px) and (orientation: landscape) {
+  .shortcuts :is(a,button) { gap: 4px; font-size: 14px; }
+}
+@media (max-width: 500px) and (orientation: landscape) {
+  .shortcuts svg { display: none; }
 }

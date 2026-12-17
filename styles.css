@@ -627,3 +627,16 @@ dialog.lesson-catalog::backdrop { background: #122d396b; }
 @media (max-height: 300px) {
   .volume-banner { display: none; }
 }
+
+/* Fallback for WebViews without native modal dialogs. */
+html.has-modal, html.has-modal body { overflow: hidden; }
+dialog.legacy-modal:not([open]) { display: none; }
+dialog.legacy-modal[open] {
+  position: fixed; z-index: 1000; inset: 5vh 0 auto; margin: auto;
+  max-height: 89vh; overflow: auto; background: #fffefa; color: #203b4b;
+  box-shadow: 0 0 0 160vmax rgba(15,38,52,.46); overscroll-behavior: contain;
+}
+dialog.legacy-modal[open]#entry { z-index: 1001; }
+@media (pointer:coarse) {
+  input[type=search], select, .sources select { font-size: 16px; }
+}

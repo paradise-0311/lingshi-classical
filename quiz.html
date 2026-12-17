@@ -4,15 +4,94 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="V1.5.3">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
+  <meta name="application-version" content="V1.5.4">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>专项自测 · 词之以恒 · 领世文学</title>
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg">
-  <link rel="stylesheet" href="styles.css?v=ce0f3c6a3c92">
+  <link rel="stylesheet" href="styles.css?v=4ce238527feb">
   <link rel="stylesheet" href="quiz.css?v=852373057c0c">
-  <script type="module" src="quiz.js?v=095a8ebdb674"></script>
-  <script src="analytics.js?v=639e162b3ac5" defer></script>
+  <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
+(() => {
+  'use strict';
+  const add = (o, k, value) => {
+    if (typeof o[k] !== 'function') Object.defineProperty(o, k, {configurable:true,writable:true,value});
+  };
+  add(Object,'hasOwn',(o,k)=>Object.prototype.hasOwnProperty.call(o,k));
+  function at(n) {
+    n = Math.trunc(n) || 0;
+    if (n < 0) n += this.length;
+    return n < 0 || n >= this.length ? undefined : this[n];
+  }
+  add(Array.prototype,'at',at);
+  add(String.prototype,'at',at);
+  // All cloning in the study app is of JSON-serializable records.
+  add(window,'structuredClone',data=>JSON.parse(JSON.stringify(data)));
+  if (window.AbortController && window.AbortSignal) {
+    add(AbortSignal,'timeout',ms=>{
+      const controller = new AbortController();
+      setTimeout(()=>controller.abort(),ms);
+      return controller.signal;
+    });
+  }
+  // Native showModal is absent in some embedded browsers. Patch only our dialogs.
+  const stack=[];
+  function prepareDialogs(){
+    for (const dlg of document.querySelectorAll('dialog')) {
+      if (typeof dlg.showModal==='function' && typeof dlg.close==='function') continue;
+      if (!('open' in dlg)) Object.defineProperty(dlg,'open',{get(){return this.hasAttribute('open')}});
+      dlg.classList.add('legacy-modal');
+      dlg.setAttribute('role','dialog');
+      dlg.setAttribute('aria-modal','true');
+      dlg.tabIndex=-1;
+      let prior;
+      dlg.showModal=()=>{
+        if (dlg.open) return;
+        prior=document.activeElement;
+        stack.push(dlg);
+        dlg.setAttribute('open','');
+        document.documentElement.classList.add('has-modal');
+        dlg.focus();
+      };
+      dlg.close=()=>{
+        if (!dlg.open) return;
+        const i=stack.indexOf(dlg);
+        if(i>=0) stack.splice(i,1);
+        dlg.removeAttribute('open');
+        if(!stack.length) document.documentElement.classList.remove('has-modal');
+        if(prior && prior.isConnected) prior.focus({preventScroll:true});
+        dlg.dispatchEvent(new Event('close'));
+      };
+    }
+  }
+  if (typeof document.createElement('dialog').showModal!=='function' ||
+      typeof document.createElement('dialog').close!=='function') {
+    window.czDialogs=prepareDialogs;
+    document.addEventListener('DOMContentLoaded',prepareDialogs,{once:true});
+    document.addEventListener('keydown',e=>{
+      const top=stack[stack.length-1];
+      if(!top)return;
+      if(e.key==='Escape'){e.preventDefault();top.close()}
+      if(e.key==='Tab'){
+        const buttons=[...top.querySelectorAll('button:enabled,a[href]')].filter(n=>n.offsetWidth);
+        const first=buttons[0]||top,last=buttons[buttons.length-1]||top;
+        if(e.shiftKey && (document.activeElement===first||document.activeElement===top)){e.preventDefault();last.focus()}
+        else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus()}
+      }
+    });
+  }
+  // No dependency on the network or the optional metrics script during startup.
+  const pending=[];
+  window.czStudy=(...args)=>{if(pending.length<32)pending.push(args)};
+  window.czInstall=send=>{
+    window.czStudy=send;
+    delete window.czInstall;
+    for(const args of pending) send(...args);
+    pending.length=0;
+  };
+})();</script>
+  <script type="module" src="quiz.js?v=1ddb8dbf6a4c"></script>
+  <script src="analytics.js?v=1f522128a0d6" defer></script>
 </head>
 <body>
   <header>

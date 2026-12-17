@@ -46,7 +46,7 @@ import {ensureTask} from './recommendation.js?v=9201a1e58c91';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {checkedData} from './growth.js?v=9422a5aef611';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=889d65018803';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
 import {loadBank, localDay, scopes, targets, allowedBooks, reviewable} from './growth.js?v=9422a5aef611';
 
 brand();
@@ -266,6 +266,7 @@ function renderList(more = false) {
   if (!words) return;
   if (!more) state.limit = 24;
   results = search();
+  if (input.value.trim()) window.czStudy?.('search');
   const order = results[0]?.lesson ? '按课文顺序 · ' : '';
   $('#count').textContent = order + '共 ' + results.length + ' 个词语';
   const area = $('#results');
@@ -606,9 +607,13 @@ async function route(full = false) {
     const records = await Promise.all(item.rows.map(r => loadDetail(r.w)));
     if (routeId !== request) return;
     renderDetail(item, new Map(records.map(d => [d.id, d])));
+    window.czStudy?.('word_open');
     area.focus({preventScroll: true});
   } catch (error) {
-    if (routeId === request) notice(area, error.message, init);
+    if (routeId === request) {
+      window.czStudy?.('word_load_error');
+      notice(area, error.message, init);
+    }
   }
 }
 
@@ -669,6 +674,7 @@ async function init() {
     $('#startup').hidden = true;
     await enter();
   } catch (error) {
+    window.czStudy?.('home_load_error');
     $('#startup').hidden = false;
     notice($('#startup'), '学习资料暂时无法读取，请重新加载。', init);
     console.error(error);
@@ -771,7 +777,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=095a8ebdb674')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=1ddb8dbf6a4c')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -779,6 +785,9 @@ async function memoryPractice(view) {
   await quiz.temporaryPractice(view,store,bank,volumes,close);
 }
 function startQuiz(view) {
+  if (view !== 'history' && !(view==='daily' && store.data.dailyTasks[localDay()]?.status==='completed')) {
+    window.czStudy?.(view+'_click',{mode:view});
+  }
   if (store.memoryOnly) return memoryPractice(view).catch(() => warn('暂时无法打开练习，请检查网页资源。'));
   history.replaceState({list:true, filters:listState()}, '');
   location.assign('quiz.html?view=' + view);
@@ -820,7 +829,11 @@ function promptSelection(group, message) {
   hintTimer = setTimeout(clearSelectionHint, 2400);
 }
 
+function storageMode() {
+  return store?.memoryOnly?'memory':store?.temporary?'temporary':'local';
+}
 function profileForm(current) {
+  if (!current) window.czStudy?.('setup_view',{store:storageMode()});
   clearSelectionHint();
   editing = true;
   $('#alert').hidden = true;
@@ -843,7 +856,10 @@ function profileForm(current) {
       radio.disabled = value === null;
       radio.value = value ?? '';
       radio.checked = !radio.disabled && value === draft[field];
-      radio.onchange = () => { clearSelectionHint(); draft[field] = value; change?.(); };
+      radio.onchange = () => {
+        clearSelectionHint(); draft[field] = value; change?.();
+        if (!current && field==='volume') window.czStudy?.('book_selected');
+      };
       option.append(radio,node('span','choice',label));
       container.append(option);
     }
@@ -881,11 +897,28 @@ function profileForm(current) {
     try {
       await ensureTask(g,bank,g.practice,now);
       await store.save(g);
+      if (!current) window.czStudy?.('setup_saved',{goal:dailyTarget,store:storageMode()});
       editing = false;
       await enter();
       window.scrollTo(0,0);
       if (!location.hash) $('#daily').focus({preventScroll:true});
-    } catch (e) { warn(e.message); }
+    } catch (e) {
+      window.czStudy?.('save_error');
+      warn(e.message);
+      // Only offer a fresh temporary profile when the very first write failed.
+      if (!current && !store.temporary && !store.raw && !store.changed() && g.dailyTasks[localDay(now)]) {
+        $('#alert').append(button('临时练习（仅本次有效）',async () => {
+          if (store.busy || store.changed()) return warn('记录已更新，请重新读取。');
+          store.useTemporary();
+          try {
+            await store.save({...g,revision:store.data.revision});
+            window.czStudy?.('temporary',{store:storageMode()});
+            editing=false;
+            await enter();
+          } catch (err) { warn(err.message); }
+        }));
+      }
+    }
     finally { $('#save-profile').disabled = false; }
   };
   window.scrollTo(0,0);
@@ -929,6 +962,7 @@ function showLesson() {
 }
 
 function dashboard(g, today) {
+  window.czStudy?.('home_ready',{goal:g.dailyTasks[today].target,store:storageMode()});
   const task = g.dailyTasks[today], p = g.profile;
   const n = g.dailyRecords[today].count, max = task.target;
   $('#scope-label').textContent = p.volume;
@@ -964,13 +998,18 @@ async function enter() {
   const alert = $('#alert');
   alert.hidden = true;
   if (store.issue) {
+    window.czStudy?.('storage_issue');
     alert.hidden = false;
     $('#home').hidden = $('#profile').hidden = $('#change-profile').hidden = true;
     alert.replaceChildren(node('h2','',store.issue), node('p','','原记录会保留。你可以临时练习，或在原版本中查看记录。'));
     if (store.recovery) alert.append(button('恢复上次备份',async () => {
       try { await store.recover(); await enter(); } catch { warn('恢复失败，原数据已保留。'); }
     },'ink'));
-    alert.append(button('临时练习',() => {store.useTemporary(); enter();}));
+    alert.append(button('临时练习',() => {
+      store.useTemporary();
+      window.czStudy?.('temporary',{store:storageMode()});
+      enter();
+    }));
     return;
   }
   if (store.data.migration?.restart && !store.data.practice.round) {
@@ -986,7 +1025,7 @@ async function enter() {
   if (!store.data.dailyTasks[today]) {
     const next = structuredClone(store.data);
     await ensureTask(next,bank,next.practice);
-    try { await store.save(next); } catch(e) { return warn(e.message); }
+    try { await store.save(next); } catch(e) { window.czStudy?.('save_error'); return warn(e.message); }
   }
   $('#profile').hidden = true;
   dashboard(store.data,today);

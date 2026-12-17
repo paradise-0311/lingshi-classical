@@ -1,65 +1,169 @@
-// Page views for the student site in the shared Umami Cloud property.
+// One privacy boundary for the three student pages. No URLs, identifiers or learner content.
 (() => {
   'use strict';
-  const root = '/lingshi-classical/';
-  const quiz = location.pathname === root + 'quiz.html';
-  if (window !== window.top || location.origin !== 'https://paradise-0311.github.io') return;
-  if (!quiz && location.pathname !== root && location.pathname !== root + 'index.html') return;
-
-  const reader = document.getElementById('reader');
-  const content = document.getElementById('content');
-  let lastPage;
-
-  function optedOut() {
-    const dnt = [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack];
-    if (navigator.globalPrivacyControl || dnt.some(value => value === '1' || value === 'yes')) return true;
-    try {
-      return !!localStorage.getItem('umami.disabled');
-    } catch {
-      return true;
-    }
+  const root='/lingshi-classical/';
+  const path=location.pathname, quiz=path===root+'quiz.html', reading=path===root+'reading.html';
+  const home=path===root||path===root+'index.html';
+  const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
+  const prefix='lingshi.classical.metrics.1.';
+  const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
+  const page=quiz?'quiz':reading?'reading':'home';
+  const sources=['guide','class','video'];
+  const modes=['daily','practice','review'];
+  const labels=new Set(['setup_view','book_selected','setup_saved','home_ready','search','word_open',
+    'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
+    'history_open','practice_open','daily_result','practice_result','review_result',
+    'quiz_load_error','home_load_error','word_load_error','storage_issue','save_error','quiz_no_profile',
+    'temporary','daily_click','practice_click','review_click']);
+  const uniquePage=new Set(['book_selected','home_ready','search','storage_issue','temporary','practice_open','history_open','daily_result']);
+  const seen=new Set();
+  let lastPage, storage='unknown', entry='unknown';
+  function disabled(){
+    if(!active || document.prerendering || navigator.globalPrivacyControl) return true;
+    const dnt=[navigator.doNotTrack,window.doNotTrack,navigator.msDoNotTrack];
+    if(dnt.some(v=>v==='1'||v==='yes'))return true;
+    try{return !!localStorage.getItem('umami.disabled')}catch{return true}
   }
-
-  function pageView() {
-    if (document.prerendering || optedOut()) return;
-    // Never forward the real URL, document title, search terms or learning records.
-    let page = '', title = '学生自主学习中心';
-    if (quiz) {
-      page = 'quiz.html';
-      title = '词语自测';
-    } else if (!reader.hidden) {
-      if (!content.querySelector('h1')) return; // Skip loading and error states.
-      page = 'word';
-      title = '词条详情';
-    } else if (location.hash.startsWith('#word/')) {
-      return; // The initial deep link has not rendered yet.
-    }
-    if (page === lastPage) return;
-    lastPage = page;
-    const payload = {
-      website: '70f86913-9198-43d3-8712-e24673347189',
-      hostname: location.hostname, url: root + page, title, referrer: '',
-      screen: screen.width + 'x' + screen.height, language: navigator.language
-    };
-    fetch('https://gateway.umami.is/api/send', {
-      method: 'POST', credentials: 'omit', referrerPolicy: 'no-referrer', redirect: 'error',
-      keepalive: true, headers: {'Content-Type': 'application/json'},
-      body: JSON.stringify({type: 'event', payload})
-    }).catch(() => {}); // Analytics is optional and must not block study.
+  function send(view,name,data){
+    if(disabled())return;
+    const [suffix,title]=views[view];
+    const payload={website:'70f86913-9198-43d3-8712-e24673347189',hostname:location.hostname,
+      url:root+suffix,title,referrer:'',screen:screen.width+'x'+screen.height,language:navigator.language};
+    if(name){payload.name='cz_'+name;payload.data=data}
+    fetch('https://gateway.umami.is/api/send',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+      redirect:'error',keepalive:true,headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({type:'event',payload})}).catch(()=>{});
   }
-
-  if (!quiz) {
-    if (!reader || !content) return;
-    const observer = new MutationObserver(pageView);
-    observer.observe(reader, {attributes: true, attributeFilter: ['hidden']});
-    observer.observe(content, {childList: true});
+  function pageView(view){
+    if(lastPage===view||disabled())return;
+    lastPage=view;
+    send(view);
   }
-  window.addEventListener('pageshow', event => {
-    if (event.persisted) {
-      lastPage = undefined;
-      pageView();
+  const today=()=>{
+    const d=new Date();
+    return Date.UTC(d.getFullYear(),d.getMonth(),d.getDate())/86400000;
+  };
+  function read(area,key){
+    try{return window[area].getItem(prefix+key)}catch{return null}
+  }
+  function write(area,key,val){
+    try{window[area].setItem(prefix+key,val);return true}catch{return false}
+  }
+  function getState(){
+    if(storage!=='local')return {};
+    try{
+      const s=JSON.parse(read('localStorage','start'));
+      if(s && Number.isInteger(s.day) && sources.concat('unknown').includes(s.source)) return s;
+    }catch{}
+    return {};
+  }
+  // Pass strictly bounded actions and categories. Never accept arbitrary event data.
+  function metric(action,{mode,goal,store,first,last,credit,completed}={}){
+    if(disabled())return;
+    if(['local','temporary','memory'].includes(store))storage=store;
+    if(action==='storage_issue')storage='blocked';
+    const day=today(), state=getState();
+    const setup=action==='setup_view';
+    if(setup && storage==='local' && state.day===undefined){
+      state.day=day;state.source=entry;
+      if(write('localStorage','start',JSON.stringify(state))){
+        write('sessionStorage','first',String(Date.now()));
+      }else{storage='blocked';delete state.day}
+    }else if(setup && state.day!==undefined)return;
+    const age=day-state.day;
+    const info={version:'1.5.4',source:state.source||entry,storage,
+      group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
+    if(modes.includes(mode))info.mode=mode;
+    if([5,10,15].includes(goal))info.goal=goal;
+    const emit=name=>send(action==='word_open'?'word':page,name,info);
+    function once(name){
+      if(!seen.has(name)){seen.add(name);emit(name)}
     }
+    function dayOnce(name){
+      if(storage==='local'){
+        if(read('localStorage',name)===String(day))return;
+        if(write('localStorage',name,String(day)))return emit(name);
+      }
+      once(name);
+    }
+    if(labels.has(action)){
+      if(action==='reading_open'){
+        for(const k of ['reading_use','reading_word','reading_parallel','reading_translation','reading_detail'])seen.delete(k);
+      }else if(action.startsWith('reading_'))once('reading_use');
+      if(action==='daily_result')return dayOnce(action);
+      if(uniquePage.has(action)||setup||(action.startsWith('reading_')&&action!=='reading_open'))return once(action);
+      return emit(action);
+    }
+    if(!modes.includes(mode))return;
+    if(action==='ready'){
+      if(mode==='daily')dayOnce('daily_ready');
+      else if(first)emit(mode+'_ready');
+      if(age===0&&!state.ready){
+        state.ready=true;write('localStorage','start',JSON.stringify(state));emit('first_ready');
+      }
+      return;
+    }
+    if(action!=='answer')return;
+    // Called only after the answer and progress have committed to the store.
+    if(mode==='daily')dayOnce('daily_first');
+    else {
+      if(first)emit(mode+'_first');
+      if(last)emit(mode+'_complete');
+    }
+    if(credit){
+      if(credit===1)emit('goal_start');
+      emit('goal_credit');
+      if(completed)emit('goal_done');
+    }
+    let changed=false;
+    if(age===0 && !state.answered){
+      changed=true;
+      state.answered=true;
+      const elapsed=Date.now()-Number(read('sessionStorage','first'));
+      if(elapsed>=0&&elapsed<1800000)emit('first_visit_answer');
+      emit('day1_answer');
+    }
+    if(age===0 && completed && credit && !state.finished){
+      changed=true;state.finished=true;emit('day1_goal');
+    }
+    if(age===1 && state.answered && !state.returned){
+      changed=true;state.returned=true;emit('day2_answer');
+      if(state.finished)emit('day2_after_goal');
+    }
+    if(changed)write('localStorage','start',JSON.stringify(state));
+  }
+  function safe(...args){try{metric(...args)}catch{/* optional */}}
+  function observe(){
+    if(disabled())return;
+    try{
+      const src=new URLSearchParams(location.search).get('src');
+      const current=sources.includes(src)?src:read('sessionStorage','source');
+      if(sources.includes(current)){entry=current;write('sessionStorage','source',current)}
+      storage='local';
+      try{if(sessionStorage.getItem('lingshi.classical.growth.v1.temporary')!==null)storage='temporary'}catch{}
+      if(!home)pageView(page);
+      else{
+        const reader=document.getElementById('reader'),content=document.getElementById('content');
+        const check=()=>{
+          try{
+            if(!reader.hidden){if(content.querySelector('h1'))pageView('word')}
+            else if(!location.hash.startsWith('#word/'))pageView('home');
+          }catch{}
+        };
+        const observer=new MutationObserver(check);
+        observer.observe(reader,{attributes:true,attributeFilter:['hidden']});
+        observer.observe(content,{childList:true});
+        check();
+      }
+    }catch{}
+    window.czInstall?.(safe);
+  }
+  if(!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  window.addEventListener('pageshow',e=>{
+    if(!e.persisted)return;
+    lastPage=undefined;
+    try{pageView(home&&!document.getElementById('reader').hidden?'word':page)}catch{}
   });
-  document.addEventListener('prerenderingchange', pageView, {once: true});
-  pageView();
+  if(document.prerendering)document.addEventListener('prerenderingchange',observe,{once:true});
+  else observe();
 })();

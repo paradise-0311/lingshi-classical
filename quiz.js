@@ -113,7 +113,7 @@ async function save(attempt, start = false) {
     currentTask = task;
     if (attempt) {
       const r = daily ? dailyRound : state.round;
-      const mode = daily ? 'daily' : r.review ? 'review' : 'practice';
+      const mode = r.review ? 'review' : daily ? 'daily' : 'practice';
       const count = g.dailyRecords[localDay(now)].count;
       if (count>previousCount && Array.isArray(task.revisitIds) && task.revisitIds.includes(attempt.id)) {
         window.czStudy?.('revisit_answer',{mode,goal:task.target,store:storageMode()});
@@ -146,24 +146,117 @@ function dailyQuestion() {
   dailyRound = {index:0,queue:[{id:t.questionIds[i],order:t.orders[i]}],answers:[],review:false};
   question();
 }
+function retryToday(picks) {
+  // Daily corrections share the answer history but never replace a paused practice round.
+  const review = {round:null};
+  begin(review,picks,true);
+  dailyRound = review.round;
+  question(false,true);
+}
+function dailyScore(t) {
+  const top = el('div',undefined,'daily-finish');
+  top.append(el('h1',t.target ? '今日学习完成' : '今日暂无可练题目'));
+  if (t.target) {
+    const score = el('dl',undefined,'daily-score');
+    for (const [label,value] of [['首次答对',t.correctCount],['正确率',percentage(t.correctCount,t.target)]]) {
+      const cell = el('div'), number = el('dd');
+      number.append(el('b',value));
+      if (label === '首次答对') number.append(' / '+t.target+' 题');
+      cell.append(el('dt',label),number);
+      score.append(cell);
+    }
+    top.append(score);
+  }
+  return top;
+}
+function dailyVocabulary(questions,missed) {
+  const section = el('section',undefined,'daily-vocabulary');
+  const heading = el('h2','今日所学');
+  const words = new Map(), weak = new Set(), focus = new Map();
+  for (const q of questions) {
+    // A comparison covers several examples. Its result alone cannot tell which sense was missed.
+    const terms = new Set();
+    for (const part of q.parts) {
+      const term = part.w.term;
+      terms.add(term);
+      if (!words.has(term)) words.set(term,[]);
+      const gloss = q.mode === 'single' ? option(q,q.answer) : part.semantic;
+      words.get(term).push({part,gloss});
+    }
+    if (!missed.includes(q)) continue;
+    const label = [...terms].join('、');
+    if (terms.size === 1) weak.add(label);
+    if (!focus.has(label)) focus.set(label,new Set());
+    focus.get(label).add(q.mode === 'single' ? option(q,q.answer) : formNames[q.form] || modes[q.mode]);
+  }
+  const list = el('div',undefined,'daily-terms');
+  const examples = el('div',undefined,'daily-examples');
+  examples.id = 'daily-examples';
+  examples.hidden = true;
+  let active;
+  for (const [term,items] of words) {
+    const pick = button(term,() => {
+      active?.setAttribute('aria-expanded','false');
+      const closing = active === pick;
+      active = closing ? null : pick;
+      examples.hidden = closing;
+      examples.replaceChildren();
+      if (closing) return;
+      pick.setAttribute('aria-expanded','true');
+      for (const {part,gloss} of items) {
+        const row = el('div',undefined,'review-line-item');
+        const text = el('p'), source = el('small',title(bank.works[part.work].title));
+        showQuote(text,source,part);
+        row.append(el('b',term+' · '+gloss),source,text);
+        examples.append(row);
+      }
+    },weak.has(term) ? 'needs-work' : 'learned-term');
+    pick.setAttribute('aria-expanded','false');
+    pick.setAttribute('aria-controls',examples.id);
+    if (weak.has(term)) pick.setAttribute('aria-label',term+'，还需巩固');
+    list.append(pick);
+  }
+  section.append(heading,list,examples);
+  if (focus.size) {
+    const area = el('section',undefined,'daily-focus');
+    area.append(el('h3','还需巩固'));
+    const entries = el('ul');
+    for (const [term,labels] of focus) {
+      const row = el('li');
+      row.append(el('b',term),el('span',[...labels].join('、')));
+      entries.append(row);
+    }
+    area.append(entries);
+    section.append(area);
+  } else if (currentTask.correctCount < currentTask.target && !currentTask.archivedCount &&
+      questions.every(q => store.data.questionProgress[q.id]?.lastResult)) {
+    heading.append(el('span','错题已订正'));
+  }
+  return section;
+}
 function dailySummary() {
-  const t = currentTask, box = el('section',undefined,'panel report daily-summary');
+  const t = currentTask, box = el('section',undefined,'panel daily-summary');
   if (t.target) window.czStudy?.('daily_result',{mode:'daily',goal:t.target,store:storageMode()});
-  box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
+  const questions = t.completedIds.map(id => bank.all.get(id));
+  const missed = questions.filter(q => {
+    const progress = store.data.questionProgress[q.id];
+    return progress ? !progress.lastResult : state.wrong.includes(q.id);
+  });
+  box.append(dailyScore(t));
+  if (questions.length) box.append(dailyVocabulary(questions,missed));
+  const actions = el('div',undefined,'daily-actions');
+  if (missed.length) actions.append(button('重练今日错题',() => retryToday(missed)));
+  actions.append(button('返回学习首页',home,missed.length ? 'light' : 'solid'));
+  box.append(actions);
   const rows = plan(store.data,t,bank);
   if (rows.length) {
     const scheduled = !memory && rows.every(row=>row.to);
-    const next = el('section',undefined,'tomorrow');
-    next.append(el('h2',scheduled ? '明天，换个句子再认一次' : '今天的原句回顾'));
-    for (const {from} of rows) next.append(reviewLine(bank,from));
-    box.append(next);
+    const recap = el('section',undefined,'tomorrow');
+    recap.append(el('h2',scheduled ? '明日复习预告' : '原句回顾'));
+    for (const {from} of rows) recap.append(reviewLine(bank,from));
+    box.append(recap);
     window.czStudy?.(scheduled?'preview_seen':'recap_seen',{mode:'daily',goal:t.target,store:storageMode()});
   }
-  box.append(button('返回学习首页',home));
-  if (reviewPicks().length) box.append(button('错题重练',() => {
-    if (store.memoryOnly) return temporaryPractice('review',store,bank,books,home);
-    location.assign('quiz.html?view=review');
-  },'light'));
   show(box);
 }
 async function loadRecord(info = '') {
@@ -766,8 +859,11 @@ function question(afterAction = false, newRound = false) {
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
   $('progress').max = r.queue.length;
   $('progress').value = i + 1;
-  const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
-  if (daily) {
+  const correcting = daily && r.review;
+  const last = daily && !correcting ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
+  if (correcting) {
+    $('#mode').textContent = '今日错题重练';
+  } else if (daily) {
     const n = store.data.dailyRecords[day].count;
     if (!n && !answered && !q.form && q.mode==='single')
       $('.practice').classList.add('opening');
@@ -778,11 +874,15 @@ function question(afterAction = false, newRound = false) {
     $('progress').value = n;
   }
   $('#quit').textContent = last ? '查看结果' : '退出练习';
-  if (daily && !last) $('#quit').textContent = '暂离';
+  if (daily && !last) $('#quit').textContent = correcting ? '返回结果' : '暂离';
+  function leaveDaily() {
+    if (correcting && last) window.czStudy?.('review_result',{mode:'review'});
+    return last || correcting ? dailySummary() : home();
+  }
   $('#quit').onclick = () => {
     if (busy) return;
     if (daily && !last) recordExit('quit');
-    if (daily) return last ? dailySummary() : home();
+    if (daily) return leaveDaily();
     if (last) return finish();
     confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
       '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', async () => {
@@ -833,7 +933,7 @@ function question(afterAction = false, newRound = false) {
     answer(state,q,value);
     if (daily) {
       state.round = paused;
-      if (store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
+      if (!correcting && store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
     }
     if (await save({id:q.id,correct:state.correct > before})) question(true);
   }
@@ -855,7 +955,7 @@ function question(afterAction = false, newRound = false) {
   });
   pendingFirst=undefined;
   if (!answered && !finals) {
-    const info={mode:daily?'daily':r.review?'review':'practice',kind:q.form||q.mode,
+    const info={mode:r.review?'review':daily?'daily':'practice',kind:q.form||q.mode,
       goal:currentTask.target,store:storageMode(),first:newRound};
     pendingFirst={box:choices,info};
     window.czStudy?.('ready',info);
@@ -867,6 +967,11 @@ function question(afterAction = false, newRound = false) {
     const b = button(last ? (daily ? '查看今日结果' : '查看本轮结果') : '下一题', async () => {
       if (busy) return;
       if (finals) return finals.advance();
+      if (correcting) {
+        if (last) return leaveDaily();
+        dailyRound.index++;
+        return question();
+      }
       if (daily) return dailyQuestion();
       if (last) return finish();
       next(state);

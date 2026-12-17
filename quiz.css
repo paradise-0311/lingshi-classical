@@ -200,14 +200,77 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
 .switch button, .modes button { min-height: 44px; }
 #mode { font-size: clamp(16px, 3vw, 22px); }
 #progress, #quit { flex-shrink: 0; }
-.daily-summary { padding-block: clamp(22px, 4vw, 36px); }
-.daily-summary h1 { color: var(--pine); }
-.tomorrow { text-align: left; margin: 22px 0; padding: 15px 18px 6px; border-radius: 9px; background: #f5f5ed; }
-.tomorrow h2 { font: 600 17px/1.5 var(--sans); margin: 0 0 10px; }
-.tomorrow .review-line-item p { margin: 4px 0 0; }
-@media (max-width:420px) {
-  .tomorrow { padding-inline: 12px; margin: 16px 0; }
-  .tomorrow .review-line-item p { font-size: 18px; }
+.daily-summary {
+  --inset: clamp(16px, 5vw, 36px); --pine: #235c59; --rust: #96421e;
+  max-width: 650px; margin: 12px auto; border-radius: 14px;
+}
+.daily-finish {
+  padding: 25px var(--inset) 22px; border-radius: 14px 14px 0 0;
+  border-bottom: 1px solid #e3e3d8;
+  background: linear-gradient(90deg,#fcf9f2 28%,#fcf9f2ed 43%,#fcf9f200 76%),
+    #fcf9f2 var(--landscape) no-repeat right center / auto 100%;
+}
+.daily-finish h1 { color: var(--pine); font: 700 clamp(24px, 6vw, 29px)/1.4 var(--song); letter-spacing: .04em; }
+.daily-score { display: flex; flex-wrap: wrap; align-items: center; margin: 10px 0 0; font-size: 17px; }
+.daily-score div { display: flex; align-items: baseline; gap: 6px; white-space: nowrap; }
+.daily-score dd { margin: 0; }
+.daily-score div + div { padding-left: 18px; margin-left: 18px; border-left: 1px solid #c5cec6; }
+.daily-score b { color: var(--pine); font: 600 28px/1.15 var(--sans); font-variant-numeric: tabular-nums; }
+.daily-vocabulary { padding: 22px var(--inset) 0; }
+.daily-vocabulary h2 { display: flex; align-items: center; justify-content: space-between; font: 600 20px/1.5 var(--sans); }
+.daily-vocabulary h2 span { color: var(--pine); font: 500 16px/1.6 var(--sans); }
+.daily-terms { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.daily-terms button {
+  min-width: 50px; min-height: 50px; padding: 4px 9px; color: var(--pine);
+  font: 500 26px/1.25 var(--kai); border-radius: 6px; background: #eef4ef; border: 1px solid #d7e5db;
+}
+.daily-terms .needs-work { color: var(--rust); background: #fdf0df; border-color: #e8c6a4; }
+.daily-terms button:hover, .daily-terms button[aria-expanded=true] { border-color: currentColor; }
+.daily-terms button[aria-expanded=true] { box-shadow: inset 0 -2px currentColor; }
+.daily-examples { margin-top: 14px; }
+.daily-focus {
+  margin-top: 20px; padding-top: 16px; border-top: 1px solid #e4e5df;
+  display: flex; align-items: baseline; gap: 20px;
+}
+.daily-focus h3 { flex: none; margin: 0; font: 600 18px/1.6 var(--sans); color: var(--rust); }
+.daily-focus ul { list-style: none; display: flex; flex-wrap: wrap; gap: 8px 24px; margin: 0; padding: 0; }
+.daily-focus li { display: flex; align-items: baseline; gap: 9px; font-size: 16px; }
+.daily-focus b { font: 600 21px/1.45 var(--kai); color: var(--rust); }
+.daily-actions { display: flex; gap: 12px; padding: 22px var(--inset) 24px; }
+.daily-actions button { flex: 1; padding-inline: 5px; border-radius: 8px; min-height: 48px; }
+.daily-actions .solid { background: var(--pine); border-color: var(--pine); }
+.daily-actions .solid:enabled:hover { background: #193f3d; }
+.daily-actions .light { color: var(--pine); border-color: #a5bcb6; }
+.tomorrow { padding: 18px var(--inset) 6px; border-top: 1px solid #e3e3d8; background: #faf9f4; border-radius: 0 0 14px 14px; }
+.tomorrow h2 { color: var(--ls-muted); font: 600 16px/1.5 var(--sans); }
+.tomorrow .review-line-item:first-of-type { border-top: none; }
+.daily-summary .review-line-item { padding: 12px 0 14px; border-color: #e3e3d8; }
+.daily-summary .review-line-item small { display: inline-block; font-size: 14px; }
+.daily-summary .review-line-item .quote-toggle { min-height: 44px; }
+@media (max-width: 560px) {
+  .daily-summary { margin: 4px auto; }
+  .daily-finish {
+    padding-block: 19px 17px;
+    background: linear-gradient(90deg,#fcf9f2 28%,#fcf9f2ed 53%,#fcf9f200 90%),
+      #fcf9f2 var(--landscape) no-repeat right center / auto 100%;
+  }
+  .daily-score { font-size: 16px; margin-top: 12px; }
+  .daily-score div { flex-direction: column; gap: 1px; }
+  .daily-score b { font-size: 24px; }
+  .daily-vocabulary { padding-top: 16px; }
+  .daily-vocabulary h2 { font-size: 19px; }
+  .daily-terms { gap: 7px; margin-top: 12px; }
+  .daily-terms button { min-width: 44px; min-height: 44px; font-size: 24px; padding-inline: 7px; }
+  .daily-focus { flex-direction: column; gap: 6px; margin-top: 16px; padding-top: 12px; }
+  .daily-focus ul { gap: 5px 18px; }
+  .daily-focus li { gap: 6px; }
+  .daily-actions { padding-block: 16px 18px; gap: 10px; }
+  .tomorrow { padding-block: 15px 4px; }
+  .daily-summary .review-line-item p { font-size: 18px; }
+}
+@media (max-width: 359px) {
+  .daily-score div + div { padding-left: 12px; margin-left: 12px; }
+  .daily-finish { background-image: linear-gradient(90deg,#fcf9f2 42%,#fcf9f2eb 65%,#fcf9f200 96%),var(--landscape); }
 }
 @media (max-width: 420px) {
   .return { font-size: 13px; }

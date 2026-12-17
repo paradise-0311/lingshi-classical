@@ -1,5 +1,6 @@
 import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=37d6968b842b';
 import {hashes} from './quiz-integrity.js?v=140';
+import {fetchMaterial} from './material-request.js?v=265f4d85cd30';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
@@ -46,12 +47,26 @@ export function loadFailure(action,error,stage,start) {
   if (error?.material?.reason==='network') setTimeout(report,180);
   else report();
 }
-async function read(name) {
+// Promise.all can reject while other files are still downloading. A manual
+// retry joins those transfers and reuses verified siblings, even without IDB.
+const pendingMaterials=new Map();
+function read(name) {
+  if(name.startsWith('details/'))return readVerified(name);
+  if(!pendingMaterials.has(name)){
+    const pending=readVerified(name).catch(error=>{
+      pendingMaterials.delete(name);
+      throw error;
+    });
+    pendingMaterials.set(name,pending);
+  }
+  return pendingMaterials.get(name);
+}
+async function readVerified(name) {
   const start = performance.now(), warm = globalThis.homeMaterials?.get(name);
   globalThis.homeMaterials?.delete(name);
   const material = {file:name.startsWith('details/')?'detail':name};
   for (let attempt=1;attempt<=2;attempt++) {
-    let signal, reason='network';
+    let reason='network';
     try {
       const path='data/'+name+'.json';
       let bytes,local=false;
@@ -59,16 +74,10 @@ async function read(name) {
         bytes=await globalThis.czResources.read(path,hashes[name]);
         local=!!bytes;
       }
-      if (warm && attempt===1) {
-        const result = await warm;
-        if (!result.bytes) { reason=result.reason; throw Error('预读未完成'); }
+      if(!bytes){
+        const result=warm && attempt===1?await warm:await fetchMaterial(name,attempt===2);
+        if (!result.bytes) { reason=result.reason; throw Error('读取未完成'); }
         bytes=result.bytes; local=!!result.local;
-      } else if(!bytes){
-        signal=AbortSignal.timeout(attempt===1?9000:7000);
-        const res=await fetch('data/'+name+'.json',{mode:'same-origin',credentials:'omit',
-          redirect:'error',cache:attempt===1?'force-cache':'reload',signal});
-        if(!res.ok){reason='http';throw Error('请求未成功')}
-        bytes=await res.arrayBuffer();
       }
       reason='crypto';
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
@@ -80,7 +89,6 @@ async function read(name) {
       if(attempt===2) window.czStudy?.('material_recovered',{...material,attempt,elapsed:performance.now()-start});
       return data;
     } catch (err) {
-      if (signal?.aborted || err?.name==='TimeoutError') reason='timeout';
       Object.assign(material,{reason,attempt});
       if(attempt===2 || reason==='crypto' || reason==='parse' || leaving) {
         const failure=new Error('学习资料暂时无法读取，请重新加载。');
@@ -95,10 +103,12 @@ async function read(name) {
 }
 export {read as checkedData};
 export async function loadBank() {
-  const [manifest, data, index, texts, training] = await Promise.all(['manifest','quiz','index','textbook-index','training'].map(read));
+  const names=['manifest','quiz','index','textbook-index','training'];
+  const [manifest, data, index, texts, training] = await Promise.all(names.map(read));
   check(manifest.schema === 2 && manifest.version === data.version &&
     manifest.lessonOrder === 'lesson-order.json');
   const bank = makeBank(data, index, texts, training);
+  for(const name of names)pendingMaterials.delete(name);
   bank.contentVersion=manifest.version;return {bank, index, texts, books: catalogue(texts.works)};
 }
 

@@ -47,7 +47,8 @@ import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} 
 import {checkedData} from './growth.js?v=9422a5aef611';
 import {brand, homeTitle as HOME} from './product.js?v=142';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
-import {loadBank, localDay, scopes, targets, allowedBooks, reviewable} from './growth.js?v=9422a5aef611';
+import {loadBank, localDay, scopes, targets, catalogue, allowedBooks, reviewable} from './growth.js?v=9422a5aef611';
+import {storageKey} from './quiz-core.js?v=37d6968b842b';
 
 brand();
 const $ = selector => document.querySelector(selector);
@@ -565,15 +566,35 @@ async function loadDetail(w) {
   return d;
 }
 
+function browsing() {
+  return editing && entryVariant === 'direct' && store?.data && !store.data.profile && !store.issue && !store.temporary;
+}
 async function route(full = false) {
-  if (!store?.data?.profile || editing) return;
+  const guest = browsing();
+  if (!guest && (!store?.data?.profile || editing)) return;
   const request = ++routeId;
   const id = location.hash.match(/^#word\/([cf][a-f0-9]{12})$/)?.[1];
   const detail = location.hash.startsWith('#word/');
+  if (guest) {
+    const search = location.hash === '#search';
+    $('#profile').hidden = detail || search;
+    $('#dashboard').hidden = true;
+    if (!detail && !search) {
+      document.title = HOME;
+      $('#home').hidden = $('#reader').hidden = true;
+      if (!resultPanel.hidden) closeSearch();
+      if (location.hash === '#catalog') {
+        history.replaceState(null, '', location.pathname + location.search);
+        $('#browse-lessons').click();
+      }
+      return;
+    }
+  }
   $('#home').hidden = detail;
   $('#reader').hidden = !detail;
-  $('#change-profile').hidden = detail;
+  $('#change-profile').hidden = guest || detail;
   if (!detail) {
+    if (!guest && resultPanel.hidden) $('#dashboard').hidden = false;
     document.title = HOME;
     if (location.hash !== '#search') {
       if (!resultPanel.hidden) closeSearch();
@@ -671,10 +692,18 @@ async function init() {
     if (location.hash.startsWith('#word/') && history.state?.filters) restoreList();
     store = new GrowthStore(bank);
     await store.open();
+    if (earlySetup && (store.issue || store.data?.profile)) {
+      earlySetup = editing = false;
+      $('#profile').hidden = true;
+    }
     $('#startup').hidden = true;
     await enter();
   } catch (error) {
     window.czStudy?.('home_load_error');
+    if (editing && !store?.data?.profile) {
+      earlySetup = editing = false;
+      $('#home').hidden = $('#reader').hidden = $('#profile').hidden = true;
+    }
     $('#startup').hidden = false;
     notice($('#startup'), '学习资料暂时无法读取，请重新加载。', init);
     console.error(error);
@@ -727,7 +756,7 @@ function openCatalog() {
 $('#study-lesson').onclick = openCatalog;
 function expandSearch(open) {
   resultPanel.hidden = $('#cancel-search').hidden = $('.try').hidden = !open;
-  $('#dashboard').hidden = open;
+  $('#dashboard').hidden = open || browsing();
 }
 function closeSearch() {
   input.value = book.value = state.focus = '';
@@ -745,6 +774,7 @@ $('#cancel-search').onclick = () => {
   if (history.state?.fromHome) return history.back();
   history.replaceState(null, '', location.pathname + location.search);
   closeSearch();
+  if (browsing()) route();
 };
 $('#search').addEventListener('keydown', event => {
   if (event.key === 'Escape' && !event.isComposing && !resultPanel.hidden) {
@@ -832,8 +862,25 @@ function promptSelection(group, message) {
 function storageMode() {
   return store?.memoryOnly?'memory':store?.temporary?'temporary':'local';
 }
+
+// Keep the presentation choice separate from learning records. Reopening an
+// unfinished setup, following a word link or changing source must not re-roll it.
+function chooseEntry() {
+  const flag = 'lingshi.classical.entry.v160';
+  try {
+    const saved = localStorage.getItem(flag);
+    if (saved === 'control' || saved === 'direct') return saved;
+    if (localStorage.getItem('lingshi.classical.metrics.1.start') !== null) return '';
+    const variant = Math.random() < 0.5 ? 'control' : 'direct';
+    localStorage.setItem(flag, variant);
+    return localStorage.getItem(flag) === variant ? variant : '';
+  } catch { return ''; }
+}
+
 function profileForm(current) {
-  if (!current) window.czStudy?.('setup_view',{store:storageMode()});
+  const variant = current || store?.temporary ? '' : entryVariant;
+  const direct = variant === 'direct';
+  if (!current) window.czStudy?.('setup_view',{store:storageMode(),variant});
   clearSelectionHint();
   editing = true;
   $('#alert').hidden = true;
@@ -841,9 +888,43 @@ function profileForm(current) {
   $('#home').hidden = $('#change-profile').hidden = true;
   const draft = current ? {...current} : {grade:'',volume:'',learningScope:'current_volume', dailyTarget:10};
   $('#cancel-profile').hidden = !current;
-  $('#welcome').textContent = current ? '学习设置' : '开启你的文言学习之旅';
+  $('#profile').classList.toggle('direct', direct);
+  $('#grade-step').hidden = direct;
+  $('#browse').hidden = $('#adjust').hidden = !direct;
+  $('#welcome').textContent = current ? '学习设置' : direct ? '今天学哪一册？' : '开启你的文言学习之旅';
   $('#guidance').hidden = !current;
-  $('#save-profile').textContent = current ? '保存设置' : '开启学习';
+  const save = $('#save-profile');
+  save.textContent = current ? '保存设置' : direct ? '开始今日学习' : '开启学习';
+  function expandPreferences(open) {
+    $('#preferences').hidden = !open;
+    $('#adjust').setAttribute('aria-expanded', String(open));
+    $('.adjust-label span').textContent = open ? '收起' : '调整';
+  }
+  expandPreferences(!direct);
+  $('#adjust').onclick = () => expandPreferences($('#preferences').hidden);
+  function summary() {
+    if (!direct) return;
+    const scope = draft.volume === '九年级下册' ? '中考复习 · 六册' :
+      draft.learningScope === 'cumulative' ? '跨册综合复习' : '本册学习';
+    $('#plan-summary').textContent = scope + ' · 每日 ' + draft.dailyTarget + ' 题';
+  }
+  function pending(busy) {
+    for (const el of document.querySelectorAll('#profile-form fieldset, #profile-form button')) el.disabled = busy;
+  }
+  async function browse(action) {
+    if (save.disabled) return;
+    if (earlySetup) {
+      pending(true);
+      try { await initialLoad; } finally { pending(false); }
+    }
+    if (browsing() && words) action();
+  }
+  $('#browse-words').onclick = () => browse(() => {
+    history.pushState({fromHome:true}, '', '#search');
+    route();
+    input.focus();
+  });
+  $('#browse-lessons').onclick = () => browse(() => chooseVolume(draft.volume || volumes[0].volume));
   function choices(group,field,items,change) {
     const container = $('#'+group);
     container.replaceChildren();
@@ -857,7 +938,7 @@ function profileForm(current) {
       radio.value = value ?? '';
       radio.checked = !radio.disabled && value === draft[field];
       radio.onchange = () => {
-        clearSelectionHint(); draft[field] = value; change?.();
+        clearSelectionHint(); draft[field] = value; change?.(); summary();
         if (!current && field==='volume') window.czStudy?.('book_selected');
       };
       option.append(radio,node('span','choice',label));
@@ -871,34 +952,60 @@ function profileForm(current) {
       [[null,'上册'],[null,'下册']],updateScope);
     updateScope();
   }
+  let preference = draft.learningScope;
   function updateScope(){
     const exam=draft.volume==='九年级下册';
     if(exam)draft.learningScope='cumulative';
-    choices('scopes','learningScope',exam?[['cumulative','中考复习 · 七上至九下六册']]:Object.entries(scopes));
+    choices('scopes','learningScope',exam?[['cumulative','中考复习 · 七上至九下六册']]:Object.entries(scopes),
+      () => { if (!exam) preference = draft.learningScope; });
   }
-  choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
-  updateVolumes();
+  if (direct) {
+    choices('volumes','volume',volumes.map(b => [b.volume,b.code]),() => {
+      draft.grade = volumes.find(b => b.volume === draft.volume).grade;
+      draft.learningScope = preference;
+      updateScope();
+    });
+    updateScope();
+    summary();
+  } else {
+    choices('grades','grade',[...new Set(volumes.map(b => b.grade))].map(g => [g,g]),updateVolumes);
+    updateVolumes();
+  }
   choices('targets','dailyTarget',targets.map(n => [n,n+' 道题']));
   $('#cancel-profile').onclick = () => { editing = false; enter(); };
   $('#profile-form').onsubmit = async event => {
     event.preventDefault();
-    if (store.busy || $('#save-profile').disabled) return;
-    if (!draft.grade) return promptSelection('#grades','请先选择年级');
+    if (!editing || store?.busy || save.disabled) return;
+    if (!direct && !draft.grade) return promptSelection('#grades','请先选择年级');
     if (!volumes.some(b => b.grade === draft.grade && b.volume === draft.volume)) {
       return promptSelection('#volumes','请选择教材册次');
     }
     clearSelectionHint();
+    if (earlySetup) {
+      const label = save.textContent;
+      pending(true);
+      save.textContent = '正在准备学习…';
+      try { await initialLoad; }
+      finally { pending(false); save.textContent = label; }
+      if (!editing || !words || !store?.data || store.issue || store.data.profile || store.busy) return;
+    }
     const g = structuredClone(store.data), now = new Date();
     // On a new date, a first visit uses the newly selected profile.
     const {grade,volume,learningScope,dailyTarget} = draft;
     if (current && (volume !== current.volume || learningScope !== current.learningScope)) g.practiceScope = 'profile';
     g.profile = {grade,volume,learningScope,dailyTarget,createdAt:current?.createdAt ?? +now,updatedAt:+now};
-    $('#save-profile').disabled = true;
+    pending(true);
+    const label = save.textContent;
+    if (direct) save.textContent = '正在准备学习…';
     try {
       await ensureTask(g,bank,g.practice,now);
       await store.save(g);
       if (!current) window.czStudy?.('setup_saved',{goal:dailyTarget,store:storageMode()});
       editing = false;
+      if (direct && g.dailyTasks[localDay()]?.status === 'ready') {
+        startQuiz('daily');
+        return;
+      }
       await enter();
       window.scrollTo(0,0);
       if (!location.hash) $('#daily').focus({preventScroll:true});
@@ -919,7 +1026,7 @@ function profileForm(current) {
         }));
       }
     }
-    finally { $('#save-profile').disabled = false; }
+    finally { pending(false); save.textContent = label; }
   };
   window.scrollTo(0,0);
 }
@@ -1020,7 +1127,12 @@ async function enter() {
   foot.classList.toggle('temporary',store.temporary);
   foot.textContent = store.temporary ? localNotice(store) : '进度仅保存在当前浏览器，清除数据后会丢失。';
   if (store.temporary) foot.append(button('退出临时练习',exitTemporary));
-  if (!store.data.profile) return profileForm(null);
+  if (!store.data.profile) {
+    if (!earlySetup) profileForm(null);
+    earlySetup = false;
+    if (browsing()) await route();
+    return;
+  }
   const today = localDay();
   if (!store.data.dailyTasks[today]) {
     const next = structuredClone(store.data);
@@ -1050,6 +1162,7 @@ async function refresh() {
 }
 window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh(); });
 window.addEventListener('pageshow', event => {
+  if (event.persisted && !editing && store?.data?.profile && !$('#profile').hidden) return enter();
   if (event.persisted) showLesson();
   refresh();
 });
@@ -1058,4 +1171,18 @@ window.addEventListener('storage', e => {
 });
 document.addEventListener('visibilitychange',refresh);
 setInterval(refresh,30000);
-init();
+// Do not show an empty form until legacy and recoverable records are ruled out.
+function canStartSetup() {
+  try {
+    return [key,key+'.backup',storageKey,storageKey+'.backup'].every(k => localStorage.getItem(k) === null)
+      && sessionStorage.getItem(key+'.temporary') === null;
+  } catch { return false; }
+}
+let earlySetup = canStartSetup();
+const entryVariant = earlySetup ? chooseEntry() : '';
+if (earlySetup) {
+  volumes = catalogue(['七上','七下','八上','八下','九上','九下'].map(book => ({book})));
+  $('#startup').hidden = true;
+  profileForm(null);
+}
+const initialLoad = init();

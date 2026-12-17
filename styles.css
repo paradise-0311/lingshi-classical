@@ -290,6 +290,39 @@ button.ink:not(:disabled):hover { background: var(--ls-accent-hover); color: whi
   #profile-form, .profile-head { padding-inline: 12px; }
 }
 @media (prefers-reduced-motion: reduce) { .choice { transition: none; } }
+
+/* First visit only. Keep the existing controls for settings and the original flow. */
+#profile.direct { max-width: 680px; margin-top: clamp(18px, 6vh, 64px); }
+.direct .profile-head { padding-block: 36px; }
+#profile.direct legend > span { display: none; }
+#profile.direct #book-step { margin-bottom: 6px; }
+.direct #book-step legend { margin-bottom: 14px; }
+.direct #volumes .choice { min-height: 54px; font-size: 18px; }
+.direct #volumes :checked + .choice::after { width: 7px; height: 4px; right: 7px; top: 8px; }
+#adjust, .adjust-label, #browse, #browse button { display: flex; align-items: center; }
+#adjust { width: 100%; justify-content: space-between; gap: 6px; font-size: 15px; text-align: left; color: var(--ls-muted); }
+.adjust-label { gap: 3px; flex-shrink: 0; font-weight: 600; color: var(--ls-accent); }
+#adjust svg { width: 16px; }
+#adjust[aria-expanded=true] svg { transform: rotate(180deg); }
+.direct #preferences { border-top: 1px solid var(--ls-line); padding-top: 12px; }
+.direct .profile-actions { margin-top: 10px; }
+#browse { justify-content: center; margin-top: 14px; }
+#browse button { width: 38%; max-width: 148px; gap: 8px; justify-content: center; color: var(--ls-accent); }
+#browse button:hover { text-decoration: underline; text-underline-offset: 4px; }
+#browse::before { content: ""; height: 16px; width: 1px; background: var(--ls-line); }
+#browse-words { order: -1; }
+@media (max-width: 660px) {
+  #profile.direct { margin-top: 18px; }
+  .direct .profile-head { padding-block: 27px; }
+  .direct #volumes { grid-template-rows: repeat(2, 1fr); gap: 10px; }
+  .direct #volumes .choice { min-height: 50px; }
+  #adjust { font-size: 14px; }
+  #browse { margin-top: 10px; }
+}
+@media (max-width: 359px) {
+  #adjust { font-size: 13px; }
+  .direct #scopes { font-size: 14px; }
+}
 @media (max-width: 600px) {
   .profile-head::before { background-position: right bottom; }
   #goal { white-space: nowrap; }

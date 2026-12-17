@@ -10,6 +10,7 @@
   const page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
+  const variants=['control','direct'];
   const labels=new Set(['setup_view','book_selected','setup_saved','home_ready','search','word_open',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
@@ -58,7 +59,7 @@
     return {};
   }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
-  function metric(action,{mode,goal,store,first,last,credit,completed}={}){
+  function metric(action,{mode,goal,store,first,last,credit,completed,variant}={}){
     if(disabled())return;
     if(['local','temporary','memory'].includes(store))storage=store;
     if(action==='storage_issue')storage='blocked';
@@ -66,13 +67,20 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
+      state.version='1.6.0';
+      if(variants.includes(variant))state.variant=variant;
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
-      }else{storage='blocked';delete state.day}
+      }else{storage='blocked';delete state.day;delete state.variant}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.5.4',source:state.source||entry,storage,
+    const info={version:'1.6.0',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
+    // The old V1.5.4 cohort predates random assignment. Do not mix it into either arm.
+    if(state.day!==undefined){
+      info.first_version=state.version==='1.6.0'?'1.6.0':'1.5.4';
+      if(state.version==='1.6.0' && variants.includes(state.variant))info.variant=state.variant;
+    }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
     const emit=name=>send(action==='word_open'?'word':page,name,info);

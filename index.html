@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="version" content="V1.5.4">
+  <meta name="version" content="V1.6.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-yqe1TrOe4kUe9DxO6mdvDza+Eof6Tj+NL2Qm0WvQ4FA='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>词之以恒 · 领世文学</title>
@@ -24,7 +24,7 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=4ce238527feb">
+  <link rel="stylesheet" href="styles.css?v=07b9598a75e3">
   <link rel="preload" as="image" type="image/webp" media="(max-width:600px)" href="assets/morning-small.webp?v=f8e8cb09e509">
   <link rel="preload" as="image" type="image/webp" media="not all and (max-width:600px)" href="assets/morning-wide.webp">
   <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
@@ -106,7 +106,7 @@
     pending.length=0;
   };
 })();</script>
-  <script type="module" src="home.bundle.js?v=9b25c72bc342" fetchpriority="high"></script>
+  <script type="module" src="home.bundle.js?v=e5b0c577e290" fetchpriority="high"></script>
   <script>// Start the current student's materials alongside the homepage module.
 // Empty profiles render first. Saved data is only opened by GrowthStore.
 (() => {
@@ -124,7 +124,7 @@
   }
   globalThis.homeMaterials=pending;
 })();</script>
-  <script src="analytics.js?v=1f522128a0d6" defer></script>
+  <script src="analytics.js?v=b88d55825e5e" defer></script>
 </head>
 <body>
   <header>
@@ -150,12 +150,22 @@
         <p id="guidance" hidden>新设置从明天的任务开始生效。</p>
       </div>
       <form id="profile-form" novalidate>
-        <fieldset><legend><span>01</span>选择年级<small id="grades-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="grades"></div></fieldset>
-        <fieldset><legend><span>02</span>选择教材册次<small id="volumes-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="volumes"></div></fieldset>
-        <fieldset><legend><span>03</span>选择学习范围</legend><div class="row-options" id="scopes"></div></fieldset>
-        <fieldset><legend><span>04</span>每日学习目标</legend><div class="row-options" id="targets"></div></fieldset>
+        <fieldset id="grade-step"><legend><span>01</span>选择年级<small id="grades-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="grades"></div></fieldset>
+        <fieldset id="book-step"><legend><span>02</span>选择教材册次<small id="volumes-hint" role="alert" aria-atomic="true"></small></legend><div class="row-options" id="volumes"></div></fieldset>
+        <button type="button" id="adjust" aria-controls="preferences" aria-expanded="false" hidden>
+          <span id="plan-summary" aria-live="polite"></span>
+          <span class="adjust-label"><span>调整</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span>
+        </button>
+        <div id="preferences">
+          <fieldset><legend><span>03</span>选择学习范围</legend><div class="row-options" id="scopes"></div></fieldset>
+          <fieldset><legend><span>04</span>每日学习目标</legend><div class="row-options" id="targets"></div></fieldset>
+        </div>
         <div class="profile-actions"><button type="button" id="cancel-profile" hidden>取消</button>
           <button type="submit" class="ink" id="save-profile">开启学习</button></div>
+        <nav id="browse" aria-label="自主学习" hidden>
+          <button id="browse-words" type="button"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/></svg>查词</button>
+          <button id="browse-lessons" type="button" aria-haspopup="dialog" aria-controls="picker"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 5q4-2 9 1 5-3 9-1v15q-4-2-9 1-5-3-9-1ZM12 6v15"/></svg>读课文</button>
+        </nav>
       </form>
     </section>
     <div id="home" class="frame" hidden>

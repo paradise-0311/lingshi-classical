@@ -42,14 +42,14 @@ const readingLessons = {
 };
 
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
-import {ensureTask} from './recommendation.js?v=008ccc5ee65f';
-import {startSimple} from './first-task.js?v=eee99c1b12cc';
-import {yesterday,reviewLine} from './revisit.js?v=fc5979c31815';
+import {ensureTask} from './recommendation.js?v=6922093cc5f4';
+import {startSimple} from './first-task.js?v=000b58ea3fe8';
+import {yesterday,reviewLine} from './revisit.js?v=7f948cadf267';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
-import {checkedData, loadFailure} from './growth.js?v=4f43a2252571';
+import {checkedData, loadFailure} from './growth.js?v=4cd2a2c68f21';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=98a9aa067f51';
-import {loadBank, localDay, scopes, targets, catalogue, allowedBooks, reviewable} from './growth.js?v=4f43a2252571';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=5c9e4fdea975';
+import {loadBank, localDay, scopes, targets, catalogue, allowedBooks, reviewable} from './growth.js?v=4cd2a2c68f21';
 import {storageKey} from './quiz-core.js?v=37d6968b842b';
 
 brand();
@@ -814,7 +814,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=f0fa3e6315de')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=ad0261dcb29f')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -1222,4 +1222,5 @@ if (earlySetup) {
   $('#startup').hidden = true;
   profileForm(null);
 }
+window.czBooted?.();
 const initialLoad = init();

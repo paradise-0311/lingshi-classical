@@ -53,12 +53,17 @@ async function read(name) {
   for (let attempt=1;attempt<=2;attempt++) {
     let signal, reason='network';
     try {
-      let bytes;
+      const path='data/'+name+'.json';
+      let bytes,local=false;
+      if(!warm && attempt===1 && typeof window!=='undefined' && globalThis.czResources){
+        bytes=await globalThis.czResources.read(path,hashes[name]);
+        local=!!bytes;
+      }
       if (warm && attempt===1) {
         const result = await warm;
         if (!result.bytes) { reason=result.reason; throw Error('预读未完成'); }
-        bytes=result.bytes;
-      } else {
+        bytes=result.bytes; local=!!result.local;
+      } else if(!bytes){
         signal=AbortSignal.timeout(attempt===1?9000:7000);
         const res=await fetch('data/'+name+'.json',{mode:'same-origin',credentials:'omit',
           redirect:'error',cache:attempt===1?'force-cache':'reload',signal});
@@ -71,6 +76,7 @@ async function read(name) {
       check([...digest].map(n=>n.toString(16).padStart(2,'0')).join('')===hashes[name]);
       reason='parse';
       const data=JSON.parse(new TextDecoder().decode(bytes));
+      if(!local && !name.startsWith('details/'))await globalThis.czResources?.remember(path,hashes[name],bytes);
       if(attempt===2) window.czStudy?.('material_recovered',{...material,attempt,elapsed:performance.now()-start});
       return data;
     } catch (err) {

@@ -1,7 +1,7 @@
 import {check, fresh, storageKey} from './quiz-core.js?v=37d6968b842b';
-import {initial, localDay, validate} from './growth.js?v=4f43a2252571';
+import {initial, localDay, validate} from './growth.js?v=4cd2a2c68f21';
 
-import {legacy, unknownVersion, upgrade} from './migration.js?v=04c7107eebee';
+import {legacy, unknownVersion, upgrade} from './migration.js?v=70ee3991315b';
 
 export const key = 'lingshi.classical.growth.v1';
 const backup = key + '.backup', temp = key + '.temporary';

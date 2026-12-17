@@ -12,9 +12,9 @@
   const modes=['daily','practice','review'];
   const variants=['control','direct'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
-  const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail'];
+  const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
-  const labels=new Set(['material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
+  const labels=new Set(['startup_error','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
     'preview_seen','recap_seen','revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
@@ -106,18 +106,18 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.9.0';
+      state.version='1.9.1';
       if(variants.includes(variant))state.variant=variant;
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day;delete state.variant}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.9.0',source:state.source||entry,storage,
+    const info={version:'1.9.1',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     // The old V1.5.4 cohort predates random assignment. Do not mix it into either arm.
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1'].includes(state.version)?state.version:'1.5.4';
       if(info.first_version!=='1.5.4' && variants.includes(state.variant))info.variant=state.variant;
     }
     if(modes.includes(mode))info.mode=mode;

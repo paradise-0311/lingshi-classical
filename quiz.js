@@ -1,8 +1,8 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=008ccc5ee65f';
+import {ensureTask,recordAttempt} from './recommendation.js?v=6922093cc5f4';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {plan,reviewLine} from './revisit.js?v=fc5979c31815';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=4f43a2252571';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=98a9aa067f51';
+import {plan,reviewLine} from './revisit.js?v=7f948cadf267';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=4cd2a2c68f21';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=5c9e4fdea975';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
 
@@ -932,6 +932,7 @@ export async function temporaryPractice(mode,session,loaded,volumes,back) {
   await loadRecord();
 }
 if (!$('#home')) {
+  window.czBooted?.();
   window.addEventListener('storage',e => { if (!e.key || e.key === key) sync(); });
   window.addEventListener('pageshow',sync);
   document.addEventListener('visibilitychange',sync);

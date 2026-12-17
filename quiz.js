@@ -1,7 +1,7 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=6922093cc5f4';
+import {ensureTask,recordAttempt} from './recommendation.js?v=2769722178df';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=4cd2a2c68f21';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=5c9e4fdea975';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=f2576f8d83ef';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=eeefc4e7d565';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
 
@@ -997,23 +997,32 @@ async function finish() {
   show(report);
 }
 
+let initializing=false;
 async function init() {
+  if(initializing)return;
+  initializing=true;
+  stage.setAttribute('aria-busy','true');
+  stage.replaceChildren(el('div','正在读取自测题目…','notice'));
   const start=performance.now();
-  let stage='materials';
+  let phase='materials';
   try {
     ({bank,books} = await loadBank());
-    stage='profile';
+    phase='profile';
     store = new GrowthStore(bank);
     await loadRecord();
   } catch(error) {
-    loadFailure('quiz_load_error',error,stage,start);
+    loadFailure('quiz_load_error',error,phase,start);
     const box = el('div', undefined, 'notice');
-    box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载',init,'outline'));
+    box.setAttribute('role','alert');
+    box.append(el('p',phase==='materials'?'练习资料加载失败，请重试。':'练习打开失败，请重试。'), button('重新加载',init,'outline'));
     show(box);
+  } finally {
+    initializing=false;
+    stage.removeAttribute('aria-busy');
   }
 }
 function sync() {
-  if (view === 'final' || !store?.data || busy || document.hidden) return;
+  if (initializing || view === 'final' || !store?.data || busy || document.hidden) return;
   if (store.changed() || (daily && day !== localDay())) loadRecord('已读取最新学习进度。');
 }
 export async function temporaryPractice(mode,session,loaded,volumes,back) {

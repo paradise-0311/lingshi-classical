@@ -105,16 +105,16 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.9.4';
+      state.version='1.9.5';
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.9.4',source:state.source||entry,storage,
+    const info={version:'1.9.5',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5'].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;

@@ -44,14 +44,14 @@ const readingLessons = {
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {key} from './growth-store.js?v=5c9e4fdea975';
-import {localDay, scopes, targets, catalogue, allowedBooks} from './growth.js?v=4cd2a2c68f21';
+import {key} from './growth-store.js?v=eeefc4e7d565';
+import {localDay, scopes, targets, catalogue, allowedBooks} from './growth.js?v=f2576f8d83ef';
 import {storageKey} from './quiz-core.js?v=37d6968b842b';
 let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
 let runtimeReady=false, runtimeAttempt=0, preview, navigating=false;
 async function getRuntime(){
   if(runtimeReady)return;
-  const src='./home.bundle.js?v=e4024142cb94';
+  const src='./home.bundle.js?v=12e715a5e9b6';
   for(let retry=0;retry<2;retry++){
     let timer;
     try{
@@ -662,6 +662,7 @@ async function init() {
   const start=performance.now();
   let stage='materials';
   loading = true;
+  if(!$('#startup').hidden)$('#startup').textContent='正在读取学习资料…';
   const area = $('#results');
   notice(area, '正在加载词语…');
   if (!$('#reader').hidden) notice($('#content'), '正在重新加载…');
@@ -726,7 +727,8 @@ async function init() {
     if(loadFailure)loadFailure('home_load_error',error,stage,start);
     else window.czStudy?.('startup_error',{elapsed:performance.now()-start});
     $('#startup').hidden = false;
-    notice($('#startup'), '学习资料暂时无法读取，请重新加载。', prepare);
+    const startup=$('#startup');
+    startup.replaceChildren(node('p','','学习资料暂时无法读取。'),button('重新加载',prepare,'outline'));
     console.error(error);
     words = null;
     $('#count').textContent = '';
@@ -827,7 +829,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=b5897068b265')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=1385cea54850')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;

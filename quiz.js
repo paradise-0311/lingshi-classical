@@ -1,6 +1,6 @@
 import {ensureTask,recordAttempt} from './recommendation.js?v=9201a1e58c91';
 import {loadBank, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9422a5aef611';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=889d65018803';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
 
@@ -86,6 +86,7 @@ async function save(attempt, start = false) {
       reloadNotice('已到新的一天，请打开今天的任务。');
       return false;
     }
+    const previousCount = store.data.dailyRecords[localDay(now)]?.count || 0;
     const task = await ensureTask(g,bank,store.data.practice,now);
     if (start && task.status === 'ready') {
       task.status = 'started';
@@ -94,11 +95,23 @@ async function save(attempt, start = false) {
     if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now);
     await store.save(g);
     currentTask = task;
+    if (attempt) {
+      const r = daily ? dailyRound : state.round;
+      const mode = daily ? 'daily' : r.review ? 'review' : 'practice';
+      const count = g.dailyRecords[localDay(now)].count;
+      window.czStudy?.('answer',{mode,goal:task.target,store:storageMode(),
+        first:r.answers.length===1,last:r.answers.length===r.queue.length,
+        credit:count>previousCount?count:0,completed:task.status==='completed'});
+    }
     return true;
   } catch (err) {
+    window.czStudy?.('save_error');
     reloadNotice(err.message);
     return false;
   } finally { busy = false; }
+}
+function storageMode() {
+  return store.memoryOnly?'memory':store.temporary?'temporary':'local';
 }
 function clearRecord() {
   confirmAction('清除自测统计','将清除本版自测统计、错题和练习轮次。每日进度、成长记录和升级前的原始数据仍保留。', async () => {
@@ -115,6 +128,7 @@ function dailyQuestion() {
 }
 function dailySummary() {
   const t = currentTask, box = el('section',undefined,'panel report daily-summary');
+  if (t.target) window.czStudy?.('daily_result',{mode:'daily',goal:t.target,store:storageMode()});
   box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
   if (t.target) box.append(el('p',t.books.join('、')+' · '+t.target+' 题已完成','muted'),
     el('p','首次作答正确 '+t.correctCount+' 题，今天已计入本周学习。'));
@@ -126,10 +140,14 @@ function dailySummary() {
   show(box);
 }
 async function loadRecord(info = '') {
+  window.czDialogs?.();
   $('#dialog').close();
   if (!store.memoryOnly) await store.open();
   memory = store.temporary;
-  if (store.issue || !store.data?.profile) return location.replace('./');
+  if (store.issue || !store.data?.profile) {
+    window.czStudy?.(store.issue?'storage_issue':'quiz_no_profile');
+    return location.replace('./');
+  }
   message(store.data.migration?.restart ? '版本更新后原练习需重新开始，已答成绩已保留。' : info);
   state = structuredClone(store.data.practice);
   day = localDay();
@@ -175,11 +193,12 @@ async function launch(picks, review = false) {
   }
   if (!review) store.data.practiceScope = $('#grade')?.value === 'cumulative' ? 'cumulative' : 'custom';
   begin(state, picks, review);
-  if (await save()) question();
+  if (await save()) question(false,true);
 }
 
 function settings() {
   template('settings');
+  window.czStudy?.('practice_open',{mode:'practice',store:storageMode()});
   const f = state.settings;
   const range = allowedBooks(books,store.data.profile);
   const selection = store.data.practiceScope;
@@ -456,6 +475,7 @@ function practiceBreakdown({training,kinds}, available) {
 }
 
 function historyPage() {
+  window.czStudy?.('history_open',{store:storageMode()});
   const s = state, now = new Date(), breakdown = progress(s,bank);
   const available = new Set(reviewable(bank,s,store.data.profile));
   const page = el('section',undefined,'history');
@@ -711,7 +731,7 @@ function explainTraining(q, chosen, order) {
   });
 }
 
-function question(afterAction = false) {
+function question(afterAction = false, newRound = false) {
   const top = window.scrollY;
   template('question');
   const r = daily ? dailyRound : state.round, i = r.index;
@@ -798,6 +818,8 @@ function question(afterAction = false) {
     }
     choices.append(b);
   });
+  if (!answered) window.czStudy?.('ready',{mode:daily?'daily':r.review?'review':'practice',
+    goal:currentTask.target,store:storageMode(),first:newRound});
   if (answered && q.form) explainTraining(q,chosen,order);
   else if (answered) feedback(q, chosen);
   if (answered) {
@@ -828,6 +850,7 @@ async function finish() {
   next(state);
   if (!await save()) return;
   const n = r.queue.length, report = el('section', undefined, 'panel report');
+  window.czStudy?.(r.review?'review_result':'practice_result',{mode:r.review?'review':'practice'});
   report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
     el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
   const missed = r.queue.filter(({id}, i) => bank.all.get(id).answer !== r.answers[i]).map(({id}) => bank.all.get(id));
@@ -843,6 +866,7 @@ async function init() {
     store = new GrowthStore(bank);
     await loadRecord();
   } catch {
+    window.czStudy?.('quiz_load_error');
     const box = el('div', undefined, 'notice');
     box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载',init,'outline'));
     show(box);

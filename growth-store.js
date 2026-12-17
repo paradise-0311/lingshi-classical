@@ -64,7 +64,8 @@ export class GrowthStore {
     this.temporary = false;
     this.issue = '';
     try {
-      const temporary = sessionStorage.getItem(temp);
+      let temporary = null;
+      try { temporary = sessionStorage.getItem(temp); } catch { /* localStorage may still work */ }
       if (temporary !== null) {
         this.temporary = true;
         const result = await decode(temporary,this.bank);
@@ -109,6 +110,7 @@ export class GrowthStore {
     this.temporary = true;
     this.data = initial(fresh(this.bank.version));
     this.issue = '';
+    this.memoryOnly = false;
     try { sessionStorage.setItem(temp,'1'); }
     catch { this.memoryOnly = true; }
   }
@@ -147,7 +149,15 @@ export class GrowthStore {
       validate(updated,this.bank);
       let raw = JSON.stringify(updated);
       if (this.temporary) {
-        if (!this.memoryOnly) sessionStorage.setItem(temp,raw);
+        if (!this.memoryOnly) {
+          try { sessionStorage.setItem(temp,raw); }
+          catch (error) {
+            // Only switch before navigation. Never report a saved quiz answer if storage failed.
+            if (this.data.profile) throw error;
+            this.memoryOnly = true;
+            try { sessionStorage.removeItem(temp); } catch {}
+          }
+        }
       } else await lock(async () => {
         this.guard();
         // The generation pointer changes only after the entire large snapshot
@@ -163,7 +173,8 @@ export class GrowthStore {
         }
         let id;
         if (raw.length > 850000) {
-          id = crypto.randomUUID();
+          id = crypto.randomUUID ? crypto.randomUUID() :
+            Array.from(crypto.getRandomValues(new Uint8Array(16)),n=>n.toString(16).padStart(2,'0')).join('');
           const today = localDay();
           await snapshot('put',id,updated);
           raw = JSON.stringify({schema:1, version:updated.version, revision:updated.revision,

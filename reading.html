@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-MAuOtlXFeFOoFMB5x0BWHAjh/sf3/pe+3GYkq2dPFQs='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>词之以恒 · 领世文学</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUiPgogIDx0aXRsZSBpZD0idGl0bGUiPumihuS4luaWh+WtpjwvdGl0bGU+CiAgPHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzIwM2I0YiIvPgogIDxwYXRoIGQ9Ik0zIDVjNC0xIDYtMSA5IDEgMy0yIDUtMiA5LTF2MTRjLTQtMS02LTEtOSAxLTMtMi01LTItOS0xWiBNMTIgNnYxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjhmNmYwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K">
 <style>:root {
@@ -364,7 +364,100 @@ dialog.lesson-catalog::backdrop { background: #122d396b; }
   .volume-banner { display: none; }
 }
 
+/* Fallback for WebViews without native modal dialogs. */
+html.has-modal, html.has-modal body { overflow: hidden; }
+dialog.legacy-modal:not([open]) { display: none; }
+dialog.legacy-modal[open] {
+  position: fixed; z-index: 1000; inset: 5vh 0 auto; margin: auto;
+  max-height: 89vh; overflow: auto; background: #fffefa; color: #203b4b;
+  box-shadow: 0 0 0 160vmax rgba(15,38,52,.46); overscroll-behavior: contain;
+}
+dialog.legacy-modal[open]#entry { z-index: 1001; }
+@media (pointer:coarse) {
+  input[type=search], select, .sources select { font-size: 16px; }
+}
 </style>
+<meta name="version" content="V1.5.4">
+<script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
+(() => {
+  'use strict';
+  const add = (o, k, value) => {
+    if (typeof o[k] !== 'function') Object.defineProperty(o, k, {configurable:true,writable:true,value});
+  };
+  add(Object,'hasOwn',(o,k)=>Object.prototype.hasOwnProperty.call(o,k));
+  function at(n) {
+    n = Math.trunc(n) || 0;
+    if (n < 0) n += this.length;
+    return n < 0 || n >= this.length ? undefined : this[n];
+  }
+  add(Array.prototype,'at',at);
+  add(String.prototype,'at',at);
+  // All cloning in the study app is of JSON-serializable records.
+  add(window,'structuredClone',data=>JSON.parse(JSON.stringify(data)));
+  if (window.AbortController && window.AbortSignal) {
+    add(AbortSignal,'timeout',ms=>{
+      const controller = new AbortController();
+      setTimeout(()=>controller.abort(),ms);
+      return controller.signal;
+    });
+  }
+  // Native showModal is absent in some embedded browsers. Patch only our dialogs.
+  const stack=[];
+  function prepareDialogs(){
+    for (const dlg of document.querySelectorAll('dialog')) {
+      if (typeof dlg.showModal==='function' && typeof dlg.close==='function') continue;
+      if (!('open' in dlg)) Object.defineProperty(dlg,'open',{get(){return this.hasAttribute('open')}});
+      dlg.classList.add('legacy-modal');
+      dlg.setAttribute('role','dialog');
+      dlg.setAttribute('aria-modal','true');
+      dlg.tabIndex=-1;
+      let prior;
+      dlg.showModal=()=>{
+        if (dlg.open) return;
+        prior=document.activeElement;
+        stack.push(dlg);
+        dlg.setAttribute('open','');
+        document.documentElement.classList.add('has-modal');
+        dlg.focus();
+      };
+      dlg.close=()=>{
+        if (!dlg.open) return;
+        const i=stack.indexOf(dlg);
+        if(i>=0) stack.splice(i,1);
+        dlg.removeAttribute('open');
+        if(!stack.length) document.documentElement.classList.remove('has-modal');
+        if(prior && prior.isConnected) prior.focus({preventScroll:true});
+        dlg.dispatchEvent(new Event('close'));
+      };
+    }
+  }
+  if (typeof document.createElement('dialog').showModal!=='function' ||
+      typeof document.createElement('dialog').close!=='function') {
+    window.czDialogs=prepareDialogs;
+    document.addEventListener('DOMContentLoaded',prepareDialogs,{once:true});
+    document.addEventListener('keydown',e=>{
+      const top=stack[stack.length-1];
+      if(!top)return;
+      if(e.key==='Escape'){e.preventDefault();top.close()}
+      if(e.key==='Tab'){
+        const buttons=[...top.querySelectorAll('button:enabled,a[href]')].filter(n=>n.offsetWidth);
+        const first=buttons[0]||top,last=buttons[buttons.length-1]||top;
+        if(e.shiftKey && (document.activeElement===first||document.activeElement===top)){e.preventDefault();last.focus()}
+        else if(!e.shiftKey && document.activeElement===last){e.preventDefault();first.focus()}
+      }
+    });
+  }
+  // No dependency on the network or the optional metrics script during startup.
+  const pending=[];
+  window.czStudy=(...args)=>{if(pending.length<32)pending.push(args)};
+  window.czInstall=send=>{
+    window.czStudy=send;
+    delete window.czInstall;
+    for(const args of pending) send(...args);
+    pending.length=0;
+  };
+})();</script>
+<script src="analytics.js?v=1f522128a0d6" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -578,7 +671,7 @@ function createLessonCatalog(dialog, lessons, {select, current, recent, back}) {
       const row = document.createElement('button');
       row.type = 'button';
       row.dataset.lesson = item.key;
-      row.append(label('small', item.unit.replaceAll(' ', '')), label('span', item.title, 'lesson-title'));
+      row.append(label('small', item.unit.split(' ').join('')), label('span', item.title, 'lesson-title'));
       if (item.key === active) row.setAttribute('aria-current', 'page');
       if (item.key === active || item.key === last) {
         row.append(label('span', item.key === active ? '正在读' : '上次学习', 'lesson-status'));
@@ -679,6 +772,7 @@ function load(){
   $('#translation-note').textContent='译文据万唯《试题研究·古诗文阅读》（2025 河北）第 '+lesson.translationPages+' 页“教参译文”整理。';
   paintLandscape(lesson.key);
   lessonNav();controls();display();showDetail(false);window.scrollTo(0,0);
+  window.czStudy?.('reading_open');
   // Only remember actual reading, outside the versioned practice record.
   if(fromSite)try{
     const store=sessionStorage.getItem('lingshi.classical.growth.v1.temporary')===null?localStorage:sessionStorage;
@@ -738,6 +832,7 @@ for(const control of $('#translation-modes').children)control.onclick=()=>{
   if(only===translationOnly)return;
   const at=textPosition();
   translationOnly=only;
+  window.czStudy?.(only?'reading_translation':'reading_parallel');
   display();showDetail(false);restoreText(at);
 };
 let savedParagraph;
@@ -746,6 +841,7 @@ function switchTab(name){
   if(readingTab(tab)){
     lastTextTab=tab;restoreAt=window.scrollY;savedParagraph=textPosition();
   }
+  if(name==='译文')window.czStudy?.(translationOnly?'reading_translation':'reading_parallel');
   tab=name;activeList=listFor(readingTab(tab)?readingKind():tab);
   selected=activeList.find(o=>o.key===selected?.key)||null;
   display();showDetail(false);
@@ -867,6 +963,7 @@ function locate(o){
 }
 function pick(o,move=false){
   selected=o;highlight();showDetail(true);
+  window.czStudy?.('reading_word');
   if(move&&!compact.matches)reveal();
 }
 function hideInfo(){
@@ -976,6 +1073,7 @@ function full(o){
     }
   }
   entry.showModal();entry.scrollTop=0;
+  window.czStudy?.('reading_detail');
 }
 function updateSize(change=0){
   delta=Math.max(-2,Math.min(3,delta+change));
@@ -1082,7 +1180,7 @@ function paintLandscape(key) {
   $('#scene').innerHTML=s.join('');
 }
 
-updateSize();load();
+window.czDialogs?.();updateSize();load();
 </script>
 </body>
 </html>

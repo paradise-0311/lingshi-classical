@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="version" content="V1.6.0">
+  <meta name="version" content="V1.7.0">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-yqe1TrOe4kUe9DxO6mdvDza+Eof6Tj+NL2Qm0WvQ4FA='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>词之以恒 · 领世文学</title>
@@ -24,7 +24,7 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png">
-  <link rel="stylesheet" href="styles.css?v=07b9598a75e3">
+  <link rel="stylesheet" href="styles.css?v=bcbaaea1f184">
   <link rel="preload" as="image" type="image/webp" media="(max-width:600px)" href="assets/morning-small.webp?v=f8e8cb09e509">
   <link rel="preload" as="image" type="image/webp" media="not all and (max-width:600px)" href="assets/morning-wide.webp">
   <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
@@ -106,7 +106,7 @@
     pending.length=0;
   };
 })();</script>
-  <script type="module" src="home.bundle.js?v=e5b0c577e290" fetchpriority="high"></script>
+  <script type="module" src="home.bundle.js?v=637fc146b70d" fetchpriority="high"></script>
   <script>// Start the current student's materials alongside the homepage module.
 // Empty profiles render first. Saved data is only opened by GrowthStore.
 (() => {
@@ -124,7 +124,7 @@
   }
   globalThis.homeMaterials=pending;
 })();</script>
-  <script src="analytics.js?v=b88d55825e5e" defer></script>
+  <script src="analytics.js?v=e2b9e0c81e19" defer></script>
 </head>
 <body>
   <header>
@@ -203,6 +203,7 @@
           <progress id="daily-progress" aria-label="今日任务进度"></progress>
           <p id="task-note" hidden></p>
           <button class="ink" id="daily"></button>
+          <details id="yesterday" hidden></details>
         </section>
         <section id="lessons" aria-labelledby="lesson-heading">
           <div class="section-bar">

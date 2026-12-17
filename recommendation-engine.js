@@ -290,8 +290,20 @@ export function chooseD2(model,info,h,config,opt={}){
  const cap=urgent?Math.floor(.8*n):Math.ceil(.65*n);
  const capacity=Math.min(cap,n-1);
  let baseReview=0;
+ // Promised same-sense items spend ordinary review slots. Reserve their
+ // original lines before filling the rest of the daily task.
+ const reserved=new Set();
+ for(const id of opt.revisit||[]){
+  const q=info.pool.find(x=>x.id===id);
+  if(!q?.independent||blocked(q)||done>=capacity||reserved.has(info.shared[q.keys[0]]))continue;
+  const key=q.keys[0];
+  add(q,h.weak.has(key)?'薄弱':'到期','直取','次日换句复习');
+  reserved.add(info.shared[key]);
+  done++;if(!info.high.has(key))baseReview++;
+ }
  for(const z of queue){
   if(done>=capacity)break;
+  if(reserved.has(info.shared[z.k]))continue;
   if(z.high&&n-done<=floor-baseReview)continue;
   const options=info.singles.get(z.k);
   let best,age=-1,frequency=Infinity;
@@ -424,13 +436,17 @@ export function configured(p,now,seed){
  const volume=p.grade[0]+p.volume.slice(-2,-1);
  return {volume,scope:volume==='九下'?'cumulative':p.learningScope,target:p.dailyTarget,day:ordinal(now),seed,profile:'local'};
 }
-export function createShadow(model,rules,source,bank,life,now,seed,algorithm='D2',versions=locked){
+export function createShadow(model,rules,source,bank,life,now,seed,algorithm='D2',versions=locked,revisit=[]){
  checkVersions(versions);checkVersions(model.versions);
  if(algorithm!=='D2'||bank.version!==locked.practiceVersion)throw Error('候选版本不一致');
  const cfg=configured(source.profile,now,seed),info=candidatePool(model,cfg);
  const evidence=adapt(model,source,now,'local',versions),h=fromEvidence(model,evidence,rules,info);
- const raw=chooseD2(model,info,h,info.ctx);
+ let raw=chooseD2(model,info,h,info.ctx,{revisit});
+ if(revisit.length && (raw.shortage||!revisit.every((id,i)=>raw.questionIds[i]===id))){
+  raw=chooseD2(model,info,h,info.ctx);
+ }else if(revisit.length)raw.revisitIds=revisit;
  const t=taskShape({...raw,date:life.localDay(now),createdAt:+now}),map=new Set(info.pool.map(q=>q.id));
+ if(raw.revisitIds)t.revisitIds=raw.revisitIds;
  // 用候选学生系统的原函数核对合法题、题序与选项。完整档案校验留在原保存路径。
  if(new Set(t.questionIds).size!==t.target||t.orders.length!==t.target)throw Error('任务不完整');
  t.questionIds.forEach((id,i)=>{

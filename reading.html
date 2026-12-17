@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-cra84qDNcLLdEdAiVVkLNVWSjeIA+rYH2nOPfnXGsz0='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-jxWs/0jBROPpZalf0w3iMfRwCNmwUqZ0sSfPkFFlBjo='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>词之以恒 · 领世文学</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUiPgogIDx0aXRsZSBpZD0idGl0bGUiPumihuS4luaWh+WtpjwvdGl0bGU+CiAgPHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzIwM2I0YiIvPgogIDxwYXRoIGQ9Ik0zIDVjNC0xIDYtMSA5IDEgMy0yIDUtMiA5LTF2MTRjLTQtMS02LTEtOSAxLTMtMi01LTItOS0xWiBNMTIgNnYxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjhmNmYwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K">
 <style>:root {
@@ -107,9 +107,8 @@ footer{border-top:1px solid var(--line);margin:0 var(--gutter);padding:18px 0;co
 #next button{display:flex;align-items:center;gap:4px;max-width:49%;text-align:left}
 #next button:last-child{text-align:right}
 #next svg{width:16px}
-#lesson-check{display:flex;align-items:center;gap:18px;justify-content:space-between;margin:0 var(--gutter) 22px;padding:17px 20px;border-radius:10px;background:#edf3ee}
-#lesson-check h2{font:600 20px/1.45 var(--song);letter-spacing:.04em}
-#lesson-check p{color:var(--muted);font:14px/1.6 var(--sans);margin-top:3px}
+#lesson-check{margin:0 var(--gutter) 22px}
+#begin-drill{width:min(100%,320px);margin:auto}
 .try-lesson,#resume-drill{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:10px 19px;font:600 16px/1.5 var(--sans);color:white;background:var(--teal);border-radius:8px;white-space:nowrap}
 .try-lesson:hover,#resume-drill:hover{color:white;background:#164e4b}
 #resume-drill{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);box-shadow:0 3px 12px #132c343b;z-index:3}
@@ -140,8 +139,7 @@ body:has(#resume-drill:not([hidden])) .spread{padding-bottom:calc(90px + env(saf
 .drill-row small{color:var(--muted)}
 .drill-row small.missed{color:#934119}
 @media(max-width:600px){
- #lesson-check{display:block;padding:14px 16px;margin-bottom:17px}
- #lesson-check button{width:100%;margin-top:12px}
+ #begin-drill{width:100%}
  #drill-body{padding:16px}#drill .panel-top{padding:0 10px 0 16px;font-size:14px}
  .drill-sentence{font-size:20px;padding-left:10px}
  .drill-options button{gap:8px;padding:9px 10px}
@@ -418,7 +416,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
   input[type=search], select, .sources select { font-size: 16px; }
 }
 </style>
-<meta name="version" content="V1.7.0">
+<meta name="version" content="V1.7.1">
 <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
 (() => {
   'use strict';
@@ -498,7 +496,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
     pending.length=0;
   };
 })();</script>
-<script src="analytics.js?v=e2b9e0c81e19" defer></script>
+<script src="analytics.js?v=5ab789220158" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -551,7 +549,6 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
    <div id="paper" aria-labelledby="title"></div>
    <div id="cards" hidden></div>
    <section id="lesson-check" hidden aria-label="篇后练习">
-    <div><h2>读完，试试身手</h2><p>用本篇原句辨词义，不计入每日任务。</p></div>
     <button class="try-lesson" id="begin-drill" aria-haspopup="dialog"></button>
    </section>
    <footer><div id="cite"></div><div id="translation-note" hidden></div><div id="next"></div></footer>
@@ -1327,7 +1324,7 @@ function drawDrill(){
   const find=item=>pool.find(q=>q.id===item.id);
   const count=queue.length;
   $('#drill-title').textContent='《'+lesson.title+'》篇后练习';
-  $('#drill-count').textContent=index===count?'已完成':(index+1)+' / '+count;
+  $('#drill-count').textContent=index===count?'':(index+1)+' / '+count;
   box.replaceChildren();
   const locateButton=q=>button('回原句',()=>goToLine(q),'drill-link','pin');
   const actions=node('div','drill-actions');

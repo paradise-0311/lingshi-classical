@@ -808,7 +808,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=5d85e1d19731')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=df9216c2015a')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -1093,8 +1093,6 @@ function dashboard(g, today) {
   recap.hidden = true;
   recap.replaceChildren();
   const review = yesterday(g,task,bank);
-  const left = review.filter(row=>row.to && !task.completedIds.includes(row.to.id));
-  if (left.length) notes.push('先换个句子，复习昨天的“'+left.map(row=>row.from.w.term).join('”和“')+'”。');
   const missed = review.filter(row=>!row.to);
   if (missed.length) {
     recap.append(node('summary','','回看昨天的原句'), ...missed.map(row=>reviewLine(bank,row.from)));

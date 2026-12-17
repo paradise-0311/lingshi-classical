@@ -134,16 +134,12 @@ function dailySummary() {
   const t = currentTask, box = el('section',undefined,'panel report daily-summary');
   if (t.target) window.czStudy?.('daily_result',{mode:'daily',goal:t.target,store:storageMode()});
   box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
-  if (t.target) box.append(el('p',t.books.join('、')+' · '+t.target+' 题已完成','muted'),
-    el('p','首次作答正确 '+t.correctCount+' 题，今天已计入本周学习。'));
   const rows = plan(store.data,t,bank);
   if (rows.length) {
     const scheduled = !memory && rows.every(row=>row.to);
     const next = el('section',undefined,'tomorrow');
     next.append(el('h2',scheduled ? '明天，换个句子再认一次' : '今天的原句回顾'));
     for (const {from} of rows) next.append(reviewLine(bank,from));
-    if (scheduled) next.append(el('p','明天从这个浏览器回来，'+(rows.length===1?'第一题就练这个词':'前两题就练这两个词')+'，计入每日目标。','muted'));
-    else if (memory) next.append(el('p','临时练习仅在当前页面或标签页保留。','muted'));
     box.append(next);
     window.czStudy?.(scheduled?'preview_seen':'recap_seen',{mode:'daily',goal:t.target,store:storageMode()});
   }

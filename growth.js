@@ -31,14 +31,61 @@ export function reviewable(bank, record, profile) {
   return record.wrong.map(id => bank.all.get(id)).filter(q => q && (!q.form || range.includes(q.focus)));
 }
 
+// Only verified bytes may reach the bank. Keep navigation aborts out of the
+// failure count, including WebKit's early rejection before pagehide.
+let leaving = false;
+const pause = ms => new Promise(resolve => setTimeout(resolve,ms));
+if (typeof window !== 'undefined') {
+  window.addEventListener('pagehide',()=>{leaving=true});
+  window.addEventListener('pageshow',()=>{leaving=false});
+}
+export function loadFailure(action,error,stage,start) {
+  const report = () => {
+    if (!leaving) window.czStudy?.(action,{stage,elapsed:performance.now()-start,...error?.material});
+  };
+  if (error?.material?.reason==='network') setTimeout(report,180);
+  else report();
+}
 async function read(name) {
-  const result = await fetch('data/' + name + '.json', {mode: 'same-origin', credentials: 'omit',
-    redirect: 'error', cache: 'no-cache', signal: AbortSignal.timeout(12000)});
-  check(result.ok);
-  const bytes = await result.arrayBuffer();
-  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
-  check([...digest].map(n => n.toString(16).padStart(2, '0')).join('') === hashes[name]);
-  return JSON.parse(new TextDecoder().decode(bytes));
+  const start = performance.now(), warm = globalThis.homeMaterials?.get(name);
+  globalThis.homeMaterials?.delete(name);
+  const material = {file:name.startsWith('details/')?'detail':name};
+  for (let attempt=1;attempt<=2;attempt++) {
+    let signal, reason='network';
+    try {
+      let bytes;
+      if (warm && attempt===1) {
+        const result = await warm;
+        if (!result.bytes) { reason=result.reason; throw Error('预读未完成'); }
+        bytes=result.bytes;
+      } else {
+        signal=AbortSignal.timeout(attempt===1?9000:7000);
+        const res=await fetch('data/'+name+'.json',{mode:'same-origin',credentials:'omit',
+          redirect:'error',cache:attempt===1?'force-cache':'reload',signal});
+        if(!res.ok){reason='http';throw Error('请求未成功')}
+        bytes=await res.arrayBuffer();
+      }
+      reason='crypto';
+      const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
+      reason='integrity';
+      check([...digest].map(n=>n.toString(16).padStart(2,'0')).join('')===hashes[name]);
+      reason='parse';
+      const data=JSON.parse(new TextDecoder().decode(bytes));
+      if(attempt===2) window.czStudy?.('material_recovered',{...material,attempt,elapsed:performance.now()-start});
+      return data;
+    } catch (err) {
+      if (signal?.aborted || err?.name==='TimeoutError') reason='timeout';
+      Object.assign(material,{reason,attempt});
+      if(attempt===2 || reason==='crypto' || reason==='parse' || leaving) {
+        const failure=new Error('学习资料暂时无法读取，请重新加载。');
+        failure.material=material;
+        throw failure;
+      }
+      await pause(240);
+      if(leaving) throw err;
+      window.czStudy?.('material_retry',{...material,elapsed:performance.now()-start});
+    }
+  }
 }
 export {read as checkedData};
 export async function loadBank() {

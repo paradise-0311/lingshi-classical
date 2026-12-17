@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-jxWs/0jBROPpZalf0w3iMfRwCNmwUqZ0sSfPkFFlBjo='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-83JfZSLUxnliT2ZANSOCDEmGqIrp8WtokW9qYlOu9mw='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>词之以恒 · 领世文学</title>
 <meta name="apple-mobile-web-app-title" content="词之以恒">
 <link rel="manifest" href="site.webmanifest?v=ed6abc162208">
@@ -421,7 +421,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
   input[type=search], select, .sources select { font-size: 16px; }
 }
 </style>
-<meta name="version" content="V1.8.0">
+<meta name="version" content="V1.8.1">
 <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
 (() => {
   'use strict';
@@ -501,7 +501,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
     pending.length=0;
   };
 })();</script>
-<script src="analytics.js?v=1d9391cd28be" defer></script>
+<script src="analytics.js?v=e845d01e7667" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -1345,8 +1345,9 @@ function drawDrill(){
     box.append(actions);
   }else{
     const item=queue[index],q=find(item),choice=answers[index],done=choice!==undefined;
-    box.append(node('h3','',q.prompt||'“'+q.term+'”在句中是什么意思？'),
-      quote(q.text,[[q.start,q.start+q.term.length]],'drill-sentence'));
+    const sentence=exampleQuote(q.text,[[q.start,q.start+q.term.length]]);
+    sentence.classList.add('drill-sentence');
+    box.append(node('h3','',q.prompt||'“'+q.term+'”在句中是什么意思？'),sentence);
     const buttons=node('div','drill-options');
     for(const [n,v] of item.order.entries()){
       const opt=button('',()=>{

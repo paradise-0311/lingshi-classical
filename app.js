@@ -42,13 +42,14 @@ const readingLessons = {
 };
 
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
-import {ensureTask} from './recommendation.js?v=45df3bf1178e';
-import {yesterday,reviewLine} from './revisit.js?v=632d99871262';
+import {ensureTask} from './recommendation.js?v=008ccc5ee65f';
+import {startSimple} from './first-task.js?v=eee99c1b12cc';
+import {yesterday,reviewLine} from './revisit.js?v=fc5979c31815';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
-import {checkedData} from './growth.js?v=9422a5aef611';
+import {checkedData, loadFailure} from './growth.js?v=4f43a2252571';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
-import {loadBank, localDay, scopes, targets, catalogue, allowedBooks, reviewable} from './growth.js?v=9422a5aef611';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=98a9aa067f51';
+import {loadBank, localDay, scopes, targets, catalogue, allowedBooks, reviewable} from './growth.js?v=4f43a2252571';
 import {storageKey} from './quiz-core.js?v=37d6968b842b';
 
 brand();
@@ -641,6 +642,8 @@ async function route(full = false) {
 
 async function init() {
   if (loading) return;
+  const start=performance.now();
+  let stage='materials';
   loading = true;
   const area = $('#results');
   notice(area, '正在加载词语…');
@@ -651,6 +654,7 @@ async function init() {
   byTerm.clear();
   try {
     const [loaded, order] = await Promise.all([loadBank(), checkedData('lesson-order')]);
+    stage='catalog';
     bank = loaded.bank;
     version = loaded.index.version;
     check(order.version === version);
@@ -691,6 +695,7 @@ async function init() {
     });
     catalog();
     if (location.hash.startsWith('#word/') && history.state?.filters) restoreList();
+    stage='profile';
     store = new GrowthStore(bank);
     await store.open();
     if (earlySetup && (store.issue || store.data?.profile)) {
@@ -698,9 +703,10 @@ async function init() {
       $('#profile').hidden = true;
     }
     $('#startup').hidden = true;
+    stage='render';
     await enter();
   } catch (error) {
-    window.czStudy?.('home_load_error');
+    loadFailure('home_load_error',error,stage,start);
     if (editing && !store?.data?.profile) {
       earlySetup = editing = false;
       $('#home').hidden = $('#reader').hidden = $('#profile').hidden = true;
@@ -808,7 +814,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=cf812ac1fd04')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=f0fa3e6315de')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -1004,7 +1010,10 @@ function profileForm(current) {
     const label = save.textContent;
     if (direct) save.textContent = '正在准备学习…';
     try {
-      await ensureTask(g,bank,g.practice,now);
+      const freshProfile = !current && !g.practice.answered && !g.practice.round &&
+        !Object.keys(g.dailyTasks).length && !Object.keys(g.questionProgress).length;
+      const task = await ensureTask(g,bank,g.practice,now);
+      if (freshProfile) startSimple(task,bank);
       await store.save(g);
       if (!current) window.czStudy?.('setup_saved',{goal:dailyTarget,store:storageMode()});
       editing = false;

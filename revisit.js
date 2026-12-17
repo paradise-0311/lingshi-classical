@@ -1,4 +1,5 @@
-import {localDay, eligible} from './growth.js?v=9422a5aef611';
+import {localDay, eligible} from './growth.js?v=4f43a2252571';
+import {showQuote} from './quote-view.js?v=76f8e211d467';
 
 // The selection model does not accept every pronoun exercise on 其. Only
 // schedule unambiguous single-word questions in its cross-checked pool.
@@ -88,7 +89,7 @@ export function yesterday(g,t,bank) {
 }
 
 export function reviewLine(bank,q) {
-  const p = quote(q), work = bank.works[p.work].title, text = p.display || p.text;
+  const p = quote(q), work = bank.works[p.work].title;
   const row = document.createElement('div');
   row.className = 'review-line-item';
   const name = document.createElement('b');
@@ -96,14 +97,7 @@ export function reviewLine(bank,q) {
   const source = document.createElement('small');
   source.textContent = work.startsWith('《') ? work : '《'+work+'》';
   const line = document.createElement('p');
-  let cursor = 0;
-  for (const [a,b] of p.spans) {
-    const mark = document.createElement('mark');
-    mark.textContent = text.slice(a,b);
-    line.append(text.slice(cursor,a),mark);
-    cursor = b;
-  }
-  line.append(text.slice(cursor));
+  showQuote(line,source,p);
   row.append(name,source,line);
   return row;
 }

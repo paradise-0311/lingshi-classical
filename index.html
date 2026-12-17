@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="version" content="V1.8.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-yqe1TrOe4kUe9DxO6mdvDza+Eof6Tj+NL2Qm0WvQ4FA='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
+  <meta name="version" content="V1.8.1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-V5tMawjI2bZknl+ZH3exEPNcsjT8ZqaZnWbs3poSA1Q='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>词之以恒 · 领世文学</title>
   <meta name="description" content="面向初中生的课内文言自主学习工具，可按读音、释义、课文和例句查找实词与虚词，结合教材原句辨析词义和用法。">
@@ -27,7 +27,7 @@
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=140ca0d22cac">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=45d00d05dfb2">
   <link rel="apple-touch-icon" sizes="180x180" href="assets/apple-touch-icon.png?v=8d429d16cadf">
-  <link rel="stylesheet" href="styles.css?v=a6a4a6d70f41">
+  <link rel="stylesheet" href="styles.css?v=23ee6c2bf1e6">
   <link rel="preload" as="image" type="image/webp" media="(max-width:600px)" href="assets/morning-small.webp?v=f8e8cb09e509">
   <link rel="preload" as="image" type="image/webp" media="not all and (max-width:600px)" href="assets/morning-wide.webp">
   <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
@@ -109,7 +109,7 @@
     pending.length=0;
   };
 })();</script>
-  <script type="module" src="home.bundle.js?v=ac57e98acc57" fetchpriority="high"></script>
+  <script type="module" src="home.bundle.js?v=485b3a36fd11" fetchpriority="high"></script>
   <script>// Start the current student's materials alongside the homepage module.
 // Empty profiles render first. Saved data is only opened by GrowthStore.
 (() => {
@@ -120,14 +120,16 @@
   } catch { return; }
   const pending = new Map();
   for (const name of ['manifest','quiz','index','textbook-index','training','lesson-order']) {
+    const signal=AbortSignal.timeout(9000);
     const request = fetch('data/'+name+'.json', {mode:'same-origin',credentials:'omit',
-      redirect:'error', cache:'force-cache',signal:AbortSignal.timeout(15000)})
-      .then(response=>response.ok?response.arrayBuffer():null).catch(()=>null);
+      redirect:'error', cache:'force-cache',signal})
+      .then(async response=>response.ok?{bytes:await response.arrayBuffer()}:{reason:'http'})
+      .catch(()=>({reason:signal.aborted?'timeout':'network'}));
     pending.set(name,request);
   }
   globalThis.homeMaterials=pending;
 })();</script>
-  <script src="analytics.js?v=1d9391cd28be" defer></script>
+  <script src="analytics.js?v=e845d01e7667" defer></script>
 </head>
 <body>
   <header>

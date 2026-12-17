@@ -85,6 +85,9 @@ progress::-webkit-progress-value { background: var(--ls-accent); }
 .quotation + .quotation { margin-top: 10px; }
 .source { font-size: 14px; }
 .source b { margin-right: 8px; color: var(--ls-accent); }
+.quotation .source { display: flex; flex-wrap: wrap; align-items: center; }
+.quotation .quote-toggle { margin-left: auto; }
+.quotation .quote, .topic h1 { text-wrap: balance; }
 .quote { margin: 6px 0 0; font-size: 23px; line-height: 1.85; }
 mark { text-decoration: underline; text-decoration-color: #b48b36; text-underline-offset: 4px; box-shadow: none; }
 #choices { display: grid; gap: 11px; }
@@ -113,7 +116,7 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
 .report { max-width: 610px; margin: 18px auto; padding: 36px 42px; text-align: center; }
 .report h1 { font-size: 30px; margin-bottom: 16px; }
 .report p { margin: 10px 0; }
-.report button { display: block; width: 100%; margin-top: 14px; }
+.report button:not(.quote-toggle) { display: block; width: 100%; margin-top: 14px; }
 .sources.cross { grid-template-columns: minmax(0,1fr); }
 .modes strong { color: var(--ls-ink); }
 .modes [aria-pressed=true] strong { color: #244f60; }
@@ -474,4 +477,46 @@ main.frame:has(#stage > .history) { padding-block: 0 calc(28px + env(safe-area-i
   .term-menu .profile-head h1 { font-size: 24px; }
   .term-books button { font-size: 15px; }
   .term-choice { padding-block: 12px; }
+}
+
+/* Keep the first answer targets comfortably tappable on short screens. */
+@media (max-width: 540px) {
+  .practice .topline { gap: 8px; }
+  .practice #mode { font-size: 17px; }
+  .practice .quotation { padding: 10px 12px; }
+  .practice .quote { margin-top: 4px; line-height: 1.65; }
+  .practice .quote-toggle { min-height: 40px; margin-block: -8px; }
+  .practice #quotes { margin: 12px 0; }
+  .practice #choices.pair { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px; }
+  .practice #choices.pair .option { padding-inline: 10px; column-gap: 7px; }
+  .opening .option { align-items: center; }
+}
+@media (max-width: 540px) and (max-height: 630px) {
+  .practice .paper { padding: 13px 11px; }
+  .practice progress { margin: 0 0 9px; }
+  .practice #quotes { margin-block: 9px; }
+  .practice .quotation + .quotation { margin-top: 7px; }
+  .practice .quotation { padding: 8px 10px; }
+  .practice .quote { font-size: 18px; line-height: 1.55; }
+  .practice #choices { gap: 7px; }
+  .practice .option { min-height: 46px; padding-block: 8px; }
+}
+@media (max-width: 540px) and (max-height: 510px) {
+  main.frame:has(.opening) { padding-top: 0; }
+  .opening .paper { padding: 10px 11px; }
+  .opening #quotes { margin-block: 7px; }
+  .opening #choices { gap: 5px; }
+  .opening .option { min-height: 44px; padding-block: 6px; }
+}
+@media (min-width: 541px) and (max-height: 500px) {
+  main.frame:has(.opening) { padding-top: 0; }
+  .opening .paper { display: grid; grid-template-columns: 1fr 1fr; column-gap: 16px; padding: 12px; }
+  .opening .topic { align-self: end; }
+  .opening #prompt { font-size: 18px; }
+  .opening #quotes { margin: 6px 0; }
+  .opening .quote { font-size: 18px; line-height: 1.55; }
+  .opening .quotation { padding: 8px; }
+  .opening #choices { grid-area: 1 / 2 / 3 / 3; gap: 6px; }
+  .opening .option { min-height: 44px; padding: 7px 12px; }
+  .opening progress { margin: 0 0 6px; }
 }

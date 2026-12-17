@@ -11,7 +11,10 @@
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
   const variants=['control','direct'];
-  const labels=new Set(['final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
+  const kinds=['single','meaning','sense','match','odd','groups','usage'];
+  const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail'];
+  const failures=['http','network','timeout','integrity','crypto','parse'];
+  const labels=new Set(['material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
     'preview_seen','recap_seen','revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
@@ -59,8 +62,43 @@
     }catch{}
     return {};
   }
+  let stopWatching=()=>{};
+  function watchOptions(mode,kind,goal) {
+    stopWatching();
+    const box=document.querySelector('#choices');
+    if(!box)return;
+    let frame;
+    const measure=()=>{
+      if(!box.isConnected || !box.querySelector('button:enabled'))return stopWatching();
+      if(document.visibilityState!=='visible')return;
+      const v=window.visualViewport, top=v?.offsetTop||0, left=v?.offsetLeft||0;
+      const bottom=top+(v?.height||innerHeight),right=left+(v?.width||innerWidth);
+      const choices=Array.from(box.querySelectorAll('button:enabled'));
+      const count=choices.filter(b=>{
+        const r=b.getBoundingClientRect();
+        return r.height>0 && r.width>0 && r.top>=top && r.left>=left &&
+          r.bottom<=bottom+0.5 && r.right<=right+0.5;
+      }).length;
+      const fit=count===choices.length?'all':count?'some':'none';
+      safe('first_layout',{mode,kind,goal,fit});
+      if(count) {
+        safe('first_visible',{mode,kind,goal,fit});
+        stopWatching();
+      }
+    };
+    const schedule=()=>{cancelAnimationFrame(frame);frame=requestAnimationFrame(measure)};
+    const hooks=[[window,'scroll'],[window,'resize'],[document,'visibilitychange'],
+      [window.visualViewport,'resize'],[window.visualViewport,'scroll']];
+    stopWatching=()=>{
+      cancelAnimationFrame(frame);
+      for(const [obj,event] of hooks)obj?.removeEventListener(event,schedule);
+    };
+    for(const [obj,event] of hooks)obj?.addEventListener(event,schedule,{passive:true});
+    schedule();
+  }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
-  function metric(action,{mode,goal,store,first,last,credit,completed,variant}={}){
+  function metric(action,{mode,goal,store,first,last,credit,completed,variant,kind,fit,via,
+    stage,file,reason,attempt,elapsed}={}){
     if(disabled())return;
     if(['local','temporary','memory'].includes(store))storage=store;
     if(action==='storage_issue')storage='blocked';
@@ -68,22 +106,31 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.8.0';
+      state.version='1.8.1';
       if(variants.includes(variant))state.variant=variant;
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day;delete state.variant}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.8.0',source:state.source||entry,storage,
+    const info={version:'1.8.1',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     // The old V1.5.4 cohort predates random assignment. Do not mix it into either arm.
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1'].includes(state.version)?state.version:'1.5.4';
       if(info.first_version!=='1.5.4' && variants.includes(state.variant))info.variant=state.variant;
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
+    if(kinds.includes(kind))info.kind=kind;
+    if(['all','some','none'].includes(fit))info.fit=fit;
+    if(['quit','home','pagehide'].includes(via))info.via=via;
+    if(['materials','catalog','profile','render'].includes(stage))info.stage=stage;
+    if(files.includes(file))info.file=file;
+    if(failures.includes(reason))info.reason=reason;
+    if(attempt===1||attempt===2)info.attempt=attempt;
+    if(Number.isFinite(elapsed)&&elapsed>=0)info.duration=elapsed<2000?'under2s':
+      elapsed<5000?'2to5s':elapsed<9000?'5to9s':elapsed<15000?'9to15s':'over15s';
     const emit=name=>send(action==='word_open'?'word':page,name,info);
     function once(name){
       if(!seen.has(name)){seen.add(name);emit(name)}
@@ -104,15 +151,25 @@
       return emit(action);
     }
     if(!modes.includes(mode))return;
+    if(['first_layout','first_visible','first_tap','first_leave'].includes(action)){
+      if(age!==0 || !state.ready || state.answered || state[action])return;
+      if(action==='first_leave'&&state.first_tap)return;
+      state[action]=true;
+      write('localStorage','start',JSON.stringify(state));
+      emit(action);
+      return;
+    }
     if(action==='ready'){
       if(mode==='daily')dayOnce('daily_ready');
       else if(first)emit(mode+'_ready');
       if(age===0&&!state.ready){
         state.ready=true;write('localStorage','start',JSON.stringify(state));emit('first_ready');
       }
+      if(age===0&&!state.answered&&!state.first_visible)watchOptions(mode,kind,goal);
       return;
     }
     if(action!=='answer')return;
+    stopWatching();
     // Called only after the answer and progress have committed to the store.
     if(mode==='daily')dayOnce('daily_first');
     else {

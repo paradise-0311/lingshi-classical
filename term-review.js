@@ -1,3 +1,5 @@
+import {seventh} from './final-seven.js?v=467ab5007e1e';
+import {termPool} from './final-terms.js?v=a30a90120a31';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=37d6968b842b';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
@@ -109,11 +111,49 @@ export function validSession(saved,bank) {
 
 export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play}) {
   const param=new URLSearchParams(location.search).get('book');
-  const explicit=books.find(b=>b.code===param);
+  const choices=books.concat({code:'中考'});
+  const explicit=choices.find(b=>b.code===param);
   const initial=explicit || books.find(b=>b.volume===profile?.volume) || books[0];
-  let book=initial.code, cumulative=book==='九下', session, limited=false;
+  const locationKey='lingshi.classical.final.scope.v2.'+(profile?.createdAt??'guest');
+  let book=initial.code, cumulative=false, session, limited=false;
+  const scopeKey=()=>cumulative&&book!=='九下'?'累计'+book:book==='九下'&&cumulative?'中考':book;
+  function restoreScope(){
+    if(explicit){
+      cumulative=book!=='七上'&&book!=='九下'&&book!=='中考'&&new URLSearchParams(location.search).get('scope')==='all';
+      return;
+    }
+    let prev;
+    try{prev=sessionStorage.getItem(locationKey)||localStorage.getItem(locationKey)}catch{}
+    if(!prev){
+      try{
+        const old=JSON.parse(localStorage.getItem('lingshi.classical.seven.v1.'+(profile?.createdAt??'guest')));
+        if(old?.active)book='七上';
+        else if(book==='九下')book='中考';
+      }catch{}
+      return;
+    }
+    const target=prev.replace(/^累计/,'');
+    if(choices.some(b=>b.code===target)){
+      book=target;cumulative=prev.startsWith('累计')&&!['七上','九下','中考'].includes(target);
+    }
+  }
+  restoreScope();
+  function remember(){
+    try{sessionStorage.setItem(locationKey,scopeKey())}catch{}
+    try{localStorage.setItem(locationKey,scopeKey())}catch{}
+  }
+  const engines=new Map();
+  function practice(){
+    const code=scopeKey();
+    if(!engines.has(code)){
+      const pool=code==='七上'?undefined:termPool(code);
+      if(pool===null)throw Error('复习范围不存在');
+      engines.set(code,seventh({profile,el,button,show,message,back:menu,pool}));
+    }
+    return engines.get(code);
+  }
   const round=()=>session.record.round;
-  const warn=()=>message(limited?'浏览器无法保存本轮进度，刷新或离开页面后进度会丢失。':'');
+  const warn=()=>message(practice().notice()|| (limited?'浏览器无法保存本轮进度，刷新或离开页面后进度会丢失。':''));
   function save(){
     if (limited) return;
     try { sessionStorage.setItem(key,JSON.stringify(session)); }
@@ -140,49 +180,68 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     run();
   }
   function menu(){
-    if (session?.phase==='result') {
-      try { sessionStorage.removeItem(key); } catch { limited=true; }
+    if(session?.phase==='result'){
+      try{sessionStorage.removeItem(key)}catch{limited=true}
+      session=undefined;
     }
-    const box=el('section',undefined,'term-menu panel');
-    const head=el('div',undefined,'profile-head');
-    head.append(el('h1','期末专项复习'));
-    const body=el('div',undefined,'term-body'), tabs=el('div',undefined,'switch term-books');
-    const scope=el('div',undefined,'switch term-scope'), actions=el('div',undefined,'term-actions');
-    function group(node,name){node.setAttribute('role','group');node.setAttribute('aria-label',name)}
-    group(tabs,'教材册次');group(scope,'复习范围');
-    for (const {code} of books) tabs.append(button(code,()=>{
-      if (book===code) return;
-      book=code; cumulative=book==='九下'; refresh();
-    },'term-book'));
-    for(const value of [false,true]) scope.append(button('',()=>{cumulative=value;refresh()},'term-range'));
-    body.append(tabs,scope);
-    if(session?.phase==='paused'){
-      const resume=button('继续'+session.book+' · '+names[session.topic],run,'light term-resume');
-      body.append(resume);
+    if(book==='九下'&&cumulative){book='中考';cumulative=false}
+    remember();
+    const scopeName=cumulative?'七上至'+book:book;
+    const heading=book==='中考'?'中考复习':scopeName+' · 期末复习';
+    const box=el('section',undefined,'panel term-menu final-route');
+    const head=el('div',undefined,'route-landscape');
+    const actions=el('div',undefined,'route-body');
+    const switcher=button('切换册次',booksView,'route-switch');
+    const select=button('自主选练',custom,'route-custom');
+    if(cumulative)head.classList.add('route-long');
+    head.append(el('h1',heading),switcher);
+    practice().home(actions);
+    actions.append(select);
+    box.append(head,actions);
+    show(box);warn();
+    function panel(title,content,back,origin){
+      const sub=el('section',undefined,'panel term-menu final-picker');
+      const top=el('div',undefined,'route-landscape');
+      function cancel(){back();document.querySelector(origin)?.focus({preventScroll:true})}
+      if(title.startsWith('七上至'))top.classList.add('route-long');
+      top.append(button('返回',cancel,'route-back'),el('h1',title));
+      sub.append(top,content);
+      sub.onkeydown=e=>{if(e.key==='Escape'){e.preventDefault();cancel()}};
+      sub.tabIndex=-1;sub.setAttribute('aria-label',title);
+      show(sub);sub.focus({preventScroll:true});warn();
     }
-    body.append(actions);
-    function refresh(){
-      for (const b of tabs.children) b.setAttribute('aria-pressed',b.textContent===book);
-      scope.hidden=book===books[0].code;
-      scope.children[0].textContent='仅本册';
-      scope.children[1].textContent='七上至'+book;
-      [...scope.children].forEach((b,i)=>b.setAttribute('aria-pressed',Boolean(i)===cumulative));
-      const {groups}=catalogue(bank,book,cumulative);
-      actions.replaceChildren();
-      for(const topic of ['mixed',...kinds]){
-        const rows=choose(groups,topic,session?.record.round.queue.map(x=>x.id));
-        const start=button('',()=>launch(rows,topic),topic==='mixed'?'solid term-mix':'term-choice');
-        start.dataset.topic=topic;
-        start.disabled=!rows.length;
-        if (topic!=='mixed') {
-          const n=el('span','0'+(kinds.indexOf(topic)+1),'term-index');
-          n.setAttribute('aria-hidden','true');start.append(n);
-        }
-        start.append(el('strong',names[topic]),el('span',rows.length?rows.length+' 题':'暂无题目','term-size'));
-        actions.append(start);
+    function custom(){
+      const actions=el('div',undefined,'route-choices');
+      if(session?.phase==='paused'){
+        actions.append(button('继续'+session.book+' · '+names[session.topic],run,'light term-resume'));
       }
+      practice().menu(actions);
+      panel(scopeName+' · 自主选练',actions,menu,'.route-custom');
     }
-    refresh();box.append(head,body);show(box);warn();
+    function choose(code,value){
+      book=code;cumulative=value;
+      menu();
+    }
+    function booksView(){
+      const tabs=el('div',undefined,'term-books');
+      tabs.setAttribute('role','group');tabs.setAttribute('aria-label','教材册次');
+      for(const {code} of choices){
+        const tab=button(code,()=>{
+          if(['七上','九下','中考'].includes(code))return choose(code,false);
+          const ranges=el('div',undefined,'term-scope');
+          for(const value of [false,true]){
+            const item=button(value?'七上至'+code:'仅本册',()=>choose(code,value),'term-range');
+            if(book===code&&value===cumulative)item.setAttribute('aria-current','true');
+            ranges.append(item);
+          }
+          panel(code+' · 复习范围',ranges,booksView,'.term-book[data-book="'+code+'"]');
+        },'term-book');
+        tab.dataset.book=code;
+        if(book===code)tab.setAttribute('aria-current','true');
+        tabs.append(tab);
+      }
+      panel('切换册次',tabs,menu,'.route-switch');
+    }
   }
   function result(){
     session.phase='result';save();
@@ -201,9 +260,10 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     window.czDialogs?.();window.czStudy?.('final_open');
     // The guest's initial book is a one-time hint. Changing books and
     // refreshing mid-round must restore the actual round.
-    if (explicit) {
+    const directMenu=new URLSearchParams(location.search).get('menu')==='home';
+    if(explicit||directMenu){
       const url=new URL(location.href);
-      url.searchParams.delete('book');
+      url.searchParams.delete('book');url.searchParams.delete('scope');url.searchParams.delete('menu');
       history.replaceState(history.state,'',url);
     }
     let raw;
@@ -212,11 +272,15 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
       try {session=validSession(JSON.parse(raw),bank)}
       catch { menu(); message('上次期末练习无法恢复，请重新选题。');return; }
       if (!explicit || explicit.code===session.book) {
-        book=session.book;cumulative=session.cumulative;
+        if(session.phase!=='paused'){book=session.book;cumulative=session.cumulative;}
         if(session.phase==='active') return run();
         if(session.phase==='result') return result();
-      } else if(session.phase==='active') session.phase='paused';
+      } else if(session.phase==='active') {
+        session.phase='paused';save();
+      }
     }
+    remember();
+    if(!directMenu&&practice().resume())return;
     menu();
   }
   function context(q,box){

@@ -11,7 +11,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=5f9cbc8acae7');
+  const {createReview} = await import('./term-review.js?v=0d0334a78b8f');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open();

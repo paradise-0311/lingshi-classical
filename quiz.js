@@ -1,7 +1,8 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=45df3bf1178e';
-import {plan,reviewLine} from './revisit.js?v=632d99871262';
-import {loadBank, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9422a5aef611';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
+import {ensureTask,recordAttempt} from './recommendation.js?v=008ccc5ee65f';
+import {showQuote} from './quote-view.js?v=76f8e211d467';
+import {plan,reviewLine} from './revisit.js?v=fc5979c31815';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=4f43a2252571';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=98a9aa067f51';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
 
@@ -20,6 +21,13 @@ document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学�
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
+let pendingFirst;
+function recordExit(via){
+  if(pendingFirst && pendingFirst.box.isConnected && !busy)
+    window.czStudy?.('first_leave',{...pendingFirst.info,via});
+}
+window.addEventListener('pagehide',()=>recordExit('pagehide'));
+document.querySelector('.bar .return')?.addEventListener('click',()=>recordExit('home'));
 const title = t => t.startsWith('《') ? t : '《' + t + '》';
 const grade = b => b[0] + '年级' + b[1] + '册';
 function el(tag, text, style) {
@@ -111,6 +119,7 @@ async function save(attempt, start = false) {
         window.czStudy?.('revisit_answer',{mode,goal:task.target,store:storageMode()});
       }
       window.czStudy?.('answer',{mode,goal:task.target,store:storageMode(),
+        kind:pendingFirst?.info.kind,
         first:r.answers.length===1,last:r.answers.length===r.queue.length,
         credit:count>previousCount?count:0,completed:task.status==='completed'});
     }
@@ -522,15 +531,10 @@ function renderQuote(part, index, pair) {
   const box = el('div', undefined, 'quotation');
   const source = el('div', undefined, 'source');
   if (pair) source.append(el('b', index ? '乙' : '甲'));
-  source.append(title(name) + ' · ' + grade(book));
+  source.append(title(name) + ' · ' + book);
   if (part.spans.length > 1) source.append(el('span', '高亮 ' + part.spans.length + ' 处', 'mark-count'));
   const p = el('p', undefined, 'quote');
-  let cursor = 0;
-  for (const [a, b] of part.spans) {
-    p.append(part.text.slice(cursor, a), el('mark', part.text.slice(a, b)));
-    cursor = b;
-  }
-  p.append(part.text.slice(cursor));
+  showQuote(p,source,part);
   box.append(source);
   if (part.lead) box.append(el('p', '上文　' + part.lead, 'muted lead'));
   box.append(p);
@@ -765,6 +769,8 @@ function question(afterAction = false, newRound = false) {
   const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
   if (daily) {
     const n = store.data.dailyRecords[day].count;
+    if (!n && !answered && !q.form && q.mode==='single')
+      $('.practice').classList.add('opening');
     const revisit = Array.isArray(currentTask.revisitIds) && currentTask.revisitIds.includes(id);
     $('#mode').textContent = revisit ? '昨日复习 · 换句辨义' : '今日学习 · ' + mode;
     $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
@@ -775,16 +781,18 @@ function question(afterAction = false, newRound = false) {
   if (daily && !last) $('#quit').textContent = '暂离';
   $('#quit').onclick = () => {
     if (busy) return;
+    if (daily && !last) recordExit('quit');
     if (daily) return last ? dailySummary() : home();
     if (last) return finish();
     confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
       '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', async () => {
+      recordExit('quit');
       state.round = null;
       if (await save()) settings();
     });
     if (!memory) {
       const pause = button('保存并暂离', async () => {
-        if (await save() && !memory) location.assign('./');
+        if (await save() && !memory) {recordExit('quit');location.assign('./')}
         else $('#dialog').close();
       }, 'light');
       pause.id = 'pause';
@@ -808,13 +816,14 @@ function question(afterAction = false, newRound = false) {
   } else if (pair) {
     $('#prompt').textContent = virtual
       ? '两处虚词' + term + '在句中的意义是否相同？'
-      : '两处高亮词语' + term + '的意思是否相同？';
+      : '两处' + term + '的意思相同吗？';
   } else {
     $('#prompt').textContent = term + '在句中应理解为？';
   }
   if (!q.form) q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
   async function respond(value) {
     if (busy || answered || !choices.isConnected) return;
+    if (!finals && pendingFirst?.box===choices) window.czStudy?.('first_tap',pendingFirst.info);
     for (const b of choices.children) b.disabled = true;
     if (finals) return finals.submit(q,value);
     // Keep the paused normal round separate. The daily queue uses the same
@@ -844,8 +853,13 @@ function question(afterAction = false, newRound = false) {
     }
     choices.append(b);
   });
-  if (!answered && !finals) window.czStudy?.('ready',{mode:daily?'daily':r.review?'review':'practice',
-    goal:currentTask.target,store:storageMode(),first:newRound});
+  pendingFirst=undefined;
+  if (!answered && !finals) {
+    const info={mode:daily?'daily':r.review?'review':'practice',kind:q.form||q.mode,
+      goal:currentTask.target,store:storageMode(),first:newRound};
+    pendingFirst={box:choices,info};
+    window.czStudy?.('ready',info);
+  }
   if (answered && q.form) explainTraining(q,chosen,order);
   else if (answered) feedback(q, chosen);
   if (finals && answered) finals.context(q,$('#feedback'));
@@ -889,12 +903,15 @@ async function finish() {
 }
 
 async function init() {
+  const start=performance.now();
+  let stage='materials';
   try {
     ({bank,books} = await loadBank());
+    stage='profile';
     store = new GrowthStore(bank);
     await loadRecord();
-  } catch {
-    window.czStudy?.('quiz_load_error');
+  } catch(error) {
+    loadFailure('quiz_load_error',error,stage,start);
     const box = el('div', undefined, 'notice');
     box.append(el('p', '无法读取完整的自测资料，请检查本地版本后重试。'), button('重新加载',init,'outline'));
     show(box);

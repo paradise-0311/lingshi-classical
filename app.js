@@ -921,10 +921,10 @@ function profileForm(current) {
     }
     if (browsing() && words) action();
   }
-  $('#browse-term').onclick = () => {
-    const book = volumes?.find(v=>v.volume===draft.volume)?.code || draft.volume?.replace('年级','').replace('册','');
+  $('#browse-term').onclick = () => browse(() => {
+    const book = volumes.find(v=>v.volume===draft.volume)?.code;
     location.assign('quiz.html?view=final' + (book ? '&book='+encodeURIComponent(book) : ''));
-  };
+  });
   $('#browse-words').onclick = () => browse(() => {
     history.pushState({fromHome:true}, '', '#search');
     route();

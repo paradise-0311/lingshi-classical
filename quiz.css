@@ -427,3 +427,51 @@ main.frame:has(#stage > .history) { padding-block: 0 calc(28px + env(safe-area-i
   .record-track b { font-size: 15px; }
   .record-bars li { gap: 7px; }
 }
+
+/* 期末复习沿用首页的水墨横幅与自测控件 */
+.term-menu { overflow: hidden; max-width: 760px; margin: 0 auto; border-radius: 14px; }
+.term-menu .profile-head { padding: 38px 36px; }
+.term-menu .profile-head h1 { font-size: 34px; }
+.term-body { padding: 28px 36px 34px; }
+.term-books button, .term-scope button { font-size: 16px; min-height: 44px; }
+.term-scope { margin-top: 12px; }
+.term-resume { width: 100%; margin-top: 20px; }
+.term-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); margin-top: 24px; gap: 12px; }
+.term-actions button { display: flex; align-items: center; gap: 13px; }
+.term-actions strong { font-size: 21px; }
+.term-mix { grid-column: 1/-1; justify-content: center; min-height: 56px; margin-bottom: 6px; }
+.term-mix .term-size { padding-left: 14px; border-left: 1px solid #ffffff70; line-height: 1.15; }
+.term-choice { border: 1px solid var(--ls-line); border-radius: 9px; padding: 21px; text-align: left; }
+.term-choice:hover { background: #f1f5f2; border-color: #9eb7b2; }
+.term-index { color: var(--gold); font: 19px Georgia,serif; }
+.term-choice .term-size { margin-left: auto; color: var(--ls-muted); }
+.term-contrast { margin-top: 15px; border-top: 1px solid var(--ls-line); }
+.term-contrast summary { cursor: pointer; padding: 13px 0; color: var(--ls-accent); font-weight: 600; }
+.term-contrast .quote { font-size: 19px; }
+.term-source { margin-top: 14px; line-height: 1.85; color: var(--ls-muted); }
+@media (max-width: 740px) {
+  .term-menu .profile-head { padding: 28px 20px; }
+  .term-menu .profile-head h1 { font-size: 27px; }
+  .term-body { padding: 20px; }
+  .term-actions { gap: 10px; margin-top: 18px; }
+  .term-choice { padding: 14px 12px; }
+  .term-actions button { gap: 9px; }
+  .term-actions strong { font-size: 19px; }
+}
+@media (max-width: 560px) {
+  .term-actions { grid-template-columns: 1fr; gap: 0; }
+  .term-mix { min-height: 50px; }
+  .term-choice { padding: 15px 6px; border: none; border-radius: 0; }
+  .term-choice + .term-choice { border-top: 1px solid var(--ls-line); }
+  .term-body { padding: 16px 16px 7px; }
+  .term-index { margin-right: 5px; }
+  .term-choice .term-size::after { content: "›"; margin-left: 12px; color: var(--ls-accent); font: 21px Georgia,serif; }
+  .term-books button { min-width: 0; font-size: 16px; }
+}
+@media (max-width: 359px) {
+  .term-body { padding: 13px 11px 5px; }
+  .term-menu .profile-head { padding: 22px 13px; }
+  .term-menu .profile-head h1 { font-size: 24px; }
+  .term-books button { font-size: 15px; }
+  .term-choice { padding-block: 12px; }
+}

@@ -808,7 +808,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=df9216c2015a')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=cf812ac1fd04')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -823,6 +823,7 @@ function startQuiz(view) {
   history.replaceState({list:true, filters:listState()}, '');
   location.assign('quiz.html?view=' + view);
 }
+$('#term-quiz').onclick = () => startQuiz('final');
 $('#study-quiz').onclick = () => startQuiz('practice');
 $('#wrong-quiz').onclick = () => startQuiz('review');
 $('#history-link').onclick = event => {
@@ -920,6 +921,10 @@ function profileForm(current) {
     }
     if (browsing() && words) action();
   }
+  $('#browse-term').onclick = () => {
+    const book = volumes?.find(v=>v.volume===draft.volume)?.code || draft.volume?.replace('年级','').replace('册','');
+    location.assign('quiz.html?view=final' + (book ? '&book='+encodeURIComponent(book) : ''));
+  };
   $('#browse-words').onclick = () => browse(() => {
     history.pushState({fromHome:true}, '', '#search');
     route();

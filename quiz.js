@@ -8,8 +8,15 @@ import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progres
 brand();
 let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
+let finals;
+async function openFinals() {
+  const {createReview} = await import('./term-review.js?v=5f9cbc8acae7');
+  finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
+    confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
+  finals.open();
+}
 let home = () => location.assign('./');
-document.title = (daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
 const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
@@ -32,7 +39,7 @@ function show(...children) {
   const hadSettings = !!stage.querySelector('#start, .report');
   stage.replaceChildren(...children);
   const records = !!stage.querySelector('.history');
-  document.title = (records ? '学习记录' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+  document.title = (records ? '学习记录' : view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
   const back = $('.bar .return');
   if (back && !store?.memoryOnly) {
     const fromSetup = records && (hadSettings || view !== 'history');
@@ -155,6 +162,7 @@ async function loadRecord(info = '') {
   $('#dialog').close();
   if (!store.memoryOnly) await store.open();
   memory = store.temporary;
+  if (view === 'final') return openFinals();
   if (store.issue || !store.data?.profile) {
     window.czStudy?.(store.issue?'storage_issue':'quiz_no_profile');
     return location.replace('./');
@@ -659,7 +667,7 @@ function feedback(q, value) {
   });
   if (pair) box.append(el('p', '结论　两句' + correct + '。', 'conclusion'));
   const footer = el('div', undefined, 'feedback-footer');
-  if (!ok) footer.append(el('span', '已加入错题重练'));
+  if (!ok && !finals) footer.append(el('span', '已加入错题重练'));
   const a = el('a', '查看“' + q.w.term + '”的词语详情 →', 'link');
   a.href = './#word/' + q.w.id;
   a.target = '_blank';
@@ -783,6 +791,11 @@ function question(afterAction = false, newRound = false) {
       $('#confirm').before(pause);
     }
   };
+  if (finals) {
+    $('#mode').textContent = finals.heading(i);
+    $('#quit').textContent = last ? '查看结果' : '暂离';
+    $('#quit').onclick = finals.leave;
+  }
   const virtual = q.w.kind === '虚词';
   $('.tag').textContent = q.w.kind;
   $('.tag').classList.toggle('virtual', virtual);
@@ -803,6 +816,7 @@ function question(afterAction = false, newRound = false) {
   async function respond(value) {
     if (busy || answered || !choices.isConnected) return;
     for (const b of choices.children) b.disabled = true;
+    if (finals) return finals.submit(q,value);
     // Keep the paused normal round separate. The daily queue uses the same
     // core answer function, and counts one completed session at the end.
     const paused = state.round, completed = state.completed, before = state.correct;
@@ -830,13 +844,15 @@ function question(afterAction = false, newRound = false) {
     }
     choices.append(b);
   });
-  if (!answered) window.czStudy?.('ready',{mode:daily?'daily':r.review?'review':'practice',
+  if (!answered && !finals) window.czStudy?.('ready',{mode:daily?'daily':r.review?'review':'practice',
     goal:currentTask.target,store:storageMode(),first:newRound});
   if (answered && q.form) explainTraining(q,chosen,order);
   else if (answered) feedback(q, chosen);
+  if (finals && answered) finals.context(q,$('#feedback'));
   if (answered) {
     const b = button(last ? (daily ? '查看今日结果' : '查看本轮结果') : '下一题', async () => {
       if (busy) return;
+      if (finals) return finals.advance();
       if (daily) return dailyQuestion();
       if (last) return finish();
       next(state);
@@ -885,10 +901,11 @@ async function init() {
   }
 }
 function sync() {
-  if (!store?.data || busy || document.hidden) return;
+  if (view === 'final' || !store?.data || busy || document.hidden) return;
   if (store.changed() || (daily && day !== localDay())) loadRecord('已读取最新学习进度。');
 }
 export async function temporaryPractice(mode,session,loaded,volumes,back) {
+  finals = undefined;
   view = mode;
   daily = view === 'daily';
   home = back;

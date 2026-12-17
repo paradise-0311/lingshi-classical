@@ -1,4 +1,5 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=9201a1e58c91';
+import {ensureTask,recordAttempt} from './recommendation.js?v=45df3bf1178e';
+import {plan,reviewLine} from './revisit.js?v=632d99871262';
 import {loadBank, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9422a5aef611';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=363b8501eaf1';
 import {brand, homeTitle} from './product.js?v=142';
@@ -92,13 +93,16 @@ async function save(attempt, start = false) {
       task.status = 'started';
       task.startedAt = +now;
     }
-    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now);
+    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now,bank);
     await store.save(g);
     currentTask = task;
     if (attempt) {
       const r = daily ? dailyRound : state.round;
       const mode = daily ? 'daily' : r.review ? 'review' : 'practice';
       const count = g.dailyRecords[localDay(now)].count;
+      if (count>previousCount && Array.isArray(task.revisitIds) && task.revisitIds.includes(attempt.id)) {
+        window.czStudy?.('revisit_answer',{mode,goal:task.target,store:storageMode()});
+      }
       window.czStudy?.('answer',{mode,goal:task.target,store:storageMode(),
         first:r.answers.length===1,last:r.answers.length===r.queue.length,
         credit:count>previousCount?count:0,completed:task.status==='completed'});
@@ -132,6 +136,17 @@ function dailySummary() {
   box.append(el('h1',t.target ? '今日目标已达成' : '今日暂无可练题目'));
   if (t.target) box.append(el('p',t.books.join('、')+' · '+t.target+' 题已完成','muted'),
     el('p','首次作答正确 '+t.correctCount+' 题，今天已计入本周学习。'));
+  const rows = plan(store.data,t,bank);
+  if (rows.length) {
+    const scheduled = !memory && rows.every(row=>row.to);
+    const next = el('section',undefined,'tomorrow');
+    next.append(el('h2',scheduled ? '明天，换个句子再认一次' : '今天的原句回顾'));
+    for (const {from} of rows) next.append(reviewLine(bank,from));
+    if (scheduled) next.append(el('p','明天从这个浏览器回来，'+(rows.length===1?'第一题就练这个词':'前两题就练这两个词')+'，计入每日目标。','muted'));
+    else if (memory) next.append(el('p','临时练习仅在当前页面或标签页保留。','muted'));
+    box.append(next);
+    window.czStudy?.(scheduled?'preview_seen':'recap_seen',{mode:'daily',goal:t.target,store:storageMode()});
+  }
   box.append(button('返回学习首页',home));
   if (reviewPicks().length) box.append(button('错题重练',() => {
     if (store.memoryOnly) return temporaryPractice('review',store,bank,books,home);
@@ -746,7 +761,8 @@ function question(afterAction = false, newRound = false) {
   const last = daily ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
   if (daily) {
     const n = store.data.dailyRecords[day].count;
-    $('#mode').textContent = '今日学习 · ' + mode;
+    const revisit = Array.isArray(currentTask.revisitIds) && currentTask.revisitIds.includes(id);
+    $('#mode').textContent = revisit ? '昨日复习 · 换句辨义' : '今日学习 · ' + mode;
     $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
     $('progress').max = currentTask.target;
     $('progress').value = n;

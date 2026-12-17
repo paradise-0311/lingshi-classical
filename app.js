@@ -42,7 +42,8 @@ const readingLessons = {
 };
 
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
-import {ensureTask} from './recommendation.js?v=9201a1e58c91';
+import {ensureTask} from './recommendation.js?v=45df3bf1178e';
+import {yesterday,reviewLine} from './revisit.js?v=632d99871262';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {checkedData} from './growth.js?v=9422a5aef611';
 import {brand, homeTitle as HOME} from './product.js?v=142';
@@ -807,7 +808,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=1ddb8dbf6a4c')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=5d85e1d19731')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -1088,6 +1089,17 @@ function dashboard(g, today) {
     notes.push((task.books.length===6?'中考复习':'跨册复习')+' · '+task.books[0]+'至'+task.books.at(-1));
   }
   if (max < task.dailyTarget) notes.push('当前学习范围今日可练'+max+'道题。可在学习设置中选择跨册综合复习。');
+  const recap = $('#yesterday');
+  recap.hidden = true;
+  recap.replaceChildren();
+  const review = yesterday(g,task,bank);
+  const left = review.filter(row=>row.to && !task.completedIds.includes(row.to.id));
+  if (left.length) notes.push('先换个句子，复习昨天的“'+left.map(row=>row.from.w.term).join('”和“')+'”。');
+  const missed = review.filter(row=>!row.to);
+  if (missed.length) {
+    recap.append(node('summary','','回看昨天的原句'), ...missed.map(row=>reviewLine(bank,row.from)));
+    recap.hidden = false;
+  }
   $('#task-note').hidden = !notes.length;
   $('#task-note').textContent = notes.join(' ');
   $('#daily').textContent = {ready:'开始今日学习',started:'继续今日学习',completed:'查看今日成果',empty:'暂无可练题目'}[task.status];
@@ -1101,6 +1113,7 @@ function dashboard(g, today) {
   showLesson();
   shownDay = today;
 }
+let creatingTask = false;
 async function enter() {
   const alert = $('#alert');
   alert.hidden = true;
@@ -1135,9 +1148,21 @@ async function enter() {
   }
   const today = localDay();
   if (!store.data.dailyTasks[today]) {
-    const next = structuredClone(store.data);
-    await ensureTask(next,bank,next.practice);
-    try { await store.save(next); } catch(e) { window.czStudy?.('save_error'); return warn(e.message); }
+    // pageshow and visibilitychange may both fire during the recommendation fetch.
+    if (creatingTask) return;
+    creatingTask = true;
+    try {
+      const next = structuredClone(store.data);
+      await ensureTask(next,bank,next.practice);
+      await store.save(next);
+    } catch(e) {
+      // A second tab may already have saved a valid task. Adopt its order.
+      if (store.changed()) await store.open();
+      if (store.issue || !store.data?.dailyTasks[today]) {
+        window.czStudy?.('save_error');
+        return warn(e.message);
+      }
+    } finally { creatingTask = false; }
   }
   $('#profile').hidden = true;
   dashboard(store.data,today);
@@ -1148,7 +1173,7 @@ async function enter() {
   }
 }
 async function refresh() {
-  if (!store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;
+  if (loading || creatingTask || !store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;
   if (editing) {
     if (store.changed()) warn('另一页面已更新记录，请重新读取后再设置。');
     return;

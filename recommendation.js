@@ -1,4 +1,5 @@
 import * as life from './growth.js?v=9422a5aef611';
+import {remember,due} from './revisit.js?v=632d99871262';
 
 // Keep the original task and all its saved orders when changing settings or toggling the engine.
 export async function ensureTask(g, bank, quiz, now = new Date()) {
@@ -15,13 +16,13 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
     if (!response.ok) throw Error('无法读取推荐设置');
     const config = await response.json();
     if (config.recommendationEnabled !== true) return original();
-    const api = await import('./recommendation-engine.js?v=140');
+    const api = await import('./recommendation-engine.js?v=77902b70af73');
     const model = await api.projection(bank);
     const seed = crypto.getRandomValues(new Uint32Array(1))[0];
     let candidate;
     const task = api.ensureWithSwitch(g, bank, quiz, now, life, config,
       () => {
-        const shadow = api.createShadow(model, api.rules, g, bank, life, now, seed, 'D2', config.versions);
+        const shadow = api.createShadow(model, api.rules, g, bank, life, now, seed, 'D2', config.versions, due(g,date,bank));
         candidate = shadow.task;
         return shadow;
       });
@@ -33,11 +34,14 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
   }
 }
 
-export async function recordAttempt(g, id, correct, now) {
+export async function recordAttempt(g, id, correct, now, bank) {
+  const task = g.dailyTasks[life.localDay(now)];
+  const finished = task?.status === 'completed';
   life.recordAttempt(g, id, correct, now);
+  if (bank && !finished && task?.status === 'completed') remember(g,task,bank);
   if (g.cf3Interrupted || !g.dailyTasks[life.localDay(now)]?.recommendationVersion) return;
   try {
-    const api = await import('./recommendation-engine.js?v=140');
+    const api = await import('./recommendation-engine.js?v=77902b70af73');
     api.appendAttempt(g, id, correct, now);
   } catch {
     g.cf3Interrupted = true;

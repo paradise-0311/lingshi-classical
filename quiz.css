@@ -199,6 +199,14 @@ mark { text-decoration: underline; text-decoration-color: #b48b36; text-underlin
 #progress, #quit { flex-shrink: 0; }
 .daily-summary { padding-top: 42px; }
 .daily-summary h1 { color: var(--pine); }
+.tomorrow { text-align: left; margin: 22px 0; padding: 15px 18px 6px; border-radius: 9px; background: #f5f5ed; }
+.tomorrow h2 { font: 600 17px/1.5 var(--sans); margin: 0 0 10px; }
+.tomorrow .review-line-item p { margin: 4px 0 0; }
+.tomorrow .muted { margin: 0; padding: 9px 0 6px; border-top: 1px solid var(--ls-line); }
+@media (max-width:420px) {
+  .tomorrow { padding-inline: 12px; margin: 16px 0; }
+  .tomorrow .review-line-item p { font-size: 18px; }
+}
 @media (max-width: 420px) {
   .return { font-size: 13px; }
   .topline { gap: 8px; }

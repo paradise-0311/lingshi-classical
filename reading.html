@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-MAuOtlXFeFOoFMB5x0BWHAjh/sf3/pe+3GYkq2dPFQs='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'self' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-cra84qDNcLLdEdAiVVkLNVWSjeIA+rYH2nOPfnXGsz0='; connect-src https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>词之以恒 · 领世文学</title>
 <link rel="icon" href="data:image/svg+xml;base64,PHN2ZyB4bWxucz0iaHR0cDovL3d3dy53My5vcmcvMjAwMC9zdmciIHZpZXdCb3g9IjAgMCAyNCAyNCIgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByb2xlPSJpbWciIGFyaWEtbGFiZWxsZWRieT0idGl0bGUiPgogIDx0aXRsZSBpZD0idGl0bGUiPumihuS4luaWh+WtpjwvdGl0bGU+CiAgPHJlY3Qgd2lkdGg9IjI0IiBoZWlnaHQ9IjI0IiByeD0iNSIgZmlsbD0iIzIwM2I0YiIvPgogIDxwYXRoIGQ9Ik0zIDVjNC0xIDYtMSA5IDEgMy0yIDUtMiA5LTF2MTRjLTQtMS02LTEtOSAxLTMtMi01LTItOS0xWiBNMTIgNnYxNCIgZmlsbD0ibm9uZSIgc3Ryb2tlPSIjZjhmNmYwIiBzdHJva2Utd2lkdGg9IjIiIHN0cm9rZS1saW5lY2FwPSJyb3VuZCIgc3Ryb2tlLWxpbmVqb2luPSJyb3VuZCIvPgo8L3N2Zz4K">
 <style>:root {
@@ -107,6 +107,47 @@ footer{border-top:1px solid var(--line);margin:0 var(--gutter);padding:18px 0;co
 #next button{display:flex;align-items:center;gap:4px;max-width:49%;text-align:left}
 #next button:last-child{text-align:right}
 #next svg{width:16px}
+#lesson-check{display:flex;align-items:center;gap:18px;justify-content:space-between;margin:0 var(--gutter) 22px;padding:17px 20px;border-radius:10px;background:#edf3ee}
+#lesson-check h2{font:600 20px/1.45 var(--song);letter-spacing:.04em}
+#lesson-check p{color:var(--muted);font:14px/1.6 var(--sans);margin-top:3px}
+.try-lesson,#resume-drill{display:flex;align-items:center;justify-content:center;gap:9px;min-height:46px;padding:10px 19px;font:600 16px/1.5 var(--sans);color:white;background:var(--teal);border-radius:8px;white-space:nowrap}
+.try-lesson:hover,#resume-drill:hover{color:white;background:#164e4b}
+#resume-drill{position:fixed;bottom:calc(14px + env(safe-area-inset-bottom,0px));left:50%;transform:translateX(-50%);box-shadow:0 3px 12px #132c343b;z-index:3}
+body:has(#resume-drill:not([hidden])) .spread{padding-bottom:calc(90px + env(safe-area-inset-bottom,0px))}
+#drill{width:min(92%,555px);max-height:88vh;max-height:88dvh}
+#drill .panel-top{min-height:53px;gap:8px;font-size:15px}
+#drill .panel-top span{color:var(--teal);margin-left:auto;font-variant-numeric:tabular-nums}
+#drill .dismiss{color:var(--muted);display:grid;place-items:center;min-width:42px}
+#drill-body{padding:20px 24px 24px;overflow-wrap:anywhere}
+#drill-body h3{font:600 19px/1.55 var(--sans)}
+.drill-sentence{display:block;font:22px/1.75 var(--kai);margin:13px 0 18px;border-left:3px solid #b69262;padding:6px 0 6px 14px}
+.drill-options{display:grid;gap:9px}
+.drill-options button{display:flex;align-items:center;gap:12px;padding:10px 14px;min-height:48px;text-align:left;font-size:16px;border:1px solid #c8d2cf;border-radius:8px}
+.drill-options button:enabled:hover{border-color:var(--teal);background:#f1f7f3}
+.drill-options button:disabled{opacity:1}
+.drill-options b{font:600 16px Georgia,serif;color:var(--muted)}
+.drill-options small{margin-left:auto;font-size:13px;flex-shrink:0}
+.drill-options .right{background:#e8f2eb;border-color:#619184;color:#175949}
+.drill-options .wrong{background:#fcf0e8;border-color:#cb9573;color:#904429}
+.drill-feedback{margin-top:16px;line-height:1.75}
+.drill-feedback strong{display:block;color:var(--teal);font-size:16px}
+.drill-feedback p{margin-top:4px}
+.drill-actions{margin-top:18px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+.drill-link{display:inline-flex;align-items:center;gap:6px;color:var(--teal);font-weight:600}
+.drill-row{padding:12px 0;border-bottom:1px solid var(--line);display:flex;align-items:center;gap:10px}
+.drill-row span{flex:1}
+.drill-row .drill-link{flex-shrink:0}
+.drill-row small{color:var(--muted)}
+.drill-row small.missed{color:#934119}
+@media(max-width:600px){
+ #lesson-check{display:block;padding:14px 16px;margin-bottom:17px}
+ #lesson-check button{width:100%;margin-top:12px}
+ #drill-body{padding:16px}#drill .panel-top{padding:0 10px 0 16px;font-size:14px}
+ .drill-sentence{font-size:20px;padding-left:10px}
+ .drill-options button{gap:8px;padding:9px 10px}
+ .drill-row{font-size:14px;gap:6px}
+ .drill-actions .try-lesson{font-size:15px;padding-inline:15px}
+}
 #rail{position:sticky;top:14px;max-height:calc(100dvh - 28px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin}
 .panel-top{padding:0 22px;min-height:60px;border-bottom:1px solid var(--line);justify-content:space-between}
 .panel-top h2,.toolbar-title{font:600 17px/1.4 var(--sans);gap:9px}
@@ -377,7 +418,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
   input[type=search], select, .sources select { font-size: 16px; }
 }
 </style>
-<meta name="version" content="V1.6.0">
+<meta name="version" content="V1.7.0">
 <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
 (() => {
   'use strict';
@@ -457,7 +498,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
     pending.length=0;
   };
 })();</script>
-<script src="analytics.js?v=b88d55825e5e" defer></script>
+<script src="analytics.js?v=e2b9e0c81e19" defer></script>
 </head>
 <body>
 <svg aria-hidden="true" width="0" height="0" style="position:absolute">
@@ -509,12 +550,22 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
    </div>
    <div id="paper" aria-labelledby="title"></div>
    <div id="cards" hidden></div>
+   <section id="lesson-check" hidden aria-label="篇后练习">
+    <div><h2>读完，试试身手</h2><p>用本篇原句辨词义，不计入每日任务。</p></div>
+    <button class="try-lesson" id="begin-drill" aria-haspopup="dialog"></button>
+   </section>
    <footer><div id="cite"></div><div id="translation-note" hidden></div><div id="next"></div></footer>
   </article>
   <aside id="rail" aria-label="随文释义"></aside>
  </div>
 </main>
 <dialog id="mobile" aria-label="随文释义"></dialog>
+<dialog id="drill" aria-labelledby="drill-title">
+ <div class="panel-top"><strong id="drill-title"></strong><span id="drill-count"></span><button class="dismiss" id="close-drill" aria-label="返回课文"><svg aria-hidden="true"><use href="#close"/></svg></button></div>
+ <div id="drill-body" tabindex="-1"></div>
+</dialog>
+<button id="resume-drill" hidden></button>
+<script type="application/json" id="drill-bank">{"version":"34b3ffca7c40","lessons":{"lang":[{"id":"sf2fec41a64fd98047f23","line":0,"term":"乃","text":"乃悟前狼假寐，盖以诱敌。","start":0,"at":"210-211","prompt":"","options":["才","是","详细"],"answer":0,"reason":"发现另一只狼打洞之后，屠户才明白前狼的用意。"},{"id":"seb6bc3bd74223f6c63a9","line":1,"term":"亦","text":"屠自后断其股，亦毙之。","start":7,"at":"206-207","prompt":"","options":["也","不","全、都"],"answer":0,"reason":"前一只狼已被杀死，“亦”把后一只狼的结局和前一只联系起来。"},{"id":"s4964abb3fa460219e66b","line":2,"term":"亦","text":"狼亦黠矣，而顷刻两毙，禽兽之变诈几何哉？","start":1,"at":"223-224","prompt":"","options":["也","只、仅仅","有时"],"answer":0,"reason":"两狼配合设伏，作者承认狼也很狡猾，再写它们很快丧命。"},{"id":"sbf1e20cf28f3999fb72f","line":3,"term":"从","text":"一狼得骨止，一狼仍从。","start":9,"at":"41-42","prompt":"","options":["跟随","听从","离开"],"answer":0,"reason":"另一只狼得到骨头停下，这一只仍跟在屠户后面。"},{"id":"sc762fe8d63d937cdb55e","line":4,"term":"似","text":"久之，目似瞑，意暇甚。","start":4,"at":"140-141","prompt":"","options":["像","担任","居住"],"answer":0,"reason":"下文点明狼在假睡，闭眼只是外表给人的印象。"},{"id":"s930fb89c5e94e54ee50e","line":5,"term":"去","text":"少时，一狼径去，其一犬坐于前。","start":6,"at":"127-128","prompt":"","options":["离开","到、到达","等待"],"answer":0,"reason":"一狼走开，另一狼仍坐在屠户前面。"},{"id":"s92bf66002dd690011361","line":6,"term":"复","text":"复投之，后狼止而前狼又至。","start":0,"at":"43-44","prompt":"","options":["又、再","曾经","终于"],"answer":0,"reason":"前面已经投过骨头，这回重复同一动作。"},{"id":"s64d88c779ceb705495f4","line":7,"term":"如","text":"骨已尽矣，而两狼之并驱如故。","start":11,"at":"67-68","prompt":"","options":["好像、如同","违背","跟随"],"answer":0,"reason":"“故”指原先的情形，两狼仍照先前那样追赶。"},{"id":"s1b0e70f88b83b04a4ce8","line":5,"term":"少时","text":"少时，一狼径去，其一犬坐于前。","start":0,"at":"121-123","prompt":"","options":["一会儿","第二年","白天"],"answer":0,"reason":"夹在两狼对峙和一狼离开之间，写相隔时间很短。"},{"id":"s04c4a4f90429d0133a3a","line":7,"term":"并","text":"骨已尽矣，而两狼之并驱如故。","start":9,"at":"65-66","prompt":"","options":["一同、一并","只，只有","大体、差不多"],"answer":0,"reason":"“两狼”共同做“驱”这个动作。"},{"id":"s423c4c1e4fd20127876e","line":8,"term":"归","text":"一屠晚归，担中肉尽，止有剩骨。","start":3,"at":"3-4","prompt":"","options":["返回、回去","步行、行走","沿着，顺着"],"answer":0,"reason":"“晚”交代时间，屠户正在回家的路上。"},{"id":"s9263f35ddb18187682de","line":9,"term":"惧","text":"屠惧，投以骨。","start":1,"at":"26-27","prompt":"","options":["害怕、恐惧","担忧、忧虑","遗憾"],"answer":0,"reason":"两狼一直紧跟，屠户因此投骨想摆脱它们。"},{"id":"sb905f943db821b1875b7","line":10,"term":"暴","text":"屠暴起，以刀劈狼首，又数刀毙之。","start":1,"at":"148-149","prompt":"","options":["突然，急骤地","格外、尤其","慢慢地"],"answer":0,"reason":"狼正假睡，屠户猛然起身发动攻击。"},{"id":"sa3faa9c16532369094eb","line":11,"term":"欲","text":"方欲行，转视积薪后，一狼洞其中，意将隧入以攻其后也。","start":1,"at":"164-165","prompt":"","options":["将要","终于","曾经"],"answer":0,"reason":"“方”写屠户正准备动身，这时他回头察看。"},{"id":"se839d21db07b359c5515","line":4,"term":"甚","text":"久之，目似瞑，意暇甚。","start":9,"at":"145-146","prompt":"","options":["很，非常","向来、一向","大约"],"answer":0,"reason":"放在“暇”后，突出狼神情悠闲的程度。"},{"id":"sae6e2a21c55511327de5","line":12,"term":"甚","text":"途中两狼，缀行甚远。","start":7,"at":"22-23","prompt":"","options":["很，非常","向来、一向","大约"],"answer":0,"reason":"修饰“远”，写两狼跟随的距离之长。"},{"id":"s8a342a31117543b0d641","line":13,"term":"窘","text":"屠大窘，恐前后受其敌。","start":2,"at":"72-73","prompt":"","options":["困窘、为难","清楚，明白","高兴的样子"],"answer":0,"reason":"骨头用尽而两狼仍追，屠户陷入进退两难的境地。"},{"id":"se421159af158414c476c","line":6,"term":"至","text":"复投之，后狼止而前狼又至。","start":11,"at":"54-55","prompt":"","options":["到、到达","离开","等待"],"answer":0,"reason":"后狼停下，前狼却又来到屠户跟前。"},{"id":"s8808fa647522b904328d","line":14,"term":"薪","text":"顾野有麦场，场主积薪其中，苫蔽成丘。","start":9,"at":"90-91","prompt":"","options":["柴火","热水","眼泪"],"answer":0,"reason":"后文说堆成苫盖，说明场主堆放的是成捆的柴草。"},{"id":"s8e8ed05d9764e8c3e539","line":11,"term":"行","text":"方欲行，转视积薪后，一狼洞其中，意将隧入以攻其后也。","start":2,"at":"165-166","prompt":"","options":["行走","靠近","躲避"],"answer":0,"reason":"屠户刚要动身便回头查看柴堆。"},{"id":"s7b3e73c1c5fffe1aaaf4","line":12,"term":"行","text":"途中两狼，缀行甚远。","start":6,"at":"21-22","prompt":"","options":["行走","靠近","躲避"],"answer":0,"reason":"“缀”写紧跟，后面的距离说明已经走了很远。"},{"id":"s914507d6987480dd8cf8","line":2,"term":"顷刻","text":"狼亦黠矣，而顷刻两毙，禽兽之变诈几何哉？","start":6,"at":"228-230","prompt":"","options":["短时间，片刻","第二天","很长一段时间"],"answer":0,"reason":"狼虽狡猾却很快都死了，突出时间之短。"},{"id":"s2eb7274c7bcba612699d","line":14,"term":"顾","text":"顾野有麦场，场主积薪其中，苫蔽成丘。","start":0,"at":"81-82","prompt":"","options":["回头看","到、到达","返回、回去"],"answer":0,"reason":"屠户转头察看周围，发现野外有麦场。"},{"id":"vcb381eede0600292aa8c24fd","line":1,"term":"其","text":"屠自后断其股，亦毙之","start":4,"at":"203-204","prompt":"","options":["它的","其中的","那个","难道"],"answer":0,"reason":"“其股”指狼的大腿。"},{"id":"v8e5708f56f51e8d6af0066e7","line":5,"term":"其","text":"少时，一狼径去，其一犬坐于前","start":8,"at":"129-130","prompt":"","options":["其中的","它的","那个","难道"],"answer":0,"reason":"前面说一只狼径直离开，“其一”便指两只狼中的另一只。"},{"id":"v9f3299f22affd4861e765e4c","line":0,"term":"以","text":"乃悟前狼假寐，盖以诱敌","start":8,"at":"218-219","prompt":"","options":["来、为了","因为","用、拿","凭借"],"answer":0,"reason":"假睡是做法，诱使对方上当是这样做的目的。"},{"id":"v3c42f42adbe37058b2574ddf","line":11,"term":"以","text":"意将隧入以攻其后也","start":4,"at":"183-184","prompt":"","options":["来、为了","因为","用、拿","凭借"],"answer":0,"reason":"打洞进入柴堆是手段，从后面袭击屠户是目的。"},{"id":"v041940c6d1604ce67542b020","line":10,"term":"以","text":"屠暴起，以刀劈狼首","start":4,"at":"151-152","prompt":"","options":["用、拿","因为","来、为了","从"],"answer":0,"reason":"“劈”是动作，“刀”说明用什么来劈。"},{"id":"vacf5f4e272f8cc42ef1b1660","line":5,"term":"于","text":"其一犬坐于前","start":4,"at":"133-134","prompt":"","options":["在","从","到","对于"],"answer":0,"reason":"“前”是方位，说明狼坐在哪里。"},{"id":"v6d8192c59faffa94fb9f0b8b","line":15,"term":"乃","text":"屠乃奔倚其下，弛担持刀","start":1,"at":"100-101","prompt":"","options":["于是、就","竟然","你、你的","是"],"answer":0,"reason":"看见麦场的柴堆后，屠户接着奔过去倚靠在下面。"},{"id":"v918ad0b2dfca9d6d5919bf30","line":13,"term":"大","text":"屠大窘，恐前后受其敌","start":1,"at":"71-72","prompt":"","options":["很、非常","大概","大多","向来"],"answer":0,"reason":"骨已投尽，狼仍紧跟，“大”强调困境之深。"},{"id":"v844234ec8d3cc7a57628b07c","line":1,"term":"自","text":"屠自后断其股","start":1,"at":"200-201","prompt":"","options":["从、自从","自己","如果","自然"],"answer":0,"reason":"“后”说明屠户从哪个方向动手。"}],"w13":[{"id":"s0db4eb5e1147d0e7f50f","line":0,"term":"响","text":"每至晴初霜旦，林寒涧肃，常有高猿长啸，属引凄异，空谷传响，哀转久绝。","start":27,"at":"158-159","prompt":"","options":["回声","书信","营垒"],"answer":0,"reason":"猿声在空谷里传回来，久久不绝。"},{"id":"se307a3bc6f44fe626d55","line":0,"term":"属","text":"每至晴初霜旦，林寒涧肃，常有高猿长啸，属引凄异，空谷传响，哀转久绝。","start":19,"at":"150-151","prompt":"","options":["连接、接连","类别","归属、隶属"],"answer":0,"reason":"“引”写声音延长，猿啸一声接一声。"},{"id":"s0655bb27221de65304da","line":1,"term":"或","text":"或王命急宣，有时朝发白帝，暮到江陵，其间千二百里，虽乘奔御风，不以疾也。","start":0,"at":"52-53","prompt":"","options":["有时","屡次","更加"],"answer":0,"reason":"只在急传王命这样的特殊时候才有下文的行程。"},{"id":"s82a78ddee68a18d4bb99","line":2,"term":"湍","text":"春冬之时，则素湍绿潭，回清倒影，绝巘多生怪柏，悬泉瀑布，飞漱其间，清荣峻茂，良多趣味。","start":7,"at":"95-96","prompt":"","options":["急流","类别","道理"],"answer":0,"reason":"“素”写白色，与绿潭相对的是白色急流。"},{"id":"sb899829aa57c277d0f5c","line":3,"term":"溯","text":"至于夏水襄陵，沿溯阻绝。","start":8,"at":"48-49","prompt":"","options":["逆流而上","贬官、流放","拜访、拜谒"],"answer":0,"reason":"与顺流而下的“沿”并列，说两个方向的航行都受阻。"},{"id":"s5c193f86d50053f3b527","line":4,"term":"略无","text":"自三峡七百里中，两岸连山，略无阙处。","start":13,"at":"13-15","prompt":"","options":["毫无、一点也没有","共同、一起","总是，就（每次便）"],"answer":0,"reason":"两岸连山，强调看不到一处中断。"},{"id":"sa4343f8538c57bb5acd0","line":0,"term":"绝","text":"每至晴初霜旦，林寒涧肃，常有高猿长啸，属引凄异，空谷传响，哀转久绝。","start":32,"at":"163-164","prompt":"","options":["停止、消失","极、非常","带领、率领"],"answer":0,"reason":"“久”说明猿声回荡很长时间才消失。"},{"id":"s9b79728cd0039bbc3e39","line":3,"term":"绝","text":"至于夏水襄陵，沿溯阻绝。","start":10,"at":"50-51","prompt":"","options":["隔断、阻断","极、非常","推辞，推托"],"answer":0,"reason":"夏水漫上山陵，两个方向的水路都被截断。"},{"id":"sdd84f18703c6a7e6ab2e","line":4,"term":"阙","text":"自三峡七百里中，两岸连山，略无阙处。","start":15,"at":"15-16","prompt":"","options":["空缺、缺口","消息、传闻","边际，边上"],"answer":0,"reason":"“阙”同“缺”，两岸山相连，没有断开的地方。"},{"id":"va8ef69e69cfa66b40256bb42","line":6,"term":"自","text":"自非亭午夜分，不见曦月","start":0,"at":"28-29","prompt":"","options":["如果","从","自己","在"],"answer":0,"reason":"“自非”可读作如果不是，下文给出看不见日月的结果。"},{"id":"v2ac3f4a56624aadc4a5626f0","line":5,"term":"故","text":"故渔者歌曰","start":0,"at":"165-166","prompt":"","options":["所以、因此","故意","旧的","缘故"],"answer":0,"reason":"承接猿声凄厉、回声不绝的描写，引出渔歌中落泪的缘由。"},{"id":"vba1f03c21c53aaaa7f7eef2c","line":1,"term":"虽","text":"虽乘奔御风，不以疾也","start":0,"at":"77-78","prompt":"","options":["即使","因为","只要","但是"],"answer":0,"reason":"设想骑快马、驾疾风这样的极端条件，仍比不上水势之快。"}],"yue":[{"id":"s33d510045ae80dbb730f","line":0,"term":"临","text":"登斯楼也，则有心旷神怡，宠辱偕忘，把酒临风，其喜洋洋者矣。","start":19,"at":"325-326","prompt":"","options":["面对、遇到","成为、形成","争着、争相"],"answer":0,"reason":"“把酒”写手上动作，“风”交代人迎着什么。"},{"id":"sdfc8d9a87be89055ef3e","line":1,"term":"乐","text":"而或长烟一空，皓月千里，浮光跃金，静影沉璧，渔歌互答，此乐何极！","start":28,"at":"302-303","prompt":"","options":["快乐，乐趣","以……为乐","担忧、忧虑"],"answer":0,"reason":"“此”承接赏月听歌的感受，“何极”感叹它无穷无尽。"},{"id":"sd3a7fa36f48c97972979","line":0,"term":"偕","text":"登斯楼也，则有心旷神怡，宠辱偕忘，把酒临风，其喜洋洋者矣。","start":14,"at":"320-321","prompt":"","options":["一起、一同","大体、差不多","只、仅仅"],"answer":0,"reason":"“宠”和“辱”都是忘掉的对象。"},{"id":"sf10e462b5a53c08b5a88","line":2,"term":"先","text":"其必曰“先天下之忧而忧，后天下之乐而乐”乎！","start":4,"at":"408-409","prompt":"","options":["在……之前","以……为乐","值得、堪"],"answer":0,"reason":"与后文“后天下之乐而乐”对举，忧在众人之前。"},{"id":"s085ae79cceccf21926cc","line":3,"term":"去","text":"登斯楼也，则有去国怀乡，忧谗畏讥，满目萧然，感极而悲者矣。","start":7,"at":"210-211","prompt":"","options":["离开","到、到达","跟随"],"answer":0,"reason":"“怀乡”是身在异地的感受，“国”指所离开的国都。"},{"id":"sa4c9be7ceeaeb3fed714","line":4,"term":"吾","text":"微斯人，吾谁与归？","start":4,"at":"432-433","prompt":"","options":["我","你","自己"],"answer":0,"reason":"“谁”是要与之同道的人，发问者在说自己。"},{"id":"s16f6d0da5b4a607d2982","line":5,"term":"尝","text":"予尝求古仁人之心，或异二者之为，何哉？","start":1,"at":"339-340","prompt":"","options":["曾经","已经","将要"],"answer":0,"reason":"“予”回顾自己过去探求古仁人心境的经历。"},{"id":"s2dd45390fa1c5355d439","line":2,"term":"必","text":"其必曰“先天下之忧而忧，后天下之乐而乐”乎！","start":1,"at":"405-406","prompt":"","options":["一定","大约","有时"],"answer":0,"reason":"作者推想古仁人会说出怎样的话，语气肯定。"},{"id":"sdf994d4647a2730d72bc","line":1,"term":"或","text":"而或长烟一空，皓月千里，浮光跃金，静影沉璧，渔歌互答，此乐何极！","start":1,"at":"275-276","prompt":"","options":["有时","屡次","更加"],"answer":0,"reason":"月明无烟是湖面有时出现的另一种景象。"},{"id":"s78cc201ea9c32000ba89","line":4,"term":"斯","text":"微斯人，吾谁与归？","start":1,"at":"429-430","prompt":"","options":["这、这样","是，表示判断","自己"],"answer":0,"reason":"放在“人”前，承接上文所说的古仁人。"},{"id":"sec288b0a38cbfd95a37f","line":6,"term":"明年","text":"越明年，政通人和，百废具兴，乃重修岳阳楼，增其旧制，刻唐贤今人诗赋于其上，属予作文以记之。","start":1,"at":"16-18","prompt":"","options":["第二年","一会儿","短时间，片刻"],"answer":0,"reason":"从滕子京被贬任职那年算起，再过一年。"},{"id":"s5657a240c465e19344a6","line":7,"term":"是","text":"是进亦忧，退亦忧。","start":0,"at":"387-388","prompt":"","options":["这、这样","是，表示判断","自己"],"answer":0,"reason":"概括居庙堂、处江湖两种情形，再作推论。"},{"id":"s706ba7633dc8746537de","line":8,"term":"薄","text":"若夫霪雨霏霏，连月不开，阴风怒号，浊浪排空，日星隐耀，山岳潜形，商旅不行，樯倾楫摧，薄暮冥冥，虎啸猿啼。","start":42,"at":"193-194","prompt":"","options":["迫近、接近","成为、形成","争着、争相"],"answer":0,"reason":"“暮”是傍晚，天色渐暗说明已接近这个时刻。"},{"id":"s944ab76887576c542eee","line":9,"term":"谪","text":"庆历四年春，滕子京谪守巴陵郡。","start":9,"at":"9-10","prompt":"","options":["贬官、流放","逆流而上","隔断、阻断"],"answer":0,"reason":"“守巴陵郡”交代被贬后担任的地方官职。"},{"id":"s081006d36b5c5f6d535e","line":10,"term":"际","text":"衔远山，吞长江，浩浩汤汤，横无际涯，朝晖夕阴，气象万千，此则岳阳楼之大观也，前人之述备矣。","start":15,"at":"89-90","prompt":"","options":["边际，边上","空缺、缺口","消息、传闻"],"answer":0,"reason":"“横无”写湖面广阔，看不到尽头。"},{"id":"v5e31415796c429763a1d2470","line":6,"term":"以","text":"属予作文以记之","start":4,"at":"56-57","prompt":"","options":["来、为了","因为","用、拿","凭借"],"answer":0,"reason":"“作文”是受托做的事，“记之”交代写作的目的。"},{"id":"v53fb71957dd2b36a93130e91","line":12,"term":"以","text":"不以物喜","start":1,"at":"358-359","prompt":"","options":["因为","把","为了","凭借"],"answer":0,"reason":"“物”是可能使人高兴的原因。"},{"id":"v404260f17f52d5d1e447a00c","line":11,"term":"于","text":"多会于此","start":2,"at":"138-139","prompt":"","options":["在","从","到","对于"],"answer":0,"reason":"“此”承接上文地点，交代迁客骚人会集之处。"},{"id":"v57bca0f90a27283d50464e9e","line":6,"term":"于","text":"刻唐贤今人诗赋于其上","start":7,"at":"48-49","prompt":"","options":["在","从","到","对于"],"answer":0,"reason":"“其上”交代诗赋刻在什么地方。"},{"id":"v94f407c74cb4739e69f411e7","line":4,"term":"与","text":"吾谁与归","start":2,"at":"434-435","prompt":"","options":["和、同","给","参与","推举"],"answer":0,"reason":"可顺读为“吾与谁归”，“谁”问同道的人。"},{"id":"vae8217a66ddc7db6d37d5650","line":6,"term":"乃","text":"乃重修岳阳楼","start":0,"at":"29-30","prompt":"","options":["于是、就","竟然","你、你的","是"],"answer":0,"reason":"先有“政通人和，百废具兴”，接着写重修岳阳楼。"},{"id":"v865a0f237f51631fe3966e0e","line":5,"term":"何","text":"或异二者之为，何哉","start":7,"at":"354-355","prompt":"","options":["为什么","哪里","多少","哪一个"],"answer":0,"reason":"先说古仁人或许不同于前两种人，再追问原因。"},{"id":"vd72df8fb7af6acc5592bd02e","line":3,"term":"然","text":"满目萧然","start":3,"at":"223-224","prompt":"","options":["……的样子","然而","这样","对、正确"],"answer":0,"reason":"接在“萧”后，写满眼景物萧条的样子。"},{"id":"v7054c285698031869d528c05","line":0,"term":"偕","text":"宠辱偕忘","start":2,"at":"320-321","prompt":"","options":["一起、都","分别","逐渐","几乎"],"answer":0,"reason":"“宠”和“辱”相对，都是“忘”的对象。“偕”说明得宠和受辱两种得失都放下了。"}]}}</script>
 <dialog id="menu" class="lesson-catalog" aria-labelledby="menu-title">
     <div class="catalog-heading">
       <h2 id="menu-title">课文目录</h2>
@@ -754,6 +805,7 @@ function lessonNav(){
   $('#next').replaceChildren(left,right);
 }
 function load(){
+  resetDrill();
   for(const dlg of [menu,mobile,entry])if(dlg.open)dlg.close();
   lesson=lessons.find(l=>'#'+l.key===location.hash)||lessons.find(l=>l.key==='w22')||lessons[0];
   savedParagraph=undefined;
@@ -772,6 +824,7 @@ function load(){
   $('#translation-note').textContent='译文据万唯《试题研究·古诗文阅读》（2025 河北）第 '+lesson.translationPages+' 页“教参译文”整理。';
   paintLandscape(lesson.key);
   lessonNav();controls();display();showDetail(false);window.scrollTo(0,0);
+  offerDrill();
   window.czStudy?.('reading_open');
   // Only remember actual reading, outside the versioned practice record.
   if(fromSite)try{
@@ -1180,6 +1233,158 @@ function paintLandscape(key) {
   $('#scene').innerHTML=s.join('');
 }
 
+// This three-lesson subset is built from the verified single-question bank.
+// It never opens or writes a daily task, a wrong-answer list or a practice round.
+const drills=JSON.parse($('#drill-bank').textContent);
+const drill=$('#drill'), startDrill=$('#begin-drill'), resumeDrill=$('#resume-drill');
+const drillKey=()=> 'lingshi.classical.readingQuiz.'+drills.version+'.'+lesson.key;
+const rounds=new Map();
+let round, origin;
+function mix(values){
+  const a=values.slice();
+  for(let i=a.length-1;i>0;i--){
+    const j=Math.floor(Math.random()*(i+1));
+    [a[i],a[j]]=[a[j],a[i]];
+  }
+  return a;
+}
+function resetDrill(){
+  round=origin=null;
+  if(drill.open)drill.close();
+  resumeDrill.hidden=true;
+  $('#lesson-check').hidden=true;
+}
+function stash(){
+  rounds.set(lesson.key,round);
+  try{sessionStorage.setItem(drillKey(),JSON.stringify(round))}catch{}
+}
+function validRound(r,pool,count){
+  if(!r||!Array.isArray(r.queue)||r.queue.length!==count||!Number.isInteger(r.index)||
+    r.index<0||r.index>count||!Array.isArray(r.answers)||r.answers.length<r.index||
+    r.answers.length>Math.min(count,r.index+1))return false;
+  const used=new Set();
+  return r.queue.every(({id,order},i)=>{
+    const q=pool.find(item=>item.id===id);
+    if(!q||used.has(q.line)||!Array.isArray(order)||order.length!==q.options.length||
+      new Set(order).size!==order.length||!order.every(x=>Number.isInteger(x)&&x>=0&&x<order.length))return false;
+    used.add(q.line);
+    return i>=r.answers.length||order.includes(r.answers[i]);
+  });
+}
+function offerDrill(){
+  const pool=drills.lessons[lesson.key];
+  const count=Math.min(3,new Set(pool?.map(q=>q.line)).size);
+  if(!count)return;
+  $('#lesson-check').hidden=false;
+  if(!round)try{
+    const saved=rounds.get(lesson.key)||JSON.parse(sessionStorage.getItem(drillKey()));
+    if(validRound(saved,pool,count))round=saved;
+  }catch{}
+  const label=!round?'练本篇 '+count+' 题':round.index===count?'查看本篇结果':'继续练习 · 第 '+(round.index+1)+' 题';
+  startDrill.replaceChildren(label,icon('arrow'));
+}
+function newRound(){
+  const used=new Set(),queue=[];
+  for(const q of mix(drills.lessons[lesson.key])){
+    if(used.has(q.line))continue;
+    used.add(q.line);
+    queue.push({id:q.id,order:mix(q.options.map((_,i)=>i))});
+    if(queue.length===3)break;
+  }
+  round={queue,index:0,answers:[]};
+  stash();
+  window.czStudy?.('lesson_start');
+}
+function openDrill(){
+  if(!origin)origin={tab,filter,translationOnly,selected,top:window.scrollY,lastTextTab,restoreAt,savedParagraph};
+  resumeDrill.hidden=true;
+  if(!round)newRound();
+  if(!drill.open)drill.showModal();
+  drawDrill();
+}
+function returnToReading(){
+  if(!origin)return;
+  const top=origin.top;
+  ({tab,filter,translationOnly,selected,lastTextTab,restoreAt,savedParagraph}=origin);
+  origin=null;resumeDrill.hidden=true;
+  if(drill.open)drill.close();
+  activeList=listFor(readingTab(tab)?readingKind():tab);
+  display();showDetail(false);offerDrill();
+  startDrill.focus({preventScroll:true});window.scrollTo(0,top);
+}
+function goToLine(q){
+  const o=listFor('全部').find(x=>x.key===q.at);
+  if(!o)return;
+  resumeDrill.hidden=false;
+  drill.close();
+  tab=lastTextTab='原文';filter='全部';
+  locate(o);
+  resumeDrill.textContent=round.index===round.queue.length?'返回本篇结果':'返回第 '+(round.index+1)+' 题';
+  window.czStudy?.('lesson_locate');
+}
+function drawDrill(){
+  const box=$('#drill-body'),pool=drills.lessons[lesson.key],{index,queue,answers}=round;
+  const find=item=>pool.find(q=>q.id===item.id);
+  const count=queue.length;
+  $('#drill-title').textContent='《'+lesson.title+'》篇后练习';
+  $('#drill-count').textContent=index===count?'已完成':(index+1)+' / '+count;
+  box.replaceChildren();
+  const locateButton=q=>button('回原句',()=>goToLine(q),'drill-link','pin');
+  const actions=node('div','drill-actions');
+  if(index===count){
+    const total=queue.filter((item,j)=>find(item).answer===answers[j]).length;
+    box.append(node('h3','',total===count?count+' 题全对！':'答对 '+total+' 题，共 '+count+' 题'));
+    queue.forEach((item,j)=>{
+      const q=find(item),ok=answers[j]===q.answer,line=node('div','drill-row');
+      line.append(node('small',ok?'':'missed',ok?'答对':'再看'),node('span','',q.term+' · '+q.options[q.answer]),locateButton(q));
+      box.append(line);
+    });
+    actions.append(button('再练一轮',()=>{newRound();drawDrill()},'drill-link'),button('返回课文',returnToReading,'try-lesson'));
+    box.append(actions);
+  }else{
+    const item=queue[index],q=find(item),choice=answers[index],done=choice!==undefined;
+    box.append(node('h3','',q.prompt||'“'+q.term+'”在句中是什么意思？'),
+      quote(q.text,[[q.start,q.start+q.term.length]],'drill-sentence'));
+    const buttons=node('div','drill-options');
+    for(const [n,v] of item.order.entries()){
+      const opt=button('',()=>{
+        if(!buttons.isConnected||answers.length!==index)return;
+        answers.push(v);stash();
+        if(!index)window.czStudy?.('lesson_first');
+        if(answers.length===count)window.czStudy?.('lesson_complete');
+        drawDrill();
+      });
+      opt.append(node('b','',String.fromCharCode(65+n)),node('span','',q.options[v]));
+      opt.disabled=done;
+      if(done&&(v===choice||v===q.answer)){
+        opt.className=v===q.answer?'right':'wrong';
+        opt.append(node('small','',v===q.answer?'正确答案':'你的选择'));
+      }
+      buttons.append(opt);
+    }
+    box.append(buttons);
+    if(done){
+      const note=node('div','drill-feedback');
+      note.setAttribute('role','status');
+      note.append(node('strong','',choice===q.answer?'回答正确':'这里的“'+q.term+'”是“'+q.options[q.answer]+'”。'),node('p','',q.reason));
+      actions.append(locateButton(q),button(index+1===count?'查看结果':'下一题',()=>{
+        round.index++;stash();drawDrill();
+      },'try-lesson','arrow'));
+      box.append(note,actions);
+    }
+  }
+  box.focus({preventScroll:true});drill.scrollTop=0;
+  if(index<count&&answers.length>index)drill.scrollTop=drill.scrollHeight;
+}
+startDrill.onclick=resumeDrill.onclick=openDrill;
+$('#close-drill').onclick=returnToReading;
+drill.addEventListener('cancel',event=>{event.preventDefault();returnToReading()});
+drill.addEventListener('close',()=>{if(origin&&resumeDrill.hidden&&!drill.open)returnToReading()});
+drill.onclick=e=>{
+  if(e.target!==drill)return;
+  const r=drill.getBoundingClientRect();
+  if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)returnToReading();
+};
 window.czDialogs?.();updateSize();load();
 </script>
 </body>

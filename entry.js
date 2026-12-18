@@ -3,7 +3,7 @@
 import {key} from './growth-store.js?v=17c257740b29';
 import {storageKey} from './quiz-core.js?v=f25f594c7df1';
 import {scopes, targets, catalogue} from './growth.js?v=b1dba9cfbaeb';
-import {newOpening, restoreOpening, openPair} from './opening.js?v=a9da911bc2ac';
+import {newOpening, restoreOpening, openPair} from './opening.js?v=c175be0b808b';
 
 const $=s=>document.querySelector(s);
 const volumes=catalogue(['七上','七下','八上','八下','九上','九下'].map(book=>({book})));
@@ -75,6 +75,8 @@ function profileForm(current,temporary=false) {
   if($('#home'))$('#home').hidden=true;
   $('#change-profile').hidden=true;
   const draft = current ? {...current} : {grade:'',volume:'',learningScope:'current_volume', dailyTarget:10};
+  const setScene=()=>{document.documentElement.dataset.volume=volumes.find(v=>v.volume===draft.volume)?.code||''};
+  setScene();
   $('#cancel-profile').hidden = !current;
   $('#profile').classList.toggle('direct', direct);
   $('#grade-step').hidden = direct;
@@ -129,9 +131,11 @@ function profileForm(current,temporary=false) {
       radio.checked = !radio.disabled && value === draft[field];
       radio.onchange = () => {
         clearSelectionHint(); draft[field] = value; change?.(); summary();
+        setScene();
         if (!current && field==='volume') window.czStudy?.('book_selected');
       };
       option.append(radio,node('span','choice',label));
+      if(direct && field==='volume')option.dataset.volume=label;
       container.append(option);
     }
   }

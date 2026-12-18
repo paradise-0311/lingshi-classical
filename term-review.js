@@ -1,4 +1,4 @@
-import {seventh} from './final-seven.js?v=59372ea12702';
+import {seventh} from './final-seven.js?v=a1e35fef4863';
 import {termPool} from './final-terms.js?v=a30a90120a31';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f25f594c7df1';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
@@ -189,6 +189,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     remember();
     const scopeName=cumulative?'七上至'+book:book;
     const heading=book==='中考'?'中考复习':scopeName+' · 期末复习';
+    document.documentElement.dataset.volume=book==='中考'?'九下':book;
     const box=el('section',undefined,'panel term-menu final-route');
     const head=el('div',undefined,'route-landscape');
     const actions=el('div',undefined,'route-body');

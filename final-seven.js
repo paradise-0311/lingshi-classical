@@ -326,7 +326,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
   }
   function submit(){
     const b=current();
-    b.submitted=true;record();save();draw();
+    b.submitted=true;record();save();draw(true);
   }
   function review(box,b,p){
     const tail=el('div',undefined,'seven-nav');
@@ -341,11 +341,11 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
         if(b.draft.trim())f.append(el('p','我的译文　'+b.draft));
         f.append(el('h2','参考译文'),el('p',q.model));
       }else{
-        const verdict=el('h2',ok?'正确':'错误','seven-verdict');
-        const row=el('div',undefined,'verdict-row');
-        row.append(verdict,el('span',q.choices[a]));
+        const verdict=el('h2',ok?'正确':'错误','seven-verdict grade '+(ok?'pass':'miss'));
+        const row=el('div',undefined,'grade-line');
+        row.append(verdict,el('span',ok?q.choices[a]:'正确答案：'+q.choices[0],'answer-key'));
         f.append(row);
-        if(!ok)f.append(el('p','正解　'+q.choices[0],'seven-correction'));
+        if(!ok)f.append(el('p','你的选择：'+q.choices[a],'seven-choice'));
       }
       f.append(el('p',q.why));
       box.append(f);
@@ -363,7 +363,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
     }else tail.append(button(label,advance));
     box.append(tail);
   }
-  function draw(){
+  function draw(justAnswered=false){
     if(r.done)return finish();
     const b=current(),p=texts.get(b.passage),q=lookup.get(b.ids[b.step]);
     if(p&&!b.opened){
@@ -400,6 +400,12 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
     if(b.submitted){
       box.classList.add('is-review');
       review(box,b,p);
+      const first=box.querySelector('.seven-answer:not(.translation)');
+      if(first && justAnswered){
+        first.classList.add('just-graded');
+        first.setAttribute('role','status');
+        first.tabIndex=-1;
+      }
     }
     else{
       if(p){
@@ -438,6 +444,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
       if(p){nav.append(next);box.append(nav)}
     }
     layout.append(box);root.append(layout);show(root);message(issue);
+    if(justAnswered)box.querySelector('.just-graded')?.focus({preventScroll:true});
     if(p&&(b.step>0||b.submitted)&&window.innerWidth<=760){
       // Keep reading accessible above the question without returning to its beginning.
       const gap=box.getBoundingClientRect().top;

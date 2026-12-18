@@ -520,10 +520,12 @@ function renderDetail(item, details) {
     const number = String(i + 1).padStart(2, '0');
     const section = renderSense(group, number, item);
     if (groups.length >= 4) {
-      nav.append(button(number + ' ' + group.name, () => {
+      const target=button('', () => {
         section.firstChild.focus({preventScroll: true});
         section.scrollIntoView({block: 'start'});
-      }));
+      });
+      target.append(node('span','index-no',number),node('span','sense-label',group.name));
+      nav.append(target);
     }
     area.append(section);
   });
@@ -834,7 +836,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=7caef109b504')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=9e638802795a')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -847,12 +849,12 @@ let dailyAssets,inlineDaily=false;
 function warmDaily(){
   if(dailyAssets)return dailyAssets;
   const css=node('link');
-  css.rel='stylesheet';css.href='quiz.css?v=093a4a8121e8';css.media='print';
+  css.rel='stylesheet';css.href='quiz.css?v=37f64505a661';css.media='print';
   const styles=new Promise(resolve=>{
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=7caef109b504')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=9e638802795a')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }
@@ -1066,7 +1068,7 @@ function showLesson() {
   $('#lesson-name').textContent = work.title;
   $('#lesson-name').classList.toggle('long',work.title.length>7);
   $('#lesson-byline').textContent = author;
-  $('#lesson-action').textContent = last ? '上次学到 · 继续阅读' : '本册首篇 · 阅读原文';
+  $('#lesson-action').textContent = last ? '继续阅读' : '阅读原文';
   $('#lesson-excerpt').textContent = work.lines.find(line => line.text.length <= 40)?.text || work.lines[0].text;
   const img = $('#lesson-picture');
   const base = 'assets/lessons/'+id;
@@ -1087,6 +1089,8 @@ function showLesson() {
 }
 
 function paintToday(p,today,task,n) {
+  const volume=task?.volume||p.volume;
+  document.documentElement.dataset.volume=volume[0]+volume.slice(-2,-1);
   const max=task?.target ?? p.dailyTarget;
   $('#scope-label').textContent = p.volume;
   $('#change-profile').setAttribute('aria-label', p.volume+'，学习设置');

@@ -47,11 +47,13 @@ import {brand, homeTitle as HOME} from './product.js?v=142';
 import {key} from './growth-store.js?v=17c257740b29';
 import {localDay, scopes, targets, catalogue, allowedBooks} from './growth.js?v=b1dba9cfbaeb';
 import {storageKey} from './quiz-core.js?v=f25f594c7df1';
+import {newOpening,restoreOpening,openPair} from './opening.js?v=568fdf66995e';
+let opening=false,mergeOpening;
 let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
 let runtimeReady=false, runtimeAttempt=0, preview, navigating=false;
 async function getRuntime(){
   if(runtimeReady)return;
-  const src='./home.bundle.js?v=4060950f6ede';
+  const src='./home.bundle.js?v=024a1e017045';
   for(let retry=0;retry<2;retry++){
     let timer;
     try{
@@ -61,6 +63,8 @@ async function getRuntime(){
         new Promise((_,no)=>{timer=setTimeout(()=>no(Error('学习工具加载超时')),6000)})
       ]);
       ({ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable}=mod);
+      mergeOpening=mod.mergeOpening;
+      if(typeof mergeOpening!=='function')throw Error('请更新学习工具');
       runtimeReady=true;
       return;
     }catch(err){if(retry)throw err}
@@ -588,6 +592,7 @@ function browsing() {
   return editing && store?.data && !store.data.profile && !store.issue && !store.temporary;
 }
 async function route(full = false) {
+  if(opening || inlineDaily)return;
   const guest = browsing();
   if (!guest && (!store?.data?.profile || editing)) return;
   const request = ++routeId;
@@ -657,6 +662,17 @@ async function route(full = false) {
   }
 }
 
+// Exercise readiness is independent of the word-search catalogue. Slow
+// lesson-order requests must not hold the two answers or a resumed task.
+let exerciseReady;
+async function prepareExercises(){
+  await getRuntime();
+  const loaded=await loadBank();
+  bank=loaded.bank;volumes=loaded.books;
+  store=new GrowthStore(bank);
+  await store.open();
+  return loaded;
+}
 async function init() {
   if (loading) return;
   const start=performance.now();
@@ -670,8 +686,11 @@ async function init() {
   cache.clear();
   byTerm.clear();
   try {
-    await getRuntime();
-    const [loaded, order] = await Promise.all([loadBank(), checkedData('lesson-order')]);
+    exerciseReady=prepareExercises();
+    const loaded=await exerciseReady;
+    if(opening || inlineDaily)return;
+    const order=await checkedData('lesson-order');
+    if(opening || inlineDaily)return;
     stage='catalog';
     bank = loaded.bank;
     version = loaded.index.version;
@@ -714,8 +733,6 @@ async function init() {
     if(!chooseVolume) catalog();
     if (location.hash.startsWith('#word/') && history.state?.filters) restoreList();
     stage='profile';
-    store = new GrowthStore(bank);
-    await store.open();
     if (earlySetup && (store.issue || store.data?.profile)) {
       earlySetup = editing = false;
       $('#profile').hidden = true;
@@ -726,6 +743,7 @@ async function init() {
   } catch (error) {
     if(loadFailure)loadFailure('home_load_error',error,stage,start);
     else window.czStudy?.('startup_error',{elapsed:performance.now()-start});
+    if(opening||inlineDaily){words=null;return}
     $('#startup').hidden = false;
     const startup=$('#startup');
     startup.replaceChildren(node('p','','学习资料暂时无法读取。'),button('重新加载',prepare,'outline'));
@@ -829,12 +847,106 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=97f0d5b1cbce')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=7caef109b504')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
   home.hidden = $('#change-profile').hidden = true;
   await quiz.temporaryPractice(view,store,bank,volumes,close);
+}
+let dailyAssets,inlineDaily=false;
+// Warm only the two presentation files. The home bank has already passed all
+// integrity checks. Do not fetch, parse or hash those files again on resume.
+function warmDaily(){
+  if(dailyAssets)return dailyAssets;
+  const css=node('link');
+  css.rel='stylesheet';css.href='quiz.css?v=093a4a8121e8';css.media='print';
+  const styles=new Promise(resolve=>{
+    css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
+  });
+  document.head.append(css);
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=7caef109b504')])
+    .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
+  return dailyAssets;
+}
+function goDaily(){
+  navigating=true;
+  location.assign('quiz.html?view=daily');
+}
+async function exercises(){
+  if(!loading && (!bank || !store?.data))prepare();
+  await exerciseReady;
+}
+async function openDaily(resume=false){
+  if(inlineDaily||navigating)return;
+  inlineDaily=true;
+  const start=performance.now();
+  if(resume)window.czStudy?.('resume_start',{mode:'daily'});
+  const launch=$('#daily');
+  launch.disabled=true;
+  if(!opening)launch.textContent='正在打开今日学习…';
+  const assets=warmDaily();
+  let timer;
+  try{
+    const [ready]=await Promise.all([
+      Promise.race([assets,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500)})]),
+      exercises()
+    ]);
+    if(navigating)return;
+    if(!ready||!store?.data?.profile||store.issue||store.changed()||
+      !store.data.dailyTasks[localDay()])return goDaily();
+    const {css,mod}=ready;
+    const back=node('a','return','学习首页');
+    back.href='./';$('.bar').append(back);
+    $('main').hidden=$('#change-profile').hidden=true;
+    const panel=node('main','frame');
+    const warn=node('p');warn.id='warning';warn.hidden=true;warn.setAttribute('role','status');
+    const stage=node('div');stage.id='stage';stage.tabIndex=-1;
+    panel.append(warn,stage,$('#daily-template').content.cloneNode(true));
+    document.body.append(panel);
+    $('#opening')?.remove();
+    $('.logo').onclick=null;
+    css.media='all';
+    history.pushState({daily:true},'', 'quiz.html?view=daily');
+    window.addEventListener('popstate',()=>location.reload(),{once:true});
+    window.czStudy?.('daily_view');
+    await mod.embeddedDaily(store,bank,volumes,stage);
+    if(resume){
+      const visible=()=>{
+        if(document.hidden)return;
+        document.removeEventListener('visibilitychange',visible);
+        if(stage.querySelector('#choices button:enabled'))window.czStudy?.('resume_ready',{mode:'daily',elapsed:performance.now()-start});
+      };
+      document.addEventListener('visibilitychange',visible);requestAnimationFrame(visible);
+    }
+  }catch{goDaily()}
+  finally{clearTimeout(timer)}
+}
+function beginOpening(entry,resumed=false){
+  opening=true;editing=false;
+  openPair(entry,{
+    current:()=>!store?.issue && (!store?.data || (!store.changed() && (!store.data.profile ||
+      store.data.dailyTasks[localDay(new Date(entry.started))]?.opening===entry.token))),
+    ready:async()=>{
+      await exercises();
+      if(!bank||!store?.data||store.issue)return;
+      warmDaily();
+      return (draft,items,guard)=>mergeOpening(store,bank,draft,items,guard);
+    },
+    canTemporary:()=>!!(store?.data && !store.temporary && !store.raw && !store.data.profile),
+    temporary:()=>{
+      if(!store?.data||store.changed()||store.data.profile||store.raw)return false;
+      store.useTemporary();window.czStudy?.('temporary',{store:storageMode()});return true;
+    },
+    continueTask:()=>{
+      if(store.temporary){
+        if(store.memoryOnly){$('#opening')?.remove();opening=false;$('#storage-note').hidden=false;$('.logo').onclick=null;return startQuiz('daily')}
+        return goDaily();
+      }
+      openDaily();
+    },
+    home:()=>location.replace('./')
+  },resumed);
 }
 function startQuiz(view) {
   const task=store?.data?.dailyTasks[localDay()] || preview?.task;
@@ -842,6 +954,8 @@ function startQuiz(view) {
     window.czStudy?.(view+'_click',{mode:view});
   }
   if (store?.memoryOnly) return memoryPractice(view).catch(() => warn('暂时无法打开练习，请检查网页资源。'));
+  if(view==='daily' && task && ['started','ready'].includes(task.status) && !store?.temporary)
+    return openDaily(true);
   navigating=true;
   history.replaceState({list:true, filters:listState()}, '');
   location.assign('quiz.html?view=' + view);
@@ -891,7 +1005,6 @@ function storageMode() {
 
 function profileForm(current) {
   const direct = !current && !store?.temporary;
-  if (!current) window.czStudy?.('setup_view',{store:storageMode()});
   clearSelectionHint();
   editing = true;
   $('#alert').hidden = true;
@@ -996,6 +1109,11 @@ function profileForm(current) {
       return promptSelection('#volumes','请选择教材册次');
     }
     clearSelectionHint();
+    if(direct && canStartSetup()){
+      const entry=newOpening(draft);
+      if(entry){pending(true);beginOpening(entry);return}
+      if(restoreOpening(key,true))return location.reload();
+    }
     if (earlySetup) {
       const label = save.textContent;
       pending(true);
@@ -1047,6 +1165,7 @@ function profileForm(current) {
     finally { pending(false); save.textContent = label; }
   };
   window.scrollTo(0,0);
+  if (!current) window.czStudy?.('setup_view',{store:storageMode(),elapsed:performance.now()});
 }
 $('#change-profile').onclick = async () => {
   const button=$('#change-profile');
@@ -1115,6 +1234,7 @@ function dashboard(g, today) {
   preview=undefined;
   window.czStudy?.('home_ready',{goal:g.dailyTasks[today].target,store:storageMode()});
   const task = g.dailyTasks[today], p = g.profile, max = task.target;
+  if(!store.temporary && ['ready','started'].includes(task.status))warmDaily();
   paintToday(p,today,task,g.dailyRecords[today].count);
   const notes = [];
   if (task.volume !== p.volume || task.learningScope !== p.learningScope || task.dailyTarget !== p.dailyTarget) {
@@ -1211,6 +1331,7 @@ async function enter() {
   }
 }
 async function refresh() {
+  if(opening||inlineDaily)return;
   if (navigating || loading || creatingTask || !store || store.busy || store.issue || !store.data || document.hidden || (volatileUI && !volatileUI.panel.hidden)) return;
   if (editing) {
     if (store.changed()) warn('另一页面已更新记录，请重新读取后再设置。');
@@ -1227,6 +1348,7 @@ window.addEventListener('storage', e => { if (!e.key || e.key === key) refresh()
 window.addEventListener('pagehide', () => { navigating=true; });
 window.addEventListener('pageshow', event => {
   if(event.persisted)navigating=false;
+  if(inlineDaily||opening)return;
   if(event.persisted && !words && !loading)prepare();
   if (event.persisted && !editing && store?.data?.profile && !$('#profile').hidden) return enter();
   if (event.persisted) showLesson();
@@ -1272,12 +1394,16 @@ volumes=catalogue(['七上','七下','八上','八下','九上','九下'].map(bo
 works=[{"book":"七上","title":"咏雪","lines":[{"text":"谢太傅寒雪日内集，与儿女讲论文义。"}]},{"book":"七上","title":"陈太丘与友期行","lines":[{"text":"过中不至，太丘舍去，去后乃至。"}]},{"book":"七上","title":"《论语》十二章","lines":[{"text":"子曰：“温故而知新，可以为师矣。”"}]},{"book":"七上","title":"诫子书","lines":[{"text":"淫慢则不能励精，险躁则不能治性。"}]},{"book":"七上","title":"狼","lines":[{"text":"乃悟前狼假寐，盖以诱敌。"}]},{"book":"七上","title":"穿井得一人","lines":[{"text":"及其家穿井，告人曰：“吾穿井得一人。”"}]},{"book":"七上","title":"杞人忧天","lines":[{"text":"其人舍然大喜，晓之者亦舍然大喜。"}]},{"book":"七下","title":"孙权劝学","lines":[{"text":"及鲁肃过寻阳，与蒙论议，大惊曰：“卿今者才略，非复吴下阿蒙！”"}]},{"book":"七下","title":"卖油翁","lines":[{"text":"因曰：“我亦无他，惟手熟尔。”"}]},{"book":"七下","title":"陋室铭","lines":[{"text":"苔痕上阶绿，草色入帘青。"}]},{"book":"七下","title":"爱莲说","lines":[{"text":"水陆草木之花，可爱者甚蕃。"}]},{"book":"七下","title":"活板","lines":[{"text":"不用，则以纸帖之，每韵为一帖，木格贮之。"}]},{"book":"八上","title":"三峡","lines":[{"text":"每至晴初霜旦，林寒涧肃，常有高猿长啸，属引凄异，空谷传响，哀转久绝。"}]},{"book":"八上","title":"答谢中书书","lines":[{"text":"自康乐以来，未复有能与其奇者。"}]},{"book":"八上","title":"记承天寺夜游","lines":[{"text":"念无与为乐者，遂至承天寺寻张怀民。"}]},{"book":"八上","title":"与朱元思书","lines":[{"text":"夹岸高山，皆生寒树，负势竞上，互相轩邈，争高直指，千百成峰。"}]},{"book":"八上","title":"得道多助，失道寡助","lines":[{"text":"以天下之所顺，攻亲戚之所畔，故君子有不战，战必胜矣。"}]},{"book":"八上","title":"富贵不能淫","lines":[{"text":"景春曰：“公孙衍、张仪岂不诚大丈夫哉？一怒而诸侯惧，安居而天下熄。”"}]},{"book":"八上","title":"生于忧患，死于安乐","lines":[{"text":"人恒过，然后能改；困于心，衡于虑，而后作；征于色，发于声，而后喻。"}]},{"book":"八上","title":"愚公移山","lines":[{"text":"寒暑易节，始一反焉。"}]},{"book":"八上","title":"周亚夫军细柳","lines":[{"text":"先驱曰：“天子且至！”"}]},{"book":"八下","title":"桃花源记","lines":[{"text":"晋太元中，武陵人捕鱼为业。"}]},{"book":"八下","title":"小石潭记","lines":[{"text":"从小丘西行百二十步，隔篁竹，闻水声，如鸣珮环，心乐之。"}]},{"book":"八下","title":"核舟记","lines":[{"text":"中轩敞者为舱，箬篷覆之。"}]},{"book":"八下","title":"北冥有鱼","lines":[{"text":"北冥有鱼，其名为鲲。"}]},{"book":"八下","title":"庄子与惠子游于濠梁之上","lines":[{"text":"庄子曰：“鲦鱼出游从容，是鱼之乐也。”"}]},{"book":"八下","title":"虽有嘉肴","lines":[{"text":"虽有嘉肴，弗食，不知其旨也；虽有至道，弗学，不知其善也。"}]},{"book":"八下","title":"大道之行也","lines":[{"text":"选贤与能，讲信修睦。"}]},{"book":"八下","title":"马说","lines":[{"text":"策之不以其道，食之不能尽其材，鸣之而不能通其意，执策而临之，曰：“天下无马！”"}]},{"book":"九上","title":"岳阳楼记","lines":[{"text":"登斯楼也，则有心旷神怡，宠辱偕忘，把酒临风，其喜洋洋者矣。"}]},{"book":"九上","title":"醉翁亭记","lines":[{"text":"宴酣之乐，非丝非竹，射者中，弈者胜，觥筹交错，起坐而喧哗者，众宾欢也。"}]},{"book":"九上","title":"湖心亭看雪","lines":[{"text":"及下船，舟子喃喃曰：“莫说相公痴，更有痴似相公者。”"}]},{"book":"九上","title":"曹刿论战","lines":[{"text":"对曰：“小惠未遍，民弗从也。”"}]},{"book":"九上","title":"邹忌讽齐王纳谏","lines":[{"text":"明日徐公来，孰视之，自以为不如；窥镜而自视，又弗如远甚。"}]},{"book":"九上","title":"陈涉世家","lines":[{"text":"陈胜、吴广皆次当行，为屯长。"}]},{"book":"九上","title":"出师表","lines":[{"text":"臣不胜受恩感激，今当远离，临表涕零，不知所言。"}]},{"book":"九下","title":"鱼我所欲也","lines":[{"text":"呼尔而与之，行道之人弗受；蹴尔而与之，乞人不屑也。"}]},{"book":"九下","title":"唐雎不辱使命","lines":[{"text":"秦王怫然怒，谓唐雎曰：“公亦尝闻天子之怒乎？”"}]},{"book":"九下","title":"送东阳马生序","lines":[{"text":"余朝京师，生以乡人子谒余，撰长书以为贽，辞甚畅达。"}]}];
 catalog();
 let earlySetup = canStartSetup();
-if (earlySetup) {
+const pendingOpening=restoreOpening(key,earlySetup);
+if(pendingOpening){
+  beginOpening(pendingOpening,true);
+}else if (earlySetup) {
   $('#startup').hidden = true;
   profileForm(null);
 } else if(!location.hash || location.hash==='#catalog'){
   preview=landingRecord();
   if(preview){
+    if(['ready','started'].includes(preview.task?.status))warmDaily();
     paintToday(preview.profile,preview.today,preview.task,preview.count);
     showLesson();
     $('#home').hidden=$('#change-profile').hidden=false;
@@ -1285,10 +1411,10 @@ if (earlySetup) {
     window.czStudy?.('home_visible',{elapsed:performance.now()});
   }
 }
-if(location.hash==='#catalog' && (preview||earlySetup)){
+if(!opening&&location.hash==='#catalog' && (preview||earlySetup)){
   history.replaceState(null,'',location.pathname+location.search);
   window.czDialogs?.();
   openCatalog();
 }
 window.czBooted?.();
-prepare();
+if(!pendingOpening)prepare();

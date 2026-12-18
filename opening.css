@@ -1,0 +1,31 @@
+#opening{max-width:760px;padding:18px 0 calc(30px + env(safe-area-inset-bottom));overflow-wrap:anywhere}
+#opening .pair-top,#opening #choices button,#opening .pair-status{display:flex;align-items:center;gap:12px}
+#opening .pair-top strong{font:600 clamp(1rem,3vw,1.38rem)/1.5 var(--song)}
+#opening #progress{font-size:1rem;color:var(--ls-muted)}
+#opening #quit{color:var(--ls-accent);margin-left:auto;min-width:48px}
+#opening progress{display:block;width:100%;height:4px;margin:4px 0 16px;accent-color:#176659}
+#opening article{background:var(--ls-surface);padding:24px;border-radius:12px;border:1px solid var(--ls-line)}
+#opening h1{font:600 1.22rem/1.5 var(--sans)}
+#opening .pair-quote{border-radius:7px;background:#f6f4ee;padding:12px 14px;margin:14px 0}
+#opening .pair-quote span{font: .95rem/1.5 var(--sans);color:var(--ls-muted)}
+#opening .pair-quote p{margin-top:4px;font: 1.3rem/1.6 var(--song)}
+#opening mark{font-weight:bold;background:linear-gradient(transparent 65%,#f9e7bf 0);color:inherit;border-bottom:2px solid #ab7126}
+#opening #choices{display:grid;gap:10px}
+#opening #choices button{border:1px solid #b8cbd2;text-align:left;min-height:50px;font-size:1.065rem;border-radius:8px;padding:10px 14px}
+#opening #choices b{font:600 1.08rem Georgia,serif;color:var(--ls-muted)}
+#opening #choices strong{margin-left:auto}
+#opening #choices button:active:not(:disabled){background:#e8f1f4}
+#opening #choices .right{background:#e9f4ee;border-color:#578579;color:#155d4e}
+#opening #choices .wrong{background:#fff1ec;border-color:#b67860;color:#923b25}
+#opening #feedback{border-top:1px solid var(--ls-line);margin-top:16px;padding-top:12px}
+#opening h2{color:#155d4e;font:600 1.08rem/1.6 var(--sans);margin-bottom:4px}
+#opening h2.wrong,#opening .failed{color:#923b25}
+#opening #next{width:100%;margin-top:14px;min-height:50px;font-size:1.1rem}
+#opening .pair-status{flex-wrap:wrap;min-height:48px;margin:8px 0;padding:4px 0;font-size:1rem}
+#opening .pair-status span{flex:1 1 9em}
+#opening .pair-status button{border-radius:8px;border:1px solid var(--ls-accent);color:var(--ls-accent);background:var(--ls-surface);padding:7px 12px;min-height:46px}
+#opening .busy:before{content:"";border:2px solid #b7c9ce;border-top-color:var(--ls-accent);border-radius:50%;width:13px;height:13px;animation:pair-spin 1s linear infinite}
+@keyframes pair-spin{to{transform:rotate(360deg)}}
+@media(prefers-reduced-motion:reduce){#opening .busy:before{animation:none}}
+@media(max-width:600px){#opening{padding-top:8px}#opening article{padding:16px}#opening h1{font-size:1.15rem}#opening .pair-top{gap:8px}}
+@media(max-width:359px){#opening article{padding:12px}#opening .pair-quote{margin:10px 0;padding:9px 11px}#opening #choices button{padding:9px 11px}}

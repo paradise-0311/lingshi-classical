@@ -1,4 +1,4 @@
-// One privacy boundary for the three student pages. No URLs, identifiers or learner content.
+// One privacy boundary for the three student pages. No raw URLs, identifiers or learner content.
 (() => {
   'use strict';
   const root='/lingshi-classical/';
@@ -7,6 +7,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
   const prefix='lingshi.classical.metrics.1.';
   const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
+  const version='1.12.1';
   let page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
@@ -28,15 +29,56 @@
     if(dnt.some(v=>v==='1'||v==='yes'))return true;
     try{return !!localStorage.getItem('umami.disabled')}catch{return true}
   }
+  // Match aegis-web-sdk 1.41.18's PV and reportEvent requests without its automatic
+  // session tracking, raw URL collection or instrumentation of the learning UI.
+  const rumId='lJK0GHy5Zl0l6rYWar';
+  const pending=[];
+  let timer;
+  function reportRum(from,events){
+    try{
+      if(!rumId || disabled())return;
+      const params=new URLSearchParams();
+      if(!events)params.set('originFrom',from);
+      for(const [key,value] of Object.entries({id:rumId,uin:'',version,aid:'',env:'production',from,referer:''})){
+        params.set(key,value);
+      }
+      // Tencent validates the configured host via Referer. Send only the origin.
+      const options={credentials:'omit',referrerPolicy:'origin',redirect:'error',keepalive:true,cache:'no-store'};
+      if(events){
+        options.method='POST';
+        options.headers={'Content-Type':'application/json'};
+        options.body=JSON.stringify({payload:JSON.stringify(events)});
+      }
+      const endpoint=events?'events':'pv';
+      fetch('https://rumt-zh.com/collect/'+endpoint+'?'+params,options).catch(()=>{});
+    }catch{/* Optional. Never retry, store failed reports or interrupt the page. */}
+  }
+  function flushRum(){
+    clearTimeout(timer);
+    if(pending.length)reportRum(pending[0].originFrom,pending.splice(0));
+  }
+  function mirror(view,name,data){
+    const from=location.origin+root+views[view][0];
+    if(pending.length && pending[0].originFrom!==from)flushRum();
+    if(!name)return reportRum(from);
+    // Only use categories already validated below. No general-purpose event data.
+    pending.push({name,originFrom:from,ext1:view,ext2:data.group,
+      ext3:data.load_time||data.reason||data.mode||''});
+    if(pending.length>=10 || document.visibilityState==='hidden')flushRum();
+    else if(pending.length===1)timer=setTimeout(flushRum,250);
+  }
   function send(view,name,data){
     if(disabled())return;
     const [suffix,title]=views[view];
     const payload={website:'70f86913-9198-43d3-8712-e24673347189',hostname:location.hostname,
       url:root+suffix,title,referrer:'',screen:screen.width+'x'+screen.height,language:navigator.language};
     if(name){payload.name='cz_'+name;payload.data=data}
-    fetch('https://gateway.umami.is/api/send',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
-      redirect:'error',keepalive:true,headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({type:'event',payload})}).catch(()=>{});
+    try{
+      fetch('https://gateway.umami.is/api/send',{method:'POST',credentials:'omit',referrerPolicy:'no-referrer',
+        redirect:'error',keepalive:true,headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({type:'event',payload})}).catch(()=>{});
+    }catch{}
+    try{if(rumId)mirror(view,payload.name,data)}catch{}
   }
   function pageView(view){
     if(lastPage===view||disabled())return;
@@ -106,16 +148,16 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.12.0';
+      state.version=version;
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.12.0',source:state.source||entry,storage,
+    const info={version,source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0',version].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -249,6 +291,8 @@
     window.czInstall?.(safe);
   }
   if(!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  window.addEventListener('pagehide',flushRum);
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushRum()});
   window.addEventListener('pageshow',e=>{
     if(!e.persisted)return;
     lastPage=undefined;

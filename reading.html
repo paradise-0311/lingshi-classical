@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-EUx7aT1TnO3F0r5dFtSvSyFAepWMkPHnzct9B0U5QPo=' 'sha256-kNpcf7JlcyWZs/afbmWjUpD4g5xIdA1Gt+iStRuPut0=' 'sha256-bRMGVMxH0OmlYoI68Kk0Nz8gaTnQ9yO4oa0KYwTDwNM=' 'sha256-mP5Rfi47NF0uRZQEuwJPs9o+NhkcB39d7T6YS7ig3x8='; connect-src 'self' https://gateway.umami.is/api/send; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; style-src 'unsafe-inline'; script-src 'self' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-EUx7aT1TnO3F0r5dFtSvSyFAepWMkPHnzct9B0U5QPo=' 'sha256-kNpcf7JlcyWZs/afbmWjUpD4g5xIdA1Gt+iStRuPut0=' 'sha256-bRMGVMxH0OmlYoI68Kk0Nz8gaTnQ9yO4oa0KYwTDwNM=' 'sha256-mP5Rfi47NF0uRZQEuwJPs9o+NhkcB39d7T6YS7ig3x8='; connect-src 'self' https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; img-src 'self' data:; base-uri 'none'; form-action 'none'">
 <title>词之以恒 · 领世文学</title>
 <meta name="apple-mobile-web-app-title" content="词之以恒">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -444,7 +444,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
 @media(max-width:600px){#read-status{padding-inline:14px}}
 
 </style>
-<meta name="version" content="V1.12.0">
+<meta name="version" content="V1.12.1">
 <script>(()=>{const d="lingshi.classical.materials.v1";let o;function f(){return o||(o=new Promise((n,t)=>{const e=indexedDB.open(d,1);e.onupgradeneeded=()=>e.result.createObjectStore("resources"),e.onerror=()=>t(e.error),e.onsuccess=()=>{const r=e.result;r.onversionchange=()=>{r.close(),o=null},r.onclose=()=>{o=null},n(r)}}).catch(()=>{o=null})),o}async function m(n,t,e){try{if(!t||!/^((?:data\/(?:manifest|quiz|index|textbook-index|training|lesson-order))|lessons\/[a-z0-9]+)\.json$/.test(n))return;const r=await f();return r?await new Promise((i,a)=>{const c=r.transaction("resources",e?"readwrite":"readonly");c.onabort=()=>a(c.error);const u=c.objectStore("resources"),p=e?u.put({hash:t,bytes:e},n):u.get(n);c.oncomplete=()=>{const s=p.result;i(!e&&(s==null?void 0:s.hash)===t&&s.bytes instanceof ArrayBuffer?s.bytes:void 0)}}):void 0}catch{}}async function l(n,t,e){let r;const i=new Promise(a=>{r=setTimeout(a,150)});try{return await Promise.race([m(n,t,e),i])}finally{clearTimeout(r)}}window.czResources={read:l,remember:l},Element.prototype.replaceChildren||Object.defineProperty(Element.prototype,"replaceChildren",{configurable:!0,writable:!0,value:function(...n){this.textContent="",this.append(...n)}})})();</script>
 <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
 (() => {
@@ -525,7 +525,7 @@ dialog.legacy-modal[open]#entry { z-index: 1001; }
     pending.length=0;
   };
 })();</script>
-<script src="analytics.js?v=47e259b31cad" async></script>
+<script src="analytics.js?v=9b1ae2be9c16" async></script>
 </head>
 <body>
 <script>(()=>{const a=performance.now();let n=!1,e,r;const c=()=>{const t=new URL(location.href);t.searchParams.set("refresh",Date.now()),location.replace(t.href)};function d(){var o;if(n||e||!document.body)return;e=document.createElement("div"),e.id="resource-retry",e.setAttribute("role","alert"),e.style.cssText="padding:18px 12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font-size:17px;color:#203b4b;background:#fffefa",e.append("页面加载未完成。");const t=document.createElement("button");t.type="button",t.textContent="重新加载",t.onclick=c,t.style.cssText="background:#226660;color:white;min-height:44px;border:0;border-radius:8px;padding:0 18px;font:inherit",e.append(t),document.body.prepend(e),(o=window.czStudy)==null||o.call(window,"startup_error",{elapsed:performance.now()-a})}window.czBooted=()=>{n=!0,clearTimeout(r),e&&e.remove()};function i(){n||e||(document.body?d():r=setTimeout(i,500))}r=setTimeout(i,6500),window.addEventListener("error",t=>{var o;!n&&(t.target===window||((o=t.target)==null?void 0:o.type)==="module")&&(clearTimeout(r),r=setTimeout(i,0))},!0)})();</script>

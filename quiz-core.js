@@ -1,3 +1,4 @@
+import {addTransfers} from './mix.js?v=873e4b89bd79';
 export const modes = {single: '看句辨义', meaning: '一词多义', usage: '虚词辨析'};
 export const defaults = {mode: 'single', kind: '混合', book: '', work: '', count: 10};
 export const storageKey = 'lingshi.classical.quiz.v3';
@@ -164,13 +165,13 @@ export function makeBank(data, index, texts, training) {
   }
   attachTraining(training, parts, works, add);
   const legacyLines = new Map(parts.filter(Boolean).map(p => [p.id,p.text]));
-  return {all, works, version:training.version, isolated, skippedPairs, legacyLines};
+  return {all, transfers:addTransfers(all), works, version:training.version, isolated, skippedPairs, legacyLines};
 }
 
 export function candidates(bank, settings) {
   const {mode, kind, book, work} = settings;
   return [...bank.all.values()].filter(q => {
-    if (q.mode !== mode || (mode === 'single' && kind !== '混合' && kind !== q.w.kind)) return false;
+    if (q.transfer || q.mode !== mode || (mode === 'single' && kind !== '混合' && kind !== q.w.kind)) return false;
     if (!q.form) return q.parts.every(p => (!book || bank.works[p.work].book === book) &&
       (mode === 'meaning' || work === '' || String(p.work) === work));
     if (book && (q.focus !== book || q.reviewOnly)) return false;

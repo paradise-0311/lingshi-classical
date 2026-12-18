@@ -1,5 +1,5 @@
-import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=37d6968b842b';
-import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=f2576f8d83ef';
+import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=f25f594c7df1';
+import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=b1dba9cfbaeb';
 import {sameChoices} from './round-compat.js?v=140';
 
 const supported = ['7dbc45d92dd11c7ca02e','07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];
@@ -115,7 +115,7 @@ function repairTask(g, t, date, bank, source, today, random) {
     archivedCount:done+lost.length-pending.length, archivedPending:pendingBefore+(date < today ? pending.length : 0),
     replaced:[...(previous?.replaced || [])]};
   const needed = date < today ? [] : pending;
-  const pool = needed.length ? shuffle([...bank.all.values()].filter(q => eligible(bank,q,books)),random) : [];
+  const pool = needed.length ? shuffle([...bank.all.values()].filter(q => !q.transfer && eligible(bank,q,books)),random) : [];
   for (const item of lost) {
     const pos = modes.findIndex(m => (m === 'single') === item.id.startsWith('s'));
     check(pos >= 0);

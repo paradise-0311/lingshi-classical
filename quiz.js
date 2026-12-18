@@ -1,16 +1,17 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=2769722178df';
+import {balance,realTarget} from './mix.js?v=873e4b89bd79';
+import {ensureTask,recordAttempt} from './recommendation.js?v=077296726a2d';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=f2576f8d83ef';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=eeefc4e7d565';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=b1dba9cfbaeb';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=17c257740b29';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=37d6968b842b';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f25f594c7df1';
 
 brand();
 let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=0d0334a78b8f');
+  const {createReview} = await import('./term-review.js?v=04664ae4765c');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open();
@@ -21,6 +22,27 @@ const $ = selector => document.querySelector(selector);
 const stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
 let pendingFirst;
+let selectedForm='';
+function practicePool(f,cumulative,form){
+  const range=allowedBooks(books,store.data.profile), limit=learned(bank,store.data.profile);
+  return candidates(bank,f).filter(q=>{
+    if(q.form&&(!limit.includes(q.focus)||(f.mode==='usage'&&form&&q.form!==form)))return false;
+    return !cumulative||q.parts.every(p=>range.includes(bank.works[p.work].book));
+  });
+}
+function practiceBatch(f,cumulative,form,previous=[]){
+  const pool=practicePool(f,cumulative,form);
+  const fresh=pool.filter(q=>!previous.includes(q.id));
+  let list=draw(fresh,f.count);
+  if(list.length<f.count)list=draw(pool,f.count);
+  if(f.mode==='single'&&f.kind==='混合'){
+    const volume=f.work!==''?bank.works[Number(f.work)].book:f.book||allowedBooks(books,store.data.profile).at(-1);
+    list=balance(list,pool,realTarget(volume,list.length),{
+      rank:q=>previous.includes(q.id)?18:0
+    });
+  }
+  return list;
+}
 function recordExit(via){
   if(pendingFirst && pendingFirst.box.isConnected && !busy)
     window.czStudy?.('first_leave',{...pendingFirst.info,via});
@@ -43,7 +65,7 @@ function button(text, click, style = 'solid') {
 }
 
 function show(...children) {
-  const hadSettings = !!stage.querySelector('#start, .report');
+  const hadSettings = !!stage.querySelector('#start, .report, .practice-result');
   stage.replaceChildren(...children);
   const records = !!stage.querySelector('.history');
   document.title = (records ? '学习记录' : view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
@@ -152,18 +174,22 @@ function retryToday(picks) {
   dailyRound = review.round;
   question(false,true);
 }
-function dailyScore(t) {
+function imprint(clear,corrected=false){
+  const stamp=el('div',undefined,corrected?'imprint corrected':'imprint');
+  stamp.setAttribute('aria-hidden','true');
+  stamp.append(el('span',corrected?'精益求精':clear?'一气呵成':'温故知新','seal'),el('span',undefined,'ink-flecks'));
+  return stamp;
+}
+function dailyScore(t,missed) {
   const top = el('div',undefined,'daily-finish');
   top.append(el('h1',t.target ? '今日学习完成' : '今日暂无可练题目'));
   if (t.target) {
+    top.append(imprint(!missed.length,!missed.length&&t.correctCount<t.target&&!t.archivedCount));
     const score = el('dl',undefined,'daily-score');
-    for (const [label,value] of [['首次答对',t.correctCount],['正确率',percentage(t.correctCount,t.target)]]) {
-      const cell = el('div'), number = el('dd');
-      number.append(el('b',value));
-      if (label === '首次答对') number.append(' / '+t.target+' 题');
-      cell.append(el('dt',label),number);
-      score.append(cell);
-    }
+    const cell=el('div'), number=el('dd');
+    number.append(el('b',t.correctCount),' / '+t.target+' 题');
+    cell.append(el('dt','首次答对'),number);
+    score.append(cell);
     top.append(score);
   }
   return top;
@@ -180,6 +206,7 @@ function dailyVocabulary(questions,missed) {
       terms.add(term);
       if (!words.has(term)) words.set(term,[]);
       const gloss = q.mode === 'single' ? option(q,q.answer) : part.semantic;
+      if(part.anchor)words.get(term).push({part:part.anchor,gloss});
       words.get(term).push({part,gloss});
     }
     if (!missed.includes(q)) continue;
@@ -204,7 +231,7 @@ function dailyVocabulary(questions,missed) {
       pick.setAttribute('aria-expanded','true');
       for (const {part,gloss} of items) {
         const row = el('div',undefined,'review-line-item');
-        const text = el('p'), source = el('small',title(bank.works[part.work].title));
+        const text = el('p'), source = el('small',part.source || title(bank.works[part.work].title));
         showQuote(text,source,part);
         row.append(el('b',term+' · '+gloss),source,text);
         examples.append(row);
@@ -241,7 +268,7 @@ function dailySummary() {
     const progress = store.data.questionProgress[q.id];
     return progress ? !progress.lastResult : state.wrong.includes(q.id);
   });
-  box.append(dailyScore(t));
+  box.append(dailyScore(t,missed));
   if (questions.length) box.append(dailyVocabulary(questions,missed));
   const actions = el('div',undefined,'daily-actions');
   if (missed.length) actions.append(button('重练今日错题',() => retryToday(missed)));
@@ -302,7 +329,10 @@ async function launch(picks, review = false) {
     });
     return;
   }
-  if (!review) store.data.practiceScope = $('#grade')?.value === 'cumulative' ? 'cumulative' : 'custom';
+  if(!review){
+    if($('#grade'))store.data.practiceScope=$('#grade').value==='cumulative'?'cumulative':'custom';
+    store.data.practiceForm=selectedForm;
+  }
   begin(state, picks, review);
   if (await save()) question(false,true);
 }
@@ -315,7 +345,7 @@ function settings() {
   const selection = store.data.practiceScope;
   const limit = learned(bank,store.data.profile);
   const onlyVirtual = () => f.mode === 'usage' || (f.mode === 'single' && f.kind === '虚词');
-  let form = '';
+  let form = ['match','odd','groups'].includes(store.data.practiceForm)?store.data.practiceForm:'';
   const follow = selection === 'profile' || (!selection && !f.book && !f.work);
   let cumulative = range.length > 1 && (selection === 'cumulative' || follow);
   if (follow) {
@@ -356,7 +386,10 @@ function settings() {
   for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
   let batch, poolSize;
   for (const b of sizes) b.onclick = () => { f.count = Number(b.dataset.size); displayCount(); };
-  $('#start').onclick = () => launch(batch.slice(0, f.count));
+  $('#start').onclick = () => {
+    selectedForm=form;
+    launch(practiceBatch(f,cumulative,form));
+  };
   $('#review').onclick = () => launch(reviewPicks(), true);
   function update() {
     for (const b of modeButtons) b.setAttribute('aria-pressed', b.dataset.mode === f.mode);
@@ -369,10 +402,7 @@ function settings() {
     $('#formats').hidden = f.mode !== 'usage';
     for (const b of formats) b.setAttribute('aria-pressed', b.dataset.form === form);
     workList();
-    const pool = candidates(bank, f).filter(q => {
-      if (q.form && (!limit.includes(q.focus) || (f.mode === 'usage' && form && q.form !== form))) return false;
-      return !cumulative || q.parts.every(p => range.includes(bank.works[p.work].book));
-    });
+    const pool=practicePool(f,cumulative,form);
     poolSize = pool.length;
     batch = draw(pool, 30);
     displayCount();
@@ -614,7 +644,7 @@ function renderQuote(part, index, pair) {
   const box = el('div', undefined, 'quotation');
   const source = el('div', undefined, 'source');
   if (pair) source.append(el('b', index ? '乙' : '甲'));
-  source.append(title(name) + ' · ' + book);
+  source.append(part.source ? '课外 · '+part.source : title(name)+' · '+book);
   if (part.spans.length > 1) source.append(el('span', '高亮 ' + part.spans.length + ' 处', 'mark-count'));
   const p = el('p', undefined, 'quote');
   showQuote(p,source,part);
@@ -752,6 +782,7 @@ function feedback(q, value) {
     if (reason && sameFeedbackText(reason, pair ? label : correct)) reason = '';
     box.append(el('p', reason || '这句的解析待核对，可查看词语详情中的教材例句。', 'usage-reason'));
   });
+  if(q.transfer)box.append(renderQuote(q.parts[0].anchor,0,false));
   if (pair) box.append(el('p', '结论　两句' + correct + '。', 'conclusion'));
   const footer = el('div', undefined, 'feedback-footer');
   if (!ok && !finals) footer.append(el('span', '已加入错题重练'));
@@ -844,7 +875,7 @@ function question(afterAction = false, newRound = false) {
   const {id, order} = r.queue[i], q = bank.all.get(id);
   const pair = q.parts.length === 2;
   const chosen = r.answers[i], answered = chosen !== undefined;
-  const mode = formNames[q.form] || modes[q.mode];
+  const mode = q.transfer?'课外迁移':formNames[q.form] || modes[q.mode];
   $('#mode').textContent = r.review ? '错题重练' : mode;
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
   $('progress').max = r.queue.length;
@@ -981,20 +1012,94 @@ function question(afterAction = false, newRound = false) {
   }
 }
 
-async function finish() {
-  const r = state.round;
-  const correct = r.queue.reduce((sum, {id}, i) => sum + Number(bank.all.get(id).answer === r.answers[i]), 0);
+function mistakeWord(q){
+  return q.form==='groups'?q.parts[q.answer*2].w.term:q.w.term;
+}
+function mistake(q,showWord) {
+  const item=el('article',undefined,'mistake');
+  const head=el('h2');
+  if(showWord)head.append(el('b',mistakeWord(q)));
+  const compare=q.mode!=='single';
+  if(!compare)head.append(el('span',option(q,q.answer)));
+  else if(q.mode==='meaning')head.append(el('span',q.choiceLabels[q.answer]));
+  else head.append(el('span',formNames[q.form]));
+  item.append(head);
+  function line(part,gloss){
+    const box=el('div',undefined,'result-example'), text=el('p',undefined,'line-text');
+    const by=el('span',part.source?'课外 · '+part.source:title(bank.works[part.work].title),'attribution');
+    showQuote(text,by,part);
+    box.append(text,by);
+    if(gloss)box.append(el('strong',part.semantic));
+    item.append(box);
+  }
+  if(q.transfer)line(q.parts[0].anchor,false);
+  if(q.form&&compare){
+    const start=q.form==='groups'?2*q.answer:q.answer+Number(q.form==='match');
+    if(q.form==='match')line(q.parts[0],true);
+    line(q.parts[start],false);
+    if(q.form==='groups')line(q.parts[start+1],false);
+    item.append(el('p',explainOption(q,q.answer),'choice-reason'));
+  }else for(const part of q.parts)line(part,compare);
+  return item;
+}
+
+async function finish(){
+  if(busy||!state.round)return;
+  const r=state.round;
+  const missed=r.queue.filter(({id},i)=>bank.all.get(id).answer!==r.answers[i]).map(({id})=>bank.all.get(id));
   next(state);
-  if (!await save()) return;
-  const n = r.queue.length, report = el('section', undefined, 'panel report');
+  if(!await save())return;
   window.czStudy?.(r.review?'review_result':'practice_result',{mode:r.review?'review':'practice'});
-  report.append(el('h1', '本轮练习完成'), el('p', '共完成 ' + n + ' 题', 'muted'),
-    el('p', '客观题答对 ' + correct + ' / ' + n + ' 题'));
-  const missed = r.queue.filter(({id}, i) => bank.all.get(id).answer !== r.answers[i]).map(({id}) => bank.all.get(id));
-  if (missed.length) report.append(button('重练本轮错题 · ' + missed.length + ' 题',
-    () => launch(draw(missed, state.settings.count), true)));
-  report.append(button('返回练习设置', settings, 'light'), button('学习记录', historyPage, 'link'));
-  show(report);
+  const clear=!missed.length,corrected=clear&&r.review;
+  const report=el('section',undefined,'term-result seven-result landing practice-result');
+  const sheet=el('div',undefined,'endpaper '+(clear?'scroll':'paired'));
+  const art=el('div',undefined,'title-art'), body=el('div',undefined,'end-body');
+  art.append(el('h1',corrected?'错题已订正':clear?'本轮全对':r.review?'重练完成':'本轮练习完成'),imprint(clear,corrected));
+  const actions=el('div',undefined,'finish-actions'),row=el('div',undefined,'finish-line');
+  if(!clear){
+    const list=el('div',undefined,'mistakes compare'), active=el('div');
+    const words=missed.map(mistakeWord), tabs=[];
+    const simple=words.length<=3&&new Set(words).size===words.length&&words.every(w=>w.length<=2);
+    const showOne=i=>{
+      tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
+      active.replaceChildren(mistake(missed[i],words.length===1));
+    };
+    active.setAttribute('aria-live','polite');
+    if(words.length>1){
+      const switches=el('div',undefined,'word-switch');
+      if(simple){
+        words.forEach((word,i)=>{
+          const b=button('',()=>showOne(i),'word-toggle');
+          b.append(el('b',word));tabs.push(b);switches.append(b);
+        });
+      }else{
+        const select=el('select',undefined,'choose-word');
+        select.setAttribute('aria-label','选择本轮错题');
+        words.forEach((word,i)=>{
+          const q=missed[i],part=q.parts[q.form==='groups'?q.answer*2:0];
+          const excerpt=(part.display||part.text).slice(0,20);
+          select.add(new Option((i+1)+'　'+word+' · '+excerpt,i));
+        });
+        select.onchange=()=>showOne(select.selectedIndex);
+        switches.append(select);
+      }
+      list.append(switches);
+    }
+    showOne(0);list.append(active);body.append(list);
+    row.append(button('重练错题',()=>launch(missed,true)));
+  }else if(!r.review){
+    row.append(button('再练一轮',()=>{
+      selectedForm=store.data.practiceForm||'';
+      launch(practiceBatch(state.settings,store.data.practiceScope==='cumulative',selectedForm,
+        r.queue.map(x=>x.id)));
+    }));
+  }else if(reviewPicks().length){
+    row.append(button('继续重练',()=>launch(reviewPicks(),true)));
+  }
+  const standalone=view==='review'&&r.review;
+  row.append(button(standalone?'返回学习首页':'返回练习设置',standalone?home:settings,row.childElementCount?'light':'solid'));
+  actions.append(row,button('学习记录',historyPage,'link'));
+  body.append(actions);sheet.append(art,body);report.append(sheet);show(report);
 }
 
 let initializing=false;

@@ -1,5 +1,5 @@
 import {lessons,pairs,cross,passages} from './final-seven-data.js?v=df96267ab95c';
-import {shuffle} from './quiz-core.js?v=37d6968b842b';
+import {shuffle} from './quiz-core.js?v=f25f594c7df1';
 
 const types={mixed:'综合练习',real:'期末实词',particle:'虚词辨析',poly:'一词多义',pair:'课内跨篇',outside:'课外迁移',weak:'薄弱词巩固'};
 const numerals='一二三四五六';

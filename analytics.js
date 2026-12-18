@@ -97,7 +97,7 @@
   }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
   function metric(action,{mode,goal,store,first,last,credit,completed,kind,fit,via,
-    stage,file,reason,attempt,elapsed,inline}={}){
+    stage,file,reason,attempt,elapsed,inline,firstByte,entry:entryTime,transfer,background}={}){
     if(disabled())return;
     if(action==='daily_view'){page='quiz';pageView(page);return}
     if(['local','temporary','memory'].includes(store))storage=store;
@@ -106,31 +106,43 @@
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.11.0';
+      state.version='1.12.0';
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.11.0',source:state.source||entry,storage,
+    const info={version:'1.12.0',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0'].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
     if(kinds.includes(kind))info.kind=kind;
     if(['all','some','none'].includes(fit))info.fit=fit;
     if(['quit','home','pagehide'].includes(via))info.via=via;
-    if(['materials','catalog','profile','render'].includes(stage))info.stage=stage;
+    if(['materials','catalog','profile','render','entry','runtime','document'].includes(stage))info.stage=stage;
     if(files.includes(file))info.file=file;
-    if(failures.includes(reason))info.reason=reason;
+    if(failures.includes(reason)||['module','script','version'].includes(reason))info.reason=reason;
     if(attempt===1||attempt===2)info.attempt=attempt;
     if(Number.isFinite(elapsed)&&elapsed>=0)info.duration=elapsed<2000?'under2s':
       elapsed<5000?'2to5s':elapsed<9000?'5to9s':elapsed<15000?'9to15s':'over15s';
+    const round=ms=>Math.min(1800000,Math.round(ms/50)*50);
+    const runtime=['runtime_ready','runtime_retry','runtime_error'].includes(action);
+    if(action==='page_load'||setup||action==='startup_error'||runtime){
+      const timing=window.czStartup?.();
+      const hidden=background??timing?.background;
+      if(typeof hidden==='boolean')info.background=hidden?'yes':'no';
+      if(!runtime){
+        for(const [k,v] of [['first_byte_ms',firstByte??timing?.firstByte],['entry_ms',entryTime??timing?.entry],['transfer_ms',transfer??timing?.transfer]]){
+          if(Number.isFinite(v)&&v>=0)info[k]=round(v);
+        }
+      }
+    }
     if(Number.isFinite(elapsed)&&elapsed>=0 &&
-       ['setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action)){
-      info.load_ms=Math.min(1800000,Math.round(elapsed/50)*50);
+       (runtime||['startup_error','page_load','setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action))){
+      info.load_ms=round(elapsed);
       info.load_time=elapsed<=1000?'within1s':elapsed<=3000?'1to3s':elapsed<=5000?'3to5s':
         elapsed<=10000?'5to10s':elapsed<=15000?'10to15s':'over15s';
     }
@@ -146,6 +158,8 @@
       once(name);
     }
     if(action==='home_visible')return once(action);
+    if(action==='page_load')return once(action);
+    if(runtime)return emit(action);
     if(['first_start','first_followup_ready','resume_start','resume_ready','wait_hidden','wait_return'].includes(action))return once(action);
     if(labels.has(action)){
       if(action==='reading_open'){
@@ -213,7 +227,11 @@
       storage='local';
       try{if(sessionStorage.getItem('lingshi.classical.growth.v1.temporary')!==null)storage='temporary'}catch{}
       if(!home)pageView(page);
-      else{
+      else if(!document.getElementById('reader')){
+        if(!location.hash.startsWith('#word/'))pageView('home');
+        document.addEventListener('DOMContentLoaded',watchHome,{once:true});
+      }else watchHome();
+      function watchHome(){
         const reader=document.getElementById('reader'),content=document.getElementById('content');
         const check=()=>{
           try{

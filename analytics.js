@@ -7,14 +7,14 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
   const prefix='lingshi.classical.metrics.1.';
   const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.13.4';
+  const version='1.13.5';
   let page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
   const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
-  const labels=new Set(['startup_error','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
+  const labels=new Set(['startup_error','startup_retry','startup_recovered','startup_failed','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
     'revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
@@ -62,8 +62,11 @@
     if(pending.length && pending[0].originFrom!==from)flushRum();
     if(!name)return reportRum(from);
     // Only use categories already validated below. No general-purpose event data.
-    pending.push({name,originFrom:from,ext1:view,ext2:data.group,
-      ext3:data.load_time||data.reason||data.mode||''});
+    const diagnosis=name.startsWith('cz_startup_')||name.startsWith('cz_runtime_');
+    const reason=data.reason||(name==='cz_runtime_ready'&&data.attempt===2?'fallback':'');
+    const ext3=diagnosis&&reason?[reason,data.load_time,data.background==='yes'?'bg':''].filter(Boolean).join('_'):
+      data.load_time||data.reason||data.mode||'';
+    pending.push({name,originFrom:from,ext1:view,ext2:data.group,ext3});
     if(pending.length>=10 || document.visibilityState==='hidden')flushRum();
     else if(pending.length===1)timer=setTimeout(flushRum,250);
   }
@@ -157,7 +160,7 @@
     const info={version,source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0','1.12.1',version].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0','1.12.1','1.13.4',version].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -166,13 +169,14 @@
     if(['quit','home','pagehide'].includes(via))info.via=via;
     if(['materials','catalog','profile','render','entry','runtime','document'].includes(stage))info.stage=stage;
     if(files.includes(file))info.file=file;
-    if(failures.includes(reason)||['module','script','version'].includes(reason))info.reason=reason;
+    if(failures.includes(reason)||['module','script','version','offline','syntax','fallback','document_wait','module_wait'].includes(reason))info.reason=reason;
     if(attempt===1||attempt===2)info.attempt=attempt;
     if(Number.isFinite(elapsed)&&elapsed>=0)info.duration=elapsed<2000?'under2s':
       elapsed<5000?'2to5s':elapsed<9000?'5to9s':elapsed<15000?'9to15s':'over15s';
     const round=ms=>Math.min(1800000,Math.round(ms/50)*50);
-    const runtime=['runtime_ready','runtime_retry','runtime_error'].includes(action);
-    if(action==='page_load'||setup||action==='startup_error'||runtime){
+    const runtime=['runtime_ready','runtime_retry','runtime_slow','runtime_error'].includes(action);
+    const startup=['startup_retry','startup_error','startup_recovered','startup_failed'].includes(action);
+    if(action==='page_load'||setup||startup||runtime){
       const timing=window.czStartup?.();
       const hidden=background??timing?.background;
       if(typeof hidden==='boolean')info.background=hidden?'yes':'no';
@@ -183,7 +187,7 @@
       }
     }
     if(Number.isFinite(elapsed)&&elapsed>=0 &&
-       (runtime||['startup_error','page_load','setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action))){
+       (runtime||startup||['page_load','setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action))){
       info.load_ms=round(elapsed);
       info.load_time=elapsed<=1000?'within1s':elapsed<=3000?'1to3s':elapsed<=5000?'3to5s':
         elapsed<=10000?'5to10s':elapsed<=15000?'10to15s':'over15s';

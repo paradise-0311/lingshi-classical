@@ -1,25 +1,38 @@
 // Start one download while the rest of the homepage streams in. Any caller
 // joins the same pair of attempts. A slow first response can still win.
 const src='./home.bundle.js?v=024a1e017045';
-let request, serial=0, leaving=false;
+let request, serial=0, leaving=false, cached;
 window.addEventListener('pagehide',()=>{leaving=true});
 window.addEventListener('pageshow',()=>{leaving=false});
+// Use the identical build as a classic script on a different path. A failed
+// entry in the browser's module map cannot poison this attempt. The script
+// hands its exports to its own element and never starts the application.
+function rescue(id,success,failure){
+  const tag=document.createElement('script');
+  tag.async=true;
+  tag.integrity='sha256-SopQwJkTmePvnbizZxsDSATpWcdbvqJ3AYUZJLQi3Z0=';
+  tag.src='./home-recovery.js?v=4a8a50c09913'+(id>1?'&retry='+id:'');
+  tag.onload=()=>{const mod=tag.czExports;tag.remove();success(mod)};
+  tag.onerror=()=>{tag.remove();failure('fallback')};
+  document.head.append(tag);
+}
 function load(){
+  if(cached)return Promise.resolve(cached);
   const start=performance.now();
   return new Promise((resolve,reject)=>{
-    let settled=false,attempts=0,failed=0,retryTimer,deadline;
+    let settled=false,attempts=0,failed=0,retryTimer,slowTimer,deadline;
     const record=(name,attempt,reason)=>{
       if(!leaving)window.czStudy?.(name,{stage:'runtime',attempt,reason,elapsed:performance.now()-start});
     };
     function settle(mod,attempt,reason){
       if(settled)return;
       settled=true;
-      clearTimeout(retryTimer);clearTimeout(deadline);
+      clearTimeout(retryTimer);clearTimeout(slowTimer);clearTimeout(deadline);
       if(mod){
         record('runtime_ready',attempt);
         resolve(mod);
       }else{
-        record('runtime_error',attempt,reason);
+        record('runtime_error',attempt,navigator.onLine===false?'offline':reason);
         reject(Error('学习工具加载未完成，请重新加载。'));
       }
     }
@@ -39,13 +52,19 @@ function load(){
           retryTimer=setTimeout(()=>retry(reason),250);
         }else if(failed===2)settle(null,2,reason);
       };
-      import(id?src+'&retry='+id:src).then(mod=>{
-        if(typeof mod.mergeOpening!=='function'||typeof mod.loadBank!=='function')return failure('version');
-        settle(mod,attempt);
-      },()=>failure('module'));
+      const success=mod=>{
+        if(!mod||typeof mod.mergeOpening!=='function'||typeof mod.loadBank!=='function')return failure('version');
+        // A later manual retry can still use a valid module received after
+        // the hard limit. Never boot or commit progress from a stale attempt.
+        cached??=mod;
+        settle(cached,attempt);
+      };
+      if(attempt===2)return rescue(id,success,failure);
+      import(id?src+'&retry='+id:src).then(success,err=>failure(err instanceof SyntaxError?'syntax':'module'));
     }
     retryTimer=setTimeout(()=>retry('timeout'),6000);
-    deadline=setTimeout(()=>settle(null,attempts,'timeout'),14000);
+    slowTimer=setTimeout(()=>record('runtime_slow',attempts,'timeout'),14000);
+    deadline=setTimeout(()=>settle(null,attempts,'timeout'),24000);
     fetchModule();
   });
 }

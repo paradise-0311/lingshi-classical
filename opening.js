@@ -59,13 +59,13 @@ export function openPair(entry,api,resumed=false){
   const info={mode:'daily',kind:'single',goal,store:'local',inline:true};
   const start=performance.now(),section=el('section');
   section.id='opening';section.className='frame';
-  for(const s of ['#profile','#startup','#home','#reader','#change-profile','#storage-note','#alert'])$(s).hidden=true;
+  for(const s of ['#profile','#startup','#home','#reader','#change-profile','#storage-note','#alert']){const part=$(s);if(part)part.hidden=true}
   $('main').append(section);
   let index=Math.min(1,entry.answers.length),done=-1,running=false,error='',conflict=false,delayed=false,
       transient=false,quitting=false,leaving=false,observed=resumed,hidden=false,temporary=false;
   const expired=()=>day(entry)!==localDay();
   const elapsed=()=>performance.now()-start;
-  const retry=action('重新加载',()=>{if(running)return;error='';update();flush()},'pair-retry');
+  const retry=action('重新加载',()=>{if(running||(!transient&&!api.retry()))return;error='';update();flush()},'pair-retry');
   const reopen=action('重新读取',()=>location.reload(),'pair-reopen');
   const temp=action('临时练习',()=>{if(!running&&api.temporary()){temporary=true;info.store='temporary';error='';flush()}},'pair-temp');
   const msg=el('span');msg.setAttribute('role','status');msg.setAttribute('aria-atomic','true');

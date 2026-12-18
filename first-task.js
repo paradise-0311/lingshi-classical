@@ -1,5 +1,5 @@
-import {shuffle} from './quiz-core.js?v=37d6968b842b';
-import {eligible} from './growth.js?v=f2576f8d83ef';
+import {shuffle} from './quiz-core.js?v=f25f594c7df1';
+import {eligible} from './growth.js?v=b1dba9cfbaeb';
 
 // Deliberately limited to concrete, familiar senses in short, self-contained
 // examples. The bank supplies the reviewed options, explanations and IDs.
@@ -33,10 +33,10 @@ export function startSimple(task,bank,random=Math.random) {
   if (index<0) {
     const used=new Map();
     planned.forEach((q,i)=>q.parts.forEach(p=>used.set(p.text,i)));
-    const single=planned.findIndex(q=>q.mode==='single');
+    const single=planned.findIndex(q=>q.mode==='single'&&q.w.kind==='实词'&&!q.transfer);
     for(const q of shuffle(pool,random)){
       const at=used.get(q.parts[0].text) ?? single;
-      if(at<0 || planned[at].mode!=='single') continue;
+      if(at<0 || planned[at].mode!=='single' || planned[at].w.kind!=='实词') continue;
       ids[at]=q.id;
       orders[at]=shuffle(q.options,random);
       index=at;
@@ -46,10 +46,15 @@ export function startSimple(task,bank,random=Math.random) {
   if(index<0){
     // Very small pools may use every introductory line in a comparison.
     // Exchange that comparison for its own approved single, never another line.
-    const q=pool[0];
+    let q=pool[0];
     if(!q)return;
     index=planned.findIndex(x=>x.parts.some(p=>p.text===q.parts[0].text));
-    if(index<0)index=0;
+    if(index<0 || planned[index].w.kind!=='实词'){
+      const other=pool.find(x=>!planned.some(y=>y.parts.some(p=>p.text===x.parts[0].text)));
+      if(!other)return;
+      q=other; index=planned.findIndex(x=>x.w.kind==='实词');
+      if(index<0)return;
+    }
     task.distribution[planned[index].mode]--;
     task.distribution.single++;
     ids[index]=q.id;

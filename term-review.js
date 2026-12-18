@@ -1,6 +1,6 @@
-import {seventh} from './final-seven.js?v=467ab5007e1e';
+import {seventh} from './final-seven.js?v=59372ea12702';
 import {termPool} from './final-terms.js?v=a30a90120a31';
-import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=37d6968b842b';
+import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f25f594c7df1';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
 const names = {mixed:'综合练习',real:'高频实词',particle:'易混虚词',poly:'一词多义',pair:'跨篇迁移'};
@@ -16,6 +16,7 @@ export function catalogue(bank, book, cumulative) {
   const focus = new Set(priority[book]), skip = new Set(excluded);
   const groups = {real:[],particle:[],poly:[],pair:[]}, senses = new Map();
   for (const q of bank.all.values()) {
+    if(q.transfer)continue;
     if (skip.has(q.id) || !q.parts.every(p=>allowed.has(bank.works[p.work].book))) continue;
     if (q.form) groups.particle.push(q);
     else if (q.mode === 'meaning') {

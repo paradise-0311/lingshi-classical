@@ -1,3 +1,4 @@
+import {dailyMix} from './mix.js?v=873e4b89bd79';
 export const locked={contentVersion:'78b41df00a95955aa10c',practiceVersion:'dfb24e1e73f0dc2ad48e',frequencyVersion:'cf1-3b011893fe1b5912',policyVersion:'cf1-candidate.1-4ab1494f6cf9'};
 export function checkVersions(v){
  for(const k of Object.keys(locked)) if(!v||v[k]!==locked[k]) throw new Error('版本不匹配 '+k);
@@ -218,7 +219,7 @@ export function reviewQueue(info,h,today,mode='mix',paced=false){
 
 
 
-export const policy={version:'cf3-d2.1',mode:'mix',floor:'volume',protection:'other'};
+export const policy={version:'cf3-d2.2',mode:'mix',floor:'volume',protection:'other'};
 export function quotaFor(v,n,day,weekly,plan,baseWeak){
  const unit=n/10;
  if(typeof plan==='number')return Math.round(unit*plan);
@@ -439,6 +440,16 @@ export function configured(p,now,seed){
 export function createShadow(model,rules,source,bank,life,now,seed,algorithm='D2',versions=locked,revisit=[]){
  checkVersions(versions);checkVersions(model.versions);
  if(algorithm!=='D2'||bank.version!==locked.practiceVersion)throw Error('候选版本不一致');
+ // An external sentence contributes evidence for its anchor, but is never
+ // drawn as a textbook question or offered as an ordinary single.
+ if(!model.transfersIndexed){
+  for(const q of bank.transfers){
+   const root=model.index.get(q.root);
+   if(!root?.keys.includes(q.transfer))throw Error('迁移考点不匹配');
+   model.index.set(q.id,{...root,id:q.id,options:q.options,lines:['outside/'+q.transfer],keys:[q.transfer]});
+  }
+  model.transfersIndexed=true;
+ }
  const cfg=configured(source.profile,now,seed),info=candidatePool(model,cfg);
  const evidence=adapt(model,source,now,'local',versions),h=fromEvidence(model,evidence,rules,info);
  let raw=chooseD2(model,info,h,info.ctx,{revisit});
@@ -448,6 +459,30 @@ export function createShadow(model,rules,source,bank,life,now,seed,algorithm='D2
  const t=taskShape({...raw,date:life.localDay(now),createdAt:+now}),map=new Set(info.pool.map(q=>q.id));
  if(raw.revisitIds)t.revisitIds=raw.revisitIds;
  // 用候选学生系统的原函数核对合法题、题序与选项。完整档案校验留在原保存路径。
+ const original=new Map(raw.picks.map(x=>[x.id,x]));
+ const prefix=raw.revisitIds?.length||0;
+ const lockedIds=new Set(raw.picks.filter(p=>['到期','薄弱'].includes(p.lane)).map(p=>p.id));
+ const random=seedStream(seed+3917);
+ const preferred=q=>{
+  const row=model.index.get(q.id);
+  return (row.keys.some(k=>info.high.has(k))?-3:0)+(h.lastQ.has(q.id)?2:0)
+   +(h.wrong.has(q.id)?-3:0)+(row.keys.every(k=>h.stable.has(k))?24:0);
+ };
+ const active=info.pool.filter(q=>!q.keys.every(k=>h.stable.has(k)) &&
+   !(q.independent&&h.states.has(q.keys[0])&&!h.due.has(q.keys[0])));
+ const pool=active.map(q=>bank.all.get(q.id));
+ const result=dailyMix(source,bank,t.date,t.questionIds.map(id=>bank.all.get(id)),pool,random,
+   {books:t.books,prefix,locked:lockedIds,rank:preferred});
+ t.mixVersion=1;
+ const orders=new Map(t.questionIds.map((id,i)=>[id,t.orders[i]]));
+ t.questionIds=result.map(q=>q.id);
+ t.orders=result.map(q=>orders.get(q.id)||shuffle(q.options,random));
+ t.distribution={single:0,meaning:0,usage:0};
+ raw.picks=result.map(q=>{
+  t.distribution[q.mode]++;
+  if(q.transfer)map.add(q.id);
+  return original.get(q.id)||pickInfo(model.index.get(q.id),'基础','词类调整',h,info,q.transfer?'课外迁移':'同册换题');
+ });
  if(new Set(t.questionIds).size!==t.target||t.orders.length!==t.target)throw Error('任务不完整');
  t.questionIds.forEach((id,i)=>{
   const q=bank.all.get(id),order=t.orders[i];

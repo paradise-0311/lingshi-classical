@@ -1,4 +1,5 @@
-import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=37d6968b842b';
+import {dailyMix} from './mix.js?v=873e4b89bd79';
+import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f25f594c7df1';
 import {hashes} from './quiz-integrity.js?v=140';
 import {fetchMaterial} from './material-request.js?v=265f4d85cd30';
 
@@ -221,12 +222,13 @@ export function ensureTask(g, bank, quiz, now = new Date(), random = Math.random
   if (g.dailyTasks[date]) return g.dailyTasks[date];
   const {grade, volume, dailyTarget, learningScope} = g.profile;
   const books = allowedBooks(catalogue(bank.works), g.profile);
-  const pool = [...bank.all.values()].filter(q => eligible(bank,q,books));
-  const selected = selectQuestions(pool, dailyTarget, new Set(quiz.wrong), g.questionProgress, random);
+  const pool = [...bank.all.values()].filter(q => !q.transfer && eligible(bank,q,books));
+  const initial = selectQuestions(pool, dailyTarget, new Set(quiz.wrong), g.questionProgress, random);
+  const selected = dailyMix(g,bank,date,initial,pool,random,{books,locked:new Set(quiz.wrong)});
   const session = fresh(bank.version);
   if (selected.length) begin(session, selected, false, random);
   const target = selected.length;
-  const task = {date, grade, volume, learningScope, books, dailyTarget, target,
+  const task = {mixVersion:1,date, grade, volume, learningScope, books, dailyTarget, target,
     questionIds: selected.map(q => q.id), distribution: distribution(selected),
     orders: session.round?.queue.map(item => item.order) || [],
     completedIds: [], correctCount: 0, createdAt: +now, startedAt: null, completedAt: null,

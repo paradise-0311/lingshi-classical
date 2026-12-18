@@ -1,4 +1,4 @@
-import {localDay, eligible} from './growth.js?v=f2576f8d83ef';
+import {localDay, eligible} from './growth.js?v=b1dba9cfbaeb';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
 
 // The selection model does not accept every pronoun exercise on 其. Only
@@ -31,7 +31,7 @@ function select(g,t,bank) {
   const priority = q => Number(missed.has(q.id))*2 + Number(q.w.kind === '实词');
   const ranked = questions.filter(single).sort((a,b) => priority(b)-priority(a));
   const selected = [], terms = new Set();
-  const pool = [...bank.all.values()].filter(q => single(q) && eligible(bank,q,t.books));
+  const pool = [...bank.all.values()].filter(q => !q.transfer && single(q) && eligible(bank,q,t.books));
   for (const from of ranked) {
     if (terms.has(from.w.term)) continue;
     const options = pool.filter(q => sameSense(from,q) && !used.has(quote(q).text));
@@ -95,7 +95,7 @@ export function reviewLine(bank,q) {
   const name = document.createElement('b');
   name.textContent = q.w.term + ' · ' + gloss(q);
   const source = document.createElement('small');
-  source.textContent = work.startsWith('《') ? work : '《'+work+'》';
+  source.textContent = p.source || (work.startsWith('《') ? work : '《'+work+'》');
   const line = document.createElement('p');
   showQuote(line,source,p);
   row.append(name,source,line);

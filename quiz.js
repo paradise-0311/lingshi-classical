@@ -12,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=04664ae4765c');
+  const {createReview} = await import('./term-review.js?v=0d68a2c264aa');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open();
@@ -66,6 +66,10 @@ function button(text, click, style = 'solid') {
 }
 
 function show(...children) {
+  if(!finals && store?.data?.profile?.volume){
+    const v=daily && currentTask?.volume || store.data.profile.volume;
+    document.documentElement.dataset.volume=v[0]+v.slice(-2,-1);
+  }
   const hadSettings = !!stage.querySelector('#start, .report, .practice-result');
   stage.replaceChildren(...children);
   const records = !!stage.querySelector('.history');
@@ -186,12 +190,6 @@ function dailyScore(t,missed) {
   top.append(el('h1',t.target ? '今日学习完成' : '今日暂无可练题目'));
   if (t.target) {
     top.append(imprint(!missed.length,!missed.length&&t.correctCount<t.target&&!t.archivedCount));
-    const score = el('dl',undefined,'daily-score');
-    const cell=el('div'), number=el('dd');
-    number.append(el('b',t.correctCount),' / '+t.target+' 题');
-    cell.append(el('dt','首次答对'),number);
-    score.append(cell);
-    top.append(score);
   }
   return top;
 }
@@ -238,6 +236,7 @@ function dailyVocabulary(questions,missed) {
         examples.append(row);
       }
     },weak.has(term) ? 'needs-work' : 'learned-term');
+    if(term.length>1)pick.classList.add('phrase');
     pick.setAttribute('aria-expanded','false');
     pick.setAttribute('aria-controls',examples.id);
     if (weak.has(term)) pick.setAttribute('aria-label',term+'，还需巩固');
@@ -385,11 +384,11 @@ function settings() {
   const sizes = stage.querySelectorAll('#amount button');
   for (const b of modeButtons) b.onclick = () => { f.mode = b.dataset.mode; update(); };
   for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
-  let batch, poolSize;
+  let batch, planned;
   for (const b of sizes) b.onclick = () => { f.count = Number(b.dataset.size); displayCount(); };
   $('#start').onclick = () => {
     selectedForm=form;
-    launch(practiceBatch(f,cumulative,form));
+    launch(planned);
   };
   $('#review').onclick = () => launch(reviewPicks(), true);
   function update() {
@@ -404,18 +403,25 @@ function settings() {
     for (const b of formats) b.setAttribute('aria-pressed', b.dataset.form === form);
     workList();
     const pool=practicePool(f,cumulative,form);
-    poolSize = pool.length;
     batch = draw(pool, 30);
     displayCount();
   }
   function displayCount() {
-    const n = batch.length, actual = Math.min(n, f.count);
+    const n = batch.length;
+    planned = f.mode==='single' && f.kind==='混合' ? practiceBatch(f,cumulative,form) : batch.slice(0,f.count);
+    const actual = planned.length;
+    $('#amount').parentElement.hidden = n<=10;
+    const seen=new Set();
     for (const b of sizes) {
-      const size = Number(b.dataset.size);
-      b.setAttribute('aria-pressed', size === f.count);
+      const size=Math.min(n,Number(b.dataset.size));
+      b.hidden=seen.has(size);
+      seen.add(size);
+      b.textContent=size+' 题';
+      b.setAttribute('aria-pressed',!b.hidden && size===actual);
     }
     const tip = $('#available');
-    tip.textContent = '可选 ' + poolSize.toLocaleString('zh-CN') + ' 题 · 本轮 ' + actual + ' 题 · 原句不重复';
+    tip.textContent = '';
+    tip.hidden=!!n;
     if (!n) {
       tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
       tip.append(button(onlyVirtual() ? '查看已学册次' : '查看全部册次', () => {
@@ -428,8 +434,8 @@ function settings() {
     $('#start').disabled = !n;
     $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
     const amount = reviewPicks().length;
-    $('#review-count').textContent = amount ? '本轮重练 ' + amount + ' 题'
-      : '答错的题目会保存在这里。';
+    $('#review-count').hidden=true;
+    $('.review-line').hidden=!amount;
     $('#review').disabled = !amount;
     $('#review').textContent = amount ? '重练 ' + amount + ' 题' : '暂无错题';
   }
@@ -459,8 +465,7 @@ function historyOverview(s, available, now) {
   intro.append(el('h1','学习记录'));
   const last = el('p', undefined, 'last-practice');
   if (s.last) last.append('最近练习　',practiceTime(s.last,now));
-  else last.textContent = '答题后可查看累计正确率。';
-  intro.append(last);
+  if (s.last) intro.append(last);
   box.append(intro);
 
   const overview = el('div', undefined, 'summary-stats');
@@ -628,7 +633,8 @@ function historyPage() {
   if (breakdown.training.size) body.append(practiceBreakdown(breakdown,available));
   else {
     const empty = el('section',undefined,'no-practice');
-    empty.append(el('h2','专项练习'),el('p',s.answered ? '当前题库暂无可归类的题目记录。' : '答题后，可以按题型和词类查看练习情况。','muted'));
+    empty.append(el('h2','专项练习'));
+    if(s.answered)empty.append(el('p','当前题库暂无可归类的题目记录。','muted'));
     if (!s.round) empty.append(button('去专项自测',settings,'record-go'));
     page.append(empty);
   }
@@ -763,14 +769,20 @@ function sameFeedbackText(a, b) {
   return normalize(a) === normalize(b);
 }
 
-function feedback(q, value) {
-  const box = $('#feedback'), pair = q.parts.length === 2;
-  const ok = value === q.answer;
-  const correct = option(q, q.answer);
+function verdict(ok, correct) {
+  const box = $('#feedback');
   box.hidden = false;
   box.className = ok ? 'right' : 'wrong';
-  box.append(el('h2', ok ? '回答正确' : '回答错误'),
-    el('p', '正确答案：' + correct, 'definition'), el('h3', '语境解析'));
+  const row = el('div', undefined, 'grade-line');
+  row.append(el('h2', ok ? '正确' : '错误', 'grade ' + (ok ? 'pass' : 'miss')));
+  if (!ok) row.append(el('span', '正确答案：' + correct, 'answer-key'));
+  box.append(row);
+  return box;
+}
+
+function feedback(q, value) {
+  const correct = option(q, q.answer);
+  const box = verdict(value === q.answer, correct), pair = q.parts.length === 2;
 
   q.parts.forEach((part, i) => {
     const {w, sense, examUsageKey, semantic, explanation} = part;
@@ -784,10 +796,8 @@ function feedback(q, value) {
     box.append(el('p', reason || '这句的解析待核对，可查看词语详情中的教材例句。', 'usage-reason'));
   });
   if(q.transfer)box.append(renderQuote(q.parts[0].anchor,0,false));
-  if (pair) box.append(el('p', '结论　两句' + correct + '。', 'conclusion'));
   const footer = el('div', undefined, 'feedback-footer');
-  if (!ok && !finals) footer.append(el('span', '已加入错题重练'));
-  const a = el('a', '查看“' + q.w.term + '”的词语详情 →', 'link');
+  const a = el('a', '查看“' + q.w.term + '”的词条', 'link');
   a.href = './#word/' + q.w.id;
   a.target = '_blank';
   a.rel = 'noopener noreferrer';
@@ -845,10 +855,7 @@ function explainOption(q, i) {
   return p.semantic + '。' + p.reason;
 }
 function explainTraining(q, chosen, order) {
-  const box = $('#feedback'), ok = chosen === q.answer;
-  box.hidden = false;
-  box.className = ok ? 'right' : 'wrong';
-  box.append(el('h2',(ok ? '回答正确' : '回答错误') + '　答案 ' + 'ABCD'[order.indexOf(q.answer)]));
+  const box = verdict(chosen === q.answer, 'ABCD'[order.indexOf(q.answer)]);
   if (q.form === 'sense') {
     box.append(el('p',q.notes[q.answer],'usage-reason'));
     const details = el('details',undefined,'other-options');
@@ -971,7 +978,7 @@ function question(afterAction = false, newRound = false) {
       b.disabled = true;
       if (v === q.answer || v === chosen) {
         b.classList.add(v === q.answer ? 'right' : 'wrong');
-        b.append(el('small', v === chosen ? '你的选择' : '正确答案'));
+        b.append(el('small',v===q.answer?'正确答案':'你的选择','answer-state'));
       }
     }
     choices.append(b);
@@ -1004,6 +1011,7 @@ function question(afterAction = false, newRound = false) {
     actions.append(b);
   }
   if (afterAction) {
+    if (answered) $('.practice').classList.add('just-graded');
     window.scrollTo(0, top);
     $('#feedback').focus({preventScroll: true});
     if (actions.getBoundingClientRect().bottom > innerHeight - 12) {

@@ -59,8 +59,12 @@ export function openPair(entry,api,resumed=false){
   const info={mode:'daily',kind:'single',goal,store:'local',inline:true};
   const start=performance.now(),section=el('section');
   section.id='opening';section.className='frame';
+  document.documentElement.dataset.volume=code(entry.profile);
   for(const s of ['#profile','#startup','#home','#reader','#change-profile','#storage-note','#alert']){const part=$(s);if(part)part.hidden=true}
   $('main').append(section);
+  const home=action('学习首页',exit,'opening-home');
+  home.className='return';
+  $('.bar').append(home);
   let index=Math.min(1,entry.answers.length),done=-1,running=false,error='',conflict=false,delayed=false,
       transient=false,quitting=false,leaving=false,observed=resumed,hidden=false,temporary=false;
   const expired=()=>day(entry)!==localDay();
@@ -75,6 +79,7 @@ export function openPair(entry,api,resumed=false){
     if(index===0){index=1;render();return}
     if(done!==2||conflict||!api.current())return stale();
     leaving=true;next.disabled=true;next.textContent='正在打开下一题…';
+    home.remove();
     api.continueTask();
   },'next');
   next.className='ink';
@@ -88,6 +93,7 @@ export function openPair(entry,api,resumed=false){
   function finish(){
     if(leaving)return;
     leaving=true;
+    home.remove();
     api.home();
   }
   function stale(){
@@ -165,7 +171,7 @@ export function openPair(entry,api,resumed=false){
     if(n){observed=true;metric('first_visible',data)}
   }
   let measured=false;
-  function render(){
+  function render(justAnswered=false){
     const q=items[index],choice=entry.answers[index]?.value;
     const top=el('div',null,'pair-top'),pos=el('span',(index+1)+' / '+goal);
     pos.id='progress';top.append(el('strong','今日学习 · 看句辨义'),pos,action('暂离',exit,'quit'));
@@ -182,7 +188,8 @@ export function openPair(entry,api,resumed=false){
       b.append(el('b','ABC'[j]),el('span',q.labels[value]));
       if(choice&&(choice===value||q.answer===value)){
         b.className=q.answer===value?'right':'wrong';
-        b.append(el('strong',q.answer===value?'✓':'×'));
+        const result=el('strong',q.answer===value?'正确答案':'你的选择','answer-state');
+        b.append(result);
       }
       b.onclick=()=>{
         if(expired())return checkDay();
@@ -191,7 +198,7 @@ export function openPair(entry,api,resumed=false){
         if(!index){measure();metric('first_tap',info)}
         entry.answers.push({value,at:Date.now()});
         transient=!temporary&&!put(entry);
-        render();flush();
+        render(true);flush();
       };
       options.append(b);
     }
@@ -199,7 +206,11 @@ export function openPair(entry,api,resumed=false){
     if(choice){
       const f=el('section');f.id='feedback';f.tabIndex=-1;f.setAttribute('role','status');
       const ok=q.answer===choice;
-      f.append(el('h2',ok?'答对了，“'+q.term+'”指'+q.labels[q.answer]+'。':'应选“'+q.labels[q.answer]+'”。',ok?'right':'wrong'),el('p',q.reason));
+      if(justAnswered)box.classList.add('just-graded');
+      const row=el('div',null,'grade-line');
+      row.append(el('h2',ok?'正确':'错误','grade '+(ok?'pass':'miss')));
+      if(!ok)row.append(el('span','正确答案：'+q.labels[q.answer],'answer-key'));
+      f.append(row,el('p',q.reason));
       box.append(f,next);
     }
     section.replaceChildren(top,progress,box,status);

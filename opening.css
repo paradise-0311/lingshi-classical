@@ -29,3 +29,94 @@
 @media(prefers-reduced-motion:reduce){#opening .busy:before{animation:none}}
 @media(max-width:600px){#opening{padding-top:8px}#opening article{padding:16px}#opening h1{font-size:1.15rem}#opening .pair-top{gap:8px}}
 @media(max-width:359px){#opening article{padding:12px}#opening .pair-quote{margin:10px 0;padding:9px 11px}#opening #choices button{padding:9px 11px}}
+
+/* 首两题、常规题和套卷共用版心 */
+#opening,main.frame:has(> #stage .practice),main.frame:has(.seven-practice){padding-top:22px}
+#opening,.practice,.seven-practice:not(.reading-set){max-width:760px;margin-inline:auto}
+#opening .pair-top,.practice .topline,.seven-practice .topline{min-height:44px;gap:12px;align-items:center}
+#opening .pair-top strong,.practice #mode,.seven-practice .seven-mode{font:600 21px/1.45 var(--song);letter-spacing:.02em}
+#opening #progress,.practice #progress,.seven-practice .seven-count{font:16px/1.5 var(--sans);color:var(--ls-muted);font-variant-numeric:tabular-nums;flex:none}
+#opening #quit,.practice #quit,.seven-practice .topline .link{min-width:48px;font:16px/1.5 var(--sans);color:var(--ls-accent)}
+#opening progress,.practice progress,.seven-practice progress{
+  display:block;appearance:none;-webkit-appearance:none;border:none;height:4px;border-radius:4px;overflow:hidden;
+  margin:6px 0 18px;width:100%;color:var(--jade);background:#dce5df;accent-color:var(--jade)
+}
+#opening progress::-webkit-progress-bar,.practice progress::-webkit-progress-bar,.seven-practice progress::-webkit-progress-bar{background:#dce5df}
+#opening progress::-webkit-progress-value,.practice progress::-webkit-progress-value,.seven-practice progress::-webkit-progress-value{background:var(--jade)}
+#opening article,.practice .paper,.seven-practice .seven-paper{background:var(--ls-surface);border:1px solid #d9ddd6;border-radius:14px;box-shadow:none}
+#opening article,.practice .paper,.seven-paper:not(.has-text) .seven-questions{padding:30px 34px}
+#opening #prompt,.practice #prompt,.seven-practice .seven-title{font:600 21px/1.55 var(--sans);color:var(--ls-ink);letter-spacing:0;text-wrap:pretty;margin:0}
+.practice .topic{align-items:baseline;gap:10px;display:flex}
+.practice .topic .tag{font-size:14px;flex-shrink:0}
+.practice .topic .tag:not(.virtual){display:none}
+#opening .pair-quote,.practice #quotes:not(:empty){margin:18px 0 20px}
+.practice #quotes:empty{margin:0 0 18px}
+#opening .pair-quote,.practice .quotation,.seven-practice .quotation{
+  padding:14px 18px;border:none;background:#f5f4ed;border-radius:8px
+}
+#opening .pair-quote span,.practice .quotation .source,.seven-practice .source{font:15px/1.5 var(--sans);color:var(--ls-muted)}
+#opening .pair-quote p,.practice .quote,.seven-practice .quote{font:23px/1.7 var(--song);margin-top:5px;color:var(--ls-ink)}
+#opening mark,.practice .quote mark,.seven-practice .quote mark{
+  color:#724613;background:linear-gradient(transparent 62%,#f3dfb3 62%);border:0;
+  text-decoration:underline;text-underline-offset:.18em;text-decoration-color:#af7a32;text-decoration-thickness:1.5px;font-weight:bold
+}
+#opening #choices,.practice #choices,.seven-practice .seven-options{gap:11px}
+#opening #choices button,.practice #choices button.option,.seven-practice .seven-options button.option{
+  display:flex;align-items:center;gap:14px;position:relative;
+  font:17px/1.55 var(--sans);min-height:54px;border:1px solid #b9c9c8;
+  padding:11px 38px 11px 16px;border-radius:8px;text-align:left
+}
+#opening #choices b,.practice #choices .option>span:first-child,.seven-practice .seven-options .option>span:first-child{
+  flex:none;display:inline-grid;place-items:center;font:600 17px/1.3 Georgia,serif;
+  width:20px;height:auto;color:#49616b;background:none
+}
+@media(hover:hover){
+  #opening #choices button:enabled:hover,.practice #choices .option:enabled:hover,.seven-practice .seven-options button:enabled:hover{border-color:var(--jade);background:#f1f6f3}
+}
+@media(hover:none){
+  #opening #choices button:enabled:hover,.practice #choices button.option:enabled:hover,.seven-practice .seven-options button.option:enabled:hover:not([aria-pressed=true]){border-color:#b9c9c8;background:var(--ls-surface)}
+}
+#opening #choices button.right,.practice #choices .option.right{color:#1d5e4e;border-color:#639384;background:#eaf4ee}
+#opening #choices button.wrong,.practice #choices .option.wrong{color:#913d27;border-color:#c48b76;background:#fcf0ea}
+#opening #feedback,.practice #feedback{margin-top:18px;padding:16px 0 0;border:0;border-top:1px solid var(--ls-line);border-radius:0;background:none;color:var(--ls-ink)}
+#opening #feedback p,.practice #feedback .usage-reason{font:16px/1.75 var(--sans);margin:4px 0}
+.practice #feedback .feedback-footer{margin:3px 0 -10px}
+.practice .feedback-footer a::after{content:"";height:7px;width:7px;border:solid currentColor;border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin:0 3px 0 6px}
+#opening #next,.practice #actions button,.seven-practice .solid{width:100%;min-height:50px;background:var(--ls-accent);font:600 17px/1.5 var(--sans);color:white;border-radius:8px}
+#opening #next:hover,.practice #actions .solid:hover,.seven-practice .solid:hover{background:var(--ls-accent-hover)}
+#opening #next,.practice #actions:not(:empty){margin-top:16px}
+.seven-practice .paper.seven-paper{padding:0}
+.seven-practice .seven-title+.quotation,.seven-practice .seven-title+.seven-focus{margin-top:16px}
+.seven-practice .seven-options .option[aria-pressed=true]{border-color:var(--jade);background:var(--leaf)}
+.seven-practice .seven-answer:not(.translation){border-radius:0;border-top:1px solid var(--ls-line);background:none;padding:14px 0 0;color:var(--ls-ink)}
+.seven-practice .seven-answer.right h2{color:var(--jade)}
+.seven-practice .seven-answer.wrong h2{color:var(--vermilion)}
+.seven-practice .seven-bridge,.seven-practice .seven-focus{border-left-width:1px}
+@media(max-width:740px){
+  #opening,main.frame:has(> #stage .practice),main.frame:has(.seven-practice){padding-top:10px}
+  #opening .pair-top,.practice .topline,.seven-practice .topline{gap:8px}
+  #opening .pair-top strong,.practice #mode,.seven-practice .seven-mode{font-size:17px}
+  #opening #progress,.practice #progress,.seven-practice .seven-count{font-size:15px}
+  #opening progress,.practice progress,.seven-practice progress{margin:4px 0 14px}
+  #opening article,.practice .paper,.seven-paper:not(.has-text) .seven-questions{padding:18px 16px}
+  #opening #prompt,.practice #prompt,.seven-practice .seven-title{font-size:18px}
+  #opening .pair-quote,.practice #quotes:not(:empty){margin:14px 0}
+  #opening .pair-quote,.practice .quotation,.seven-practice .quotation{padding:12px 14px}
+  #opening .pair-quote span,.practice .quotation .source,.seven-practice .source{font-size:14px}
+  #opening .pair-quote p,.practice .quote,.seven-practice .quote{font-size:20px}
+  #opening #choices,.practice #choices,.seven-practice .seven-options{gap:10px}
+  #opening #choices button,.practice #choices button.option,.seven-practice .seven-options button.option{
+    min-height:50px;padding:10px 32px 10px 12px;gap:10px
+  }
+  .practice #choices.pair .option,.practice #choices.binary .option{font-size:16px;gap:5px;padding:10px 24px 10px 7px}
+  #choices .answer-state{right:10px}
+  #choices.pair .answer-state,#choices.binary .answer-state{right:6px}
+  #opening #feedback,.practice #feedback{margin-top:14px;padding-top:12px}
+}
+@media(max-width:359px){
+  .practice #choices.pair,.practice #choices.binary{grid-template-columns:1fr}
+  #opening article,.practice .paper,.seven-paper:not(.has-text) .seven-questions{padding:14px 12px}
+  #opening .pair-top strong,.practice #mode,.seven-practice .seven-mode{font-size:16px}
+  #opening #progress,.practice #progress,.seven-practice .seven-count{font-size:14px}
+  #opening .pair-quote,.practice .quotation,.seven-practice .quotation{padding:10px}
+}

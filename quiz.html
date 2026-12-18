@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="V1.12.1">
+  <meta name="application-version" content="V1.13.4">
   <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-ulEFU7S4d/Kd1cW3hnUci3iPoDopUr2F0fiA9HLwgnI=' 'sha256-9sVBfPTN1sv1tPtwB5l3YJ02e5VeNlZYTMI0tGhrYmc='; style-src 'self'; img-src 'self' data:; connect-src 'self' https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
   <meta name="referrer" content="no-referrer">
   <title>专项自测 · 词之以恒 · 领世文学</title>
@@ -18,8 +18,8 @@
   <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico?v=2e49209ea057">
   <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=140ca0d22cac">
   <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=45d00d05dfb2">
-  <link rel="stylesheet" href="styles.css?v=23ee6c2bf1e6">
-  <link rel="stylesheet" href="quiz.css?v=093a4a8121e8">
+  <link rel="stylesheet" href="styles.css?v=940d76b958e2">
+  <link rel="stylesheet" href="quiz.css?v=37f64505a661">
   <script>(()=>{const d="lingshi.classical.materials.v1";let o;function f(){return o||(o=new Promise((n,t)=>{const e=indexedDB.open(d,1);e.onupgradeneeded=()=>e.result.createObjectStore("resources"),e.onerror=()=>t(e.error),e.onsuccess=()=>{const r=e.result;r.onversionchange=()=>{r.close(),o=null},r.onclose=()=>{o=null},n(r)}}).catch(()=>{o=null})),o}async function m(n,t,e){try{if(!t||!/^((?:data\/(?:manifest|quiz|index|textbook-index|training|lesson-order))|lessons\/[a-z0-9]+)\.json$/.test(n))return;const r=await f();return r?await new Promise((i,a)=>{const c=r.transaction("resources",e?"readwrite":"readonly");c.onabort=()=>a(c.error);const u=c.objectStore("resources"),p=e?u.put({hash:t,bytes:e},n):u.get(n);c.oncomplete=()=>{const s=p.result;i(!e&&(s==null?void 0:s.hash)===t&&s.bytes instanceof ArrayBuffer?s.bytes:void 0)}}):void 0}catch{}}async function l(n,t,e){let r;const i=new Promise(a=>{r=setTimeout(a,150)});try{return await Promise.race([m(n,t,e),i])}finally{clearTimeout(r)}}window.czResources={read:l,remember:l},Element.prototype.replaceChildren||Object.defineProperty(Element.prototype,"replaceChildren",{configurable:!0,writable:!0,value:function(...n){this.textContent="",this.append(...n)}})})();</script>
   <script>// Loaded before material prefetch and the two entry modules. Only fill missing APIs.
 (() => {
@@ -100,9 +100,9 @@
     pending.length=0;
   };
 })();</script>
-  <script type="module" src="quiz.bundle.js?v=15409adc591d"></script>
+  <script type="module" src="quiz.bundle.js?v=2c553d01e76e"></script>
   <script>(()=>{async function w(i,o=!1){var l;let r=i==="quiz",e=o?7e3:9e3,a=new AbortController,n=()=>a.abort(),s,f=t=>{clearTimeout(s),s=setTimeout(n,t)},g=r?setTimeout(n,o?2e4:3e4):void 0;f(r&&!o?12e3:e);try{let t=await fetch("data/"+i+".json",{mode:"same-origin",credentials:"omit",redirect:"error",cache:o?"reload":"force-cache",signal:a.signal,priority:r?"high":"auto"});if(!t.ok)return n(),{reason:"http"};if(!r||!((l=t.body)!=null&&l.getReader))return r&&clearTimeout(s),{bytes:await t.arrayBuffer()};let d=t.body.getReader(),u=[],b=0;f(e);try{for(;;){let{value:c,done:p}=await d.read();if(p)break;c.byteLength&&(f(e),u.push(c),b+=c.byteLength)}}finally{d.releaseLock()}let h=new Uint8Array(b),m=0;for(let c of u)h.set(c,m),m+=c.byteLength;return{bytes:h.buffer}}catch(t){return{reason:a.signal.aborted||(t==null?void 0:t.name)==="TimeoutError"?"timeout":"network"}}finally{clearTimeout(s),clearTimeout(g)}}function y(i){let o=Object.keys(i);if(!location.pathname.endsWith("quiz.html"))try{let e="lingshi.classical.growth.v1",a="lingshi.classical.quiz.v3";[e,e+".backup",a,a+".backup"].every(n=>localStorage.getItem(n)===null)&&sessionStorage.getItem(e+".temporary")===null&&(o=["quiz"])}catch{o=["quiz"]}async function r(e){let a=await window.czResources.read("data/"+e+".json",i[e]);return a?{bytes:a,local:!0}:w(e)}window.homeMaterials=new Map(o.map(e=>[e,r(e)]))}y({quiz:"079d968ab028802636149553444a27e3d888e3c74a05a4c6d1cc584c45faa07a",manifest:"61a578ce7d47dc4e4038fe6a7db7ba590812e11286e43ba1727307bdd8178b48",index:"5d56a64150a74ad98a4189f631b8bffce73384a88c30ab9df038a4f1277d2772","textbook-index":"b64937e5490cc71678b0dfed572a534c1864132a2099f62650a1a4e3ec6c13cf",training:"190a1b77364e411715e116a6009b5e35d30cf352d633fdf74e9f5aef723558e6"});})();</script>
-  <script src="analytics.js?v=9b1ae2be9c16" defer></script>
+  <script src="analytics.js?v=c51d26a46172" defer></script>
 </head>
 <body>
 <script>(()=>{const a=performance.now();let n=!1,e,r;const c=()=>{const t=new URL(location.href);t.searchParams.set("refresh",Date.now()),location.replace(t.href)};function d(){var o;if(n||e||!document.body)return;e=document.createElement("div"),e.id="resource-retry",e.setAttribute("role","alert"),e.style.cssText="padding:18px 12px;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:12px;font-size:17px;color:#203b4b;background:#fffefa",e.append("页面加载未完成。");const t=document.createElement("button");t.type="button",t.textContent="重新加载",t.onclick=()=>{if(!t.disabled){t.disabled=true;c()}},t.style.cssText="background:#226660;color:white;min-height:44px;border:0;border-radius:8px;padding:0 18px;font:inherit",e.append(t),document.body.prepend(e),(o=window.czStudy)==null||o.call(window,"startup_error",{elapsed:performance.now()-a})}window.czBooted=()=>{n=!0,clearTimeout(r),e&&e.remove()};function i(){n||e||(document.body?d():r=setTimeout(i,500))}r=setTimeout(i,6500),window.addEventListener("error",t=>{var o;!n&&(t.target===window||((o=t.target)==null?void 0:o.type)==="module")&&(clearTimeout(r),r=setTimeout(i,0))},!0)})();</script>
@@ -127,9 +127,9 @@
     </div>
     <section class="setup panel" aria-label="练习设置">
       <div class="modes" role="group" aria-label="训练类型">
-        <button data-mode="single"><span>01</span><strong>看句辨义</strong><small>读原句，辨词义或用法</small></button>
-        <button data-mode="meaning"><span>02</span><strong>一词多义</strong><small>对照两篇课文中的实词</small></button>
-        <button data-mode="usage"><span>03</span><strong>虚词辨析</strong><small>例句匹配、选异与综合辨析</small></button>
+        <button data-mode="single"><strong>看句辨义</strong></button>
+        <button data-mode="meaning"><strong>一词多义</strong></button>
+        <button data-mode="usage"><strong>虚词辨析</strong></button>
       </div>
       <div class="settings">
         <div id="kind" class="field-row">

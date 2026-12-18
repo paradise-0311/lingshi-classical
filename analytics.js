@@ -7,7 +7,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
   const prefix='lingshi.classical.metrics.1.';
   const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const page=quiz?'quiz':reading?'reading':'home';
+  let page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
@@ -97,24 +97,25 @@
   }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
   function metric(action,{mode,goal,store,first,last,credit,completed,kind,fit,via,
-    stage,file,reason,attempt,elapsed}={}){
+    stage,file,reason,attempt,elapsed,inline}={}){
     if(disabled())return;
+    if(action==='daily_view'){page='quiz';pageView(page);return}
     if(['local','temporary','memory'].includes(store))storage=store;
     if(action==='storage_issue')storage='blocked';
     const day=today(), state=getState();
     const setup=action==='setup_view';
     if(setup && storage==='local' && state.day===undefined){
       state.day=day;state.source=entry;
-      state.version='1.10.0';
+      state.version='1.11.0';
       if(write('localStorage','start',JSON.stringify(state))){
         write('sessionStorage','first',String(Date.now()));
       }else{storage='blocked';delete state.day}
     }else if(setup && state.day!==undefined)return;
     const age=day-state.day;
-    const info={version:'1.10.0',source:state.source||entry,storage,
+    const info={version:'1.11.0',source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0'].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0'].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -127,6 +128,12 @@
     if(attempt===1||attempt===2)info.attempt=attempt;
     if(Number.isFinite(elapsed)&&elapsed>=0)info.duration=elapsed<2000?'under2s':
       elapsed<5000?'2to5s':elapsed<9000?'5to9s':elapsed<15000?'9to15s':'over15s';
+    if(Number.isFinite(elapsed)&&elapsed>=0 &&
+       ['setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action)){
+      info.load_ms=Math.min(1800000,Math.round(elapsed/50)*50);
+      info.load_time=elapsed<=1000?'within1s':elapsed<=3000?'1to3s':elapsed<=5000?'3to5s':
+        elapsed<=10000?'5to10s':elapsed<=15000?'10to15s':'over15s';
+    }
     const emit=name=>send(action==='word_open'?'word':page,name,info);
     function once(name){
       if(!seen.has(name)){seen.add(name);emit(name)}
@@ -139,6 +146,7 @@
       once(name);
     }
     if(action==='home_visible')return once(action);
+    if(['first_start','first_followup_ready','resume_start','resume_ready','wait_hidden','wait_return'].includes(action))return once(action);
     if(labels.has(action)){
       if(action==='reading_open'){
         for(const k of ['reading_use','reading_word','reading_parallel','reading_translation','reading_detail'])seen.delete(k);
@@ -162,7 +170,7 @@
       if(age===0&&!state.ready){
         state.ready=true;write('localStorage','start',JSON.stringify(state));emit('first_ready');
       }
-      if(age===0&&!state.answered&&!state.first_visible)watchOptions(mode,kind,goal);
+      if(!inline&&age===0&&!state.answered&&!state.first_visible)watchOptions(mode,kind,goal);
       return;
     }
     if(action!=='answer')return;
@@ -209,6 +217,7 @@
         const reader=document.getElementById('reader'),content=document.getElementById('content');
         const check=()=>{
           try{
+            if(page==='quiz')return;
             if(!reader.hidden){if(content.querySelector('h1'))pageView('word')}
             else if(!location.hash.startsWith('#word/'))pageView('home');
           }catch{}
@@ -225,7 +234,7 @@
   window.addEventListener('pageshow',e=>{
     if(!e.persisted)return;
     lastPage=undefined;
-    try{pageView(home&&!document.getElementById('reader').hidden?'word':page)}catch{}
+    try{pageView(page==='home'&&!document.getElementById('reader').hidden?'word':page)}catch{}
   });
   if(document.prerendering)document.addEventListener('prerenderingchange',observe,{once:true});
   else observe();

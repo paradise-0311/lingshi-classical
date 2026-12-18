@@ -6,7 +6,8 @@ import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f25f594c7df1';
 
-brand();
+const embedded=!!document.querySelector('#home');
+if(!embedded)brand();
 let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
@@ -17,9 +18,9 @@ async function openFinals() {
   finals.open();
 }
 let home = () => location.assign('./');
-document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+if(!embedded)document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
 const $ = selector => document.querySelector(selector);
-const stage = $('#stage');
+let stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
 let pendingFirst;
 let selectedForm='';
@@ -278,7 +279,7 @@ function dailySummary() {
 }
 async function loadRecord(info = '') {
   window.czDialogs?.();
-  $('#dialog').close();
+  $('#dialog')?.close();
   if (!store.memoryOnly) await store.open();
   memory = store.temporary;
   if (view === 'final') return openFinals();
@@ -878,8 +879,9 @@ function question(afterAction = false, newRound = false) {
   const mode = q.transfer?'课外迁移':formNames[q.form] || modes[q.mode];
   $('#mode').textContent = r.review ? '错题重练' : mode;
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
-  $('progress').max = r.queue.length;
-  $('progress').value = i + 1;
+  const meter = stage.querySelector('progress');
+  meter.max = r.queue.length;
+  meter.value = i + 1;
   const correcting = daily && r.review;
   const last = daily && !correcting ? currentTask.status === 'completed' : r.answers.length === r.queue.length;
   if (correcting) {
@@ -891,8 +893,8 @@ function question(afterAction = false, newRound = false) {
     const revisit = Array.isArray(currentTask.revisitIds) && currentTask.revisitIds.includes(id);
     $('#mode').textContent = revisit ? '昨日复习 · 换句辨义' : '今日学习 · ' + mode;
     $('#progress').textContent = (answered ? n : n+1) + ' / ' + currentTask.target;
-    $('progress').max = currentTask.target;
-    $('progress').value = n;
+    meter.max = currentTask.target;
+    meter.value = n;
   }
   $('#quit').textContent = last ? '查看结果' : '退出练习';
   if (daily && !last) $('#quit').textContent = correcting ? '返回结果' : '暂离';
@@ -1131,6 +1133,7 @@ function sync() {
   if (store.changed() || (daily && day !== localDay())) loadRecord('已读取最新学习进度。');
 }
 export async function temporaryPractice(mode,session,loaded,volumes,back) {
+  stage=$('#stage');
   finals = undefined;
   view = mode;
   daily = view === 'daily';
@@ -1140,11 +1143,21 @@ export async function temporaryPractice(mode,session,loaded,volumes,back) {
   books = volumes;
   await loadRecord();
 }
-if (!$('#home')) {
-  window.czBooted?.();
+export async function embeddedDaily(session,loaded,volumes,panel) {
+  view='daily';daily=true;store=session;bank=loaded;books=volumes;stage=panel;
+  $('.bar .return')?.addEventListener('click',()=>recordExit('home'));
+  listen();
+  initializing=true;
+  try{await loadRecord()}finally{initializing=false}
+}
+function listen(){
   window.addEventListener('storage',e => { if (!e.key || e.key === key) sync(); });
   window.addEventListener('pageshow',sync);
   document.addEventListener('visibilitychange',sync);
   setInterval(sync,30000);
+}
+if (!embedded) {
+  window.czBooted?.();
+  listen();
   init();
 }

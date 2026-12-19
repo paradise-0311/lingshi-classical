@@ -1,6 +1,6 @@
 import {starters,content} from './opening-data.js?v=2142d8aa743d';
 import {shuffle} from './quiz-core.js?v=f25f594c7df1';
-import {localDay} from './growth.js?v=b1dba9cfbaeb';
+import {localDay} from './growth.js?v=33546ec299ce';
 
 const $=s=>document.querySelector(s);
 const day=e=>localDay(new Date(e.started));
@@ -69,7 +69,13 @@ export function openPair(entry,api,resumed=false){
       transient=false,quitting=false,leaving=false,observed=resumed,hidden=false,temporary=false;
   const expired=()=>day(entry)!==localDay();
   const elapsed=()=>performance.now()-start;
-  const retry=action('重新加载',()=>{if(running||(!transient&&!api.retry()))return;error='';update();flush()},'pair-retry');
+  let ready=false, waitStart, waitTimer, reported=false;
+  const retry=action('重新加载',()=>{
+    if(running||!error||conflict)return;
+    if(!ready)metric('followup_retry',{step:entry.answers.length===2?'after2':'pair'});
+    if(!transient&&!api.retry())return;
+    error='';update();flush();
+  },'pair-retry');
   const reopen=action('重新读取',()=>location.reload(),'pair-reopen');
   const temp=action('临时练习',()=>{if(!running&&api.temporary()){temporary=true;info.store='temporary';error='';flush()}},'pair-temp');
   const msg=el('span');msg.setAttribute('role','status');msg.setAttribute('aria-atomic','true');
@@ -109,6 +115,21 @@ export function openPair(entry,api,resumed=false){
   }
   function update(){
     const waiting=done<entry.answers.length,blocked=index===1&&waiting;
+    // Count waiting for the exercise bank after both answers, not normal saves.
+    if(leaving||quitting||conflict||ready){
+      clearTimeout(waitTimer);
+      if(done===2&&reported&&!leaving&&!quitting&&!conflict){
+        metric('followup_resolved',{elapsed:performance.now()-waitStart});
+        reported=false;
+      }
+    }else if(blocked&&entry.answers.length===2&&waitStart===undefined){
+      waitStart=performance.now();
+      waitTimer=setTimeout(()=>{
+        if(ready||quitting||leaving||conflict)return;
+        reported=true;
+        metric('followup_wait',{step:'after2'});
+      },1000);
+    }
     next.hidden=!entry.answers[index] || blocked || quitting || conflict;
     retry.hidden=!error||conflict||running;
     reopen.hidden=!conflict;
@@ -134,6 +155,7 @@ export function openPair(entry,api,resumed=false){
     try{
       const merge=await api.ready();
       if(!merge)throw Error('materials');
+      ready=true;
       loaded=true;
       guard();
       do{

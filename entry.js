@@ -1,9 +1,9 @@
 // This block runs after the form, before the directory and the full homepage script.
 // No read of a legacy or recoverable record may be treated as a fresh start.
-import {key} from './growth-store.js?v=17c257740b29';
+import {key} from './growth-store.js?v=48a920fbd5c1';
 import {storageKey} from './quiz-core.js?v=f25f594c7df1';
-import {scopes, targets, catalogue} from './growth.js?v=b1dba9cfbaeb';
-import {newOpening, restoreOpening, openPair} from './opening.js?v=c175be0b808b';
+import {scopes, targets, catalogue} from './growth.js?v=33546ec299ce';
+import {newOpening, restoreOpening, openPair} from './opening.js?v=6b586917abf9';
 
 const $=s=>document.querySelector(s);
 const volumes=catalogue(['七上','七下','八上','八下','九上','九下'].map(book=>({book})));
@@ -189,6 +189,7 @@ function profileForm(current,temporary=false) {
 
 window.czEntry={
   fresh, profileForm, get opening(){return !!pair},
+  get step(){return pair?(pair.answers.length===2?'after2':'pair'):undefined},
   connect(main){app=main;attach(main)}
 };
 if(saved)start(saved,true);

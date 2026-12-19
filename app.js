@@ -44,8 +44,8 @@ const readingLessons = {
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {key} from './growth-store.js?v=17c257740b29';
-import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=b1dba9cfbaeb';
+import {key} from './growth-store.js?v=48a920fbd5c1';
+import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=33546ec299ce';
 const entryUI=window.czEntry;
 let opening=entryUI.opening,mergeOpening;
 let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
@@ -676,9 +676,9 @@ async function init() {
     exerciseReady=prepareExercises();
     const loaded=await exerciseReady;
     if(opening || inlineDaily)return;
+    stage='catalog';
     const order=await checkedData('lesson-order');
     if(opening || inlineDaily)return;
-    stage='catalog';
     bank = loaded.bank;
     version = loaded.index.version;
     check(order.version === version);
@@ -836,7 +836,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=9e638802795a')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=31f735fd3b0b')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -854,7 +854,7 @@ function warmDaily(){
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=9e638802795a')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=31f735fd3b0b')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }

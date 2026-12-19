@@ -1,7 +1,7 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
 import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f25f594c7df1';
 import {hashes} from './quiz-integrity.js?v=140';
-import {fetchMaterial} from './material-request.js?v=265f4d85cd30';
+import {fetchMaterial} from './material-request.js?v=f77ea3ab5e87';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
@@ -41,9 +41,14 @@ if (typeof window !== 'undefined') {
   window.addEventListener('pagehide',()=>{leaving=true});
   window.addEventListener('pageshow',()=>{leaving=false});
 }
+function loadStep(){
+  if(location.pathname.endsWith('quiz.html'))return 'quiz';
+  return window.czEntry?.step || (document.getElementById('profile')?.hidden===false?'setup':'home');
+}
 export function loadFailure(action,error,stage,start) {
+  const info={stage,elapsed:performance.now()-start,...error?.material,step:loadStep()};
   const report = () => {
-    if (!leaving) window.czStudy?.(action,{stage,elapsed:performance.now()-start,...error?.material});
+    if (!leaving) window.czStudy?.(action,info);
   };
   if (error?.material?.reason==='network') setTimeout(report,180);
   else report();
@@ -65,9 +70,10 @@ function read(name) {
 async function readVerified(name) {
   const start = performance.now(), warm = globalThis.homeMaterials?.get(name);
   globalThis.homeMaterials?.delete(name);
-  const material = {file:name.startsWith('details/')?'detail':name};
+  const file=name.startsWith('details/')?'detail':name;
+  const stage=file==='lesson-order'||file==='detail'?'catalog':'materials';
   for (let attempt=1;attempt<=2;attempt++) {
-    let reason='network';
+    let reason='network',diagnosis={phase:'cache'};
     try {
       const path='data/'+name+'.json';
       let bytes,local=false;
@@ -77,9 +83,14 @@ async function readVerified(name) {
       }
       if(!bytes){
         const result=warm && attempt===1?await warm:await fetchMaterial(name,attempt===2);
-        if (!result.bytes) { reason=result.reason; throw Error('读取未完成'); }
+        if (!result.bytes) {
+          reason=result.reason;
+          diagnosis={phase:result.phase,gap:result.gap,deadline:result.deadline};
+          throw Error('读取未完成');
+        }
         bytes=result.bytes; local=!!result.local;
       }
+      diagnosis={phase:'verify'};
       reason='crypto';
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
       reason='integrity';
@@ -87,10 +98,10 @@ async function readVerified(name) {
       reason='parse';
       const data=JSON.parse(new TextDecoder().decode(bytes));
       if(!local && !name.startsWith('details/'))await globalThis.czResources?.remember(path,hashes[name],bytes);
-      if(attempt===2) window.czStudy?.('material_recovered',{...material,attempt,elapsed:performance.now()-start});
+      if(attempt===2) window.czStudy?.('material_recovered',{file,stage,attempt,step:loadStep(),elapsed:performance.now()-start});
       return data;
     } catch (err) {
-      Object.assign(material,{reason,attempt});
+      const material={file,stage,reason,attempt,...diagnosis};
       if(attempt===2 || reason==='crypto' || reason==='parse' || leaving) {
         const failure=new Error('学习资料暂时无法读取，请重新加载。');
         failure.material=material;
@@ -98,7 +109,7 @@ async function readVerified(name) {
       }
       await pause(240);
       if(leaving) throw err;
-      window.czStudy?.('material_retry',{...material,elapsed:performance.now()-start});
+      window.czStudy?.('material_retry',{...material,step:loadStep(),elapsed:performance.now()-start});
     }
   }
 }

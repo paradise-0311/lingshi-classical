@@ -7,7 +7,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
   const prefix='lingshi.classical.metrics.1.';
   const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.13.5';
+  const version='1.13.6';
   let page=quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
@@ -15,6 +15,7 @@
   const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
   const labels=new Set(['startup_error','startup_retry','startup_recovered','startup_failed','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
+    'followup_wait','followup_retry','followup_resolved',
     'revisit_answer','lesson_start','lesson_first','lesson_complete','lesson_locate',
     'reading_open','reading_word','reading_parallel','reading_translation','reading_detail',
     'history_open','practice_open','daily_result','practice_result','review_result',
@@ -64,10 +65,16 @@
     // Only use categories already validated below. No general-purpose event data.
     const diagnosis=name.startsWith('cz_startup_')||name.startsWith('cz_runtime_');
     const reason=data.reason||(name==='cz_runtime_ready'&&data.attempt===2?'fallback':'');
-    const ext3=diagnosis&&reason?[reason,data.load_time,data.background==='yes'?'bg':''].filter(Boolean).join('_'):
-      data.load_time||data.reason||data.mode||'';
+    // Keep page and cohort in ext1/ext2. Only encode bounded, validated fields.
+    const terminal=name==='cz_home_load_error'||name==='cz_quiz_load_error';
+    const material=terminal||name==='cz_material_retry'||name==='cz_material_recovered';
+    const ext3=material?[data.reason||(name==='cz_material_recovered'?'ok':'unknown'),
+      data.file,data.attempt,data.stage,data.phase,data.gap,data.deadline,data.step].map(x=>x||'na').join('_'):
+      diagnosis&&reason?[reason,data.load_time,data.background==='yes'?'bg':''].filter(Boolean).join('_'):
+      data.load_time||data.reason||data.mode||data.step||'';
     pending.push({name,originFrom:from,ext1:view,ext2:data.group,ext3});
-    if(pending.length>=10 || document.visibilityState==='hidden')flushRum();
+    // A manual reload may immediately navigate away from the failing page.
+    if(terminal || pending.length>=10 || document.visibilityState==='hidden')flushRum();
     else if(pending.length===1)timer=setTimeout(flushRum,250);
   }
   function send(view,name,data){
@@ -142,7 +149,8 @@
   }
   // Pass strictly bounded actions and categories. Never accept arbitrary event data.
   function metric(action,{mode,goal,store,first,last,credit,completed,kind,fit,via,
-    stage,file,reason,attempt,elapsed,inline,firstByte,entry:entryTime,transfer,background}={}){
+    stage,file,reason,attempt,elapsed,inline,firstByte,entry:entryTime,transfer,background,
+    phase,gap,deadline,step}={}){
     if(disabled())return;
     if(action==='daily_view'){page='quiz';pageView(page);return}
     if(['local','temporary','memory'].includes(store))storage=store;
@@ -160,7 +168,7 @@
     const info={version,source:state.source||entry,storage,
       group:age===0?'first_day':age===1?'next_day':age>1?'later':'other'};
     if(state.day!==undefined){
-      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0','1.12.1','1.13.4',version].includes(state.version)?state.version:'1.5.4';
+      info.first_version=['1.6.0','1.7.0','1.7.1','1.8.0','1.8.1','1.9.0','1.9.1','1.9.2','1.9.3','1.9.4','1.9.5','1.10.0','1.11.0','1.12.0','1.12.1','1.13.4','1.13.5',version].includes(state.version)?state.version:'1.5.4';
     }
     if(modes.includes(mode))info.mode=mode;
     if([5,10,15].includes(goal))info.goal=goal;
@@ -169,6 +177,11 @@
     if(['quit','home','pagehide'].includes(via))info.via=via;
     if(['materials','catalog','profile','render','entry','runtime','document'].includes(stage))info.stage=stage;
     if(files.includes(file))info.file=file;
+    if(['headers','first','body','buffer','cache','verify'].includes(phase))info.phase=phase;
+    if(['idle','total','fixed'].includes(deadline))info.deadline=deadline;
+    if(['setup','pair','after2','home','quiz'].includes(step))info.step=step;
+    if(Number.isFinite(gap)&&gap>=0)info.gap=gap<1000?'lt1s':gap<5000?'1to5s':
+      gap<8000?'5to8s':gap<12000?'8to12s':'ge12s';
     if(failures.includes(reason)||['module','script','version','offline','syntax','fallback','document_wait','module_wait'].includes(reason))info.reason=reason;
     if(attempt===1||attempt===2)info.attempt=attempt;
     if(Number.isFinite(elapsed)&&elapsed>=0)info.duration=elapsed<2000?'under2s':
@@ -187,7 +200,7 @@
       }
     }
     if(Number.isFinite(elapsed)&&elapsed>=0 &&
-       (runtime||startup||['page_load','setup_view','first_visible','first_followup_ready','resume_ready','wait_hidden','wait_return'].includes(action))){
+       (runtime||startup||['page_load','setup_view','first_visible','first_followup_ready','followup_resolved','resume_ready','wait_hidden','wait_return'].includes(action))){
       info.load_ms=round(elapsed);
       info.load_time=elapsed<=1000?'within1s':elapsed<=3000?'1to3s':elapsed<=5000?'3to5s':
         elapsed<=10000?'5to10s':elapsed<=15000?'10to15s':'over15s';

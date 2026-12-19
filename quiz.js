@@ -1,8 +1,8 @@
 import {balance,realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=077296726a2d';
+import {ensureTask,recordAttempt} from './recommendation.js?v=0e9bb6affeae';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=b1dba9cfbaeb';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=17c257740b29';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=33546ec299ce';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=48a920fbd5c1';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f25f594c7df1';
 

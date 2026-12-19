@@ -1,15 +1,20 @@
 // Same transport for the HTML prefetch and the verified loader's network fallback.
-// A slow but active quiz transfer should not restart from zero at the idle deadline.
+// Let active exercise downloads finish, but bound both stalls and total time.
 export async function fetchMaterial(name, retry=false) {
   const quiz=name==='quiz', idle=retry?7000:9000;
+  const progress=quiz || ['index','textbook-index','training'].includes(name);
   const controller=new AbortController();
-  const abort=()=>controller.abort();
-  let timer;
+  let timer, deadline, phase='headers', last=performance.now();
+  const abort=kind=>{
+    if(controller.signal.aborted)return;
+    deadline=kind;
+    controller.abort();
+  };
   const reset=ms=>{
     clearTimeout(timer);
-    timer=setTimeout(abort,ms);
+    timer=setTimeout(()=>abort(progress?'idle':'fixed'),ms);
   };
-  const limit=quiz ? setTimeout(abort,retry?20000:30000) : undefined;
+  const limit=progress ? setTimeout(()=>abort('total'),retry?20000:30000) : undefined;
   // The first request can queue behind the page and module downloads.
   reset(quiz && !retry?12000:idle);
   try {
@@ -19,14 +24,17 @@ export async function fetchMaterial(name, retry=false) {
       priority:quiz?'high':'auto'
     });
     if(!response.ok){
-      abort();
-      return {reason:'http'};
+      controller.abort();
+      return {reason:'http',phase:'headers',gap:performance.now()-last};
     }
-    if(!quiz || !response.body?.getReader){
+    last=performance.now();
+    if(!progress || typeof response.body?.getReader!=='function'){
       // Some embedded engines buffer the response and expose no progress events.
-      if(quiz)clearTimeout(timer);
+      phase='buffer';
+      if(progress)clearTimeout(timer);
       return {bytes:await response.arrayBuffer()};
     }
+    phase='first';
     const reader=response.body.getReader();
     const chunks=[];
     let size=0;
@@ -36,6 +44,8 @@ export async function fetchMaterial(name, retry=false) {
         const {value,done}=await reader.read();
         if(done)break;
         if(!value.byteLength)continue;
+        phase='body';
+        last=performance.now();
         reset(idle);
         chunks.push(value);
         size+=value.byteLength;
@@ -51,7 +61,8 @@ export async function fetchMaterial(name, retry=false) {
     }
     return {bytes:buffer.buffer};
   } catch(error) {
-    return {reason:controller.signal.aborted || error?.name==='TimeoutError'?'timeout':'network'};
+    return {reason:deadline || error?.name==='TimeoutError'?'timeout':'network',
+      phase,deadline,gap:performance.now()-last};
   } finally {
     clearTimeout(timer);
     clearTimeout(limit);

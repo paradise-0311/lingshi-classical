@@ -34,9 +34,27 @@ export async function ensureTask(g, bank, quiz, now = new Date()) {
   }
 }
 
-export async function recordAttempt(g, id, correct, now, bank) {
+// Daily totals are committed atomically with this answer. No extra API, answer text or identity.
+function countStudy(g,task,id,ok,now,review){
+  const key=new Date(+now+28800000).toISOString().slice(0,10);
+  if(!g.studyDays||typeof g.studyDays!=='object'||Array.isArray(g.studyDays))g.studyDays={};
+  const ledger=g.studyDays;
+  const row=ledger[key];
+  if(!row||!Number.isSafeInteger(row.first)||!Number.isSafeInteger(row.n)){
+    ledger[key]={first:+now,n:0,review:0,fixed:0,revisit:0,matched:0};
+  }
+  const d=ledger[key];
+  d.n++;
+  if(review){d.review++;if(ok)d.fixed++}
+  if(task?.revisitIds?.includes(id)&&task.questionIds.includes(id)&&!task.completedIds.includes(id)){
+    d.revisit++;if(ok)d.matched++;
+  }
+}
+
+export async function recordAttempt(g, id, correct, now, bank, review=false) {
   const task = g.dailyTasks[life.localDay(now)];
   const finished = task?.status === 'completed';
+  if (typeof window !== "undefined" && window.czSlot?.active) countStudy(g,task,id,correct,now,review);
   life.recordAttempt(g, id, correct, now);
   if (bank && !finished && task?.status === 'completed') remember(g,task,bank);
   if (g.cf3Interrupted || !g.dailyTasks[life.localDay(now)]?.recommendationVersion) return;

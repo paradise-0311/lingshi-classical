@@ -270,9 +270,21 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
     body.append(actions);sheet.append(sealTitle(info),body);wrap.append(sheet);
     return wrap;
   }
+  function countFinal(n,done){
+    if(!profile||!area||!window.czSlot.active)return;
+    const at=Date.now(),key=new Date(at+28800000).toISOString().slice(0,10);
+    if(!data.studyDays||typeof data.studyDays!=='object'||Array.isArray(data.studyDays))data.studyDays={};
+    const d=data.studyDays[key];
+    if(!d||!Number.isSafeInteger(d.n))data.studyDays[key]={first:at,n:0,done:0,retry:0};
+    const row=data.studyDays[key];
+    row.n+=n;
+    if(done)row[r.retry?'retry':'done']++;
+  }
+
   function finish(){
     const fresh=!r.done;
     if(fresh){
+      countFinal(0,true);
       r.done=true;
       if(r.type==='mixed'&&!r.retry&&!data.done.includes(r.n))data.done.push(r.n);
       save();
@@ -326,6 +338,8 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
   }
   function submit(){
     const b=current();
+    if(b.submitted)return;
+    countFinal(b.ids.filter(id=>!lookup.get(id).translate).length,false);
     b.submitted=true;record();save();draw(true);
   }
   function review(box,b,p){

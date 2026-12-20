@@ -429,6 +429,7 @@ main.frame:has(#stage > .history) { padding-block: 0 calc(28px + env(safe-area-i
 .record-percent { font-size: 13px; color: var(--record-teal); min-width: 3.7em; text-align: right; }
 .no-practice p { margin-top: 10px; }
 .no-practice .record-go { margin-top: 4px; }
+.record-footer a { color:var(--ls-accent); text-decoration:underline; text-underline-offset:4px; padding-block:10px; }
 .record-footer {
   display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; column-gap: 10px;
   margin-top: 20px; padding: 10px 0; border-top: 1px solid var(--rule); color: var(--ls-muted); font-size: 13px;

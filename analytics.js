@@ -8,7 +8,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading||account);
   const prefix='lingshi.classical.metrics.1.';
   const views={account:['account.html','账号'],home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.18.0';
+  const version='1.18.1';
   let page=account?'account':quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
@@ -154,6 +154,7 @@
     phase,gap,deadline,step}={}){
     if(disabled())return;
     if(action==='daily_view'){page='quiz';pageView(page);return}
+    if(home&&['return_shown','return_click','return_skip'].includes(action))return send(page,action,{version});
     if(['local','temporary','memory'].includes(store))storage=store;
     if(action==='storage_issue')storage='blocked';
     const day=today(), state=getState();
@@ -309,6 +310,14 @@
     window.czInstall?.(safe);
   }
   if(!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  if(account){
+    window.czReportRegistration=()=>{
+      if(!window.czReturnRegistered)return;
+      window.czReturnRegistered=false;
+      send('account','return_registered',{version});
+    };
+    window.czReportRegistration();
+  }
   // Only fixed categories and coarse time buckets. Never accept user values or URLs.
   let allowance=24;
   const stages=['gate','account','login','sync','register','recover'];

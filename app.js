@@ -727,6 +727,7 @@ async function init() {
     $('#startup').hidden = true;
     stage='render';
     await enter();
+    remindReturningGuest();
   } catch (error) {
     if(loadFailure)loadFailure('home_load_error',error,stage,start);
     // Component failures were already classified by the shared loader.
@@ -1254,6 +1255,91 @@ function landingRecord(){
     return {profile:p,today,task,count};
   } catch {return}
 }
+// An existing guest record is local to this browser. No account lookup.
+const loginLaunch = Date.parse('2026-12-20T12:33:00+08:00');
+const reminderKey = 'cz.returning-guest.v1';
+function hasOldProgress(g) {
+  const before = t => Number.isSafeInteger(t) && t > 0 && t < loginLaunch;
+  const created = g.profile?.createdAt;
+  if (!before(created)) return false;
+  if ((g.practice.answered > 0 && before(g.practice.last)) ||
+      Object.values(g.dailyTasks).some(t => before(t.startedAt) && g.dailyRecords[t.date]?.count > 0) ||
+      Object.values(g.questionProgress).some(q => q.recentAttempts.some(a => before(a.at)))) return true;
+  // Guest term reviews have no submission dates. Match submitted work to this pre-launch profile only.
+  return Object.keys(localStorage).some(k => {
+    if (!k.endsWith('.' + created) ||
+        !/^lingshi\.classical\.(?:seven\.v1|finals\.v2\.(?:累计)?(?:[七八九][上下]|中考))\.\d+$/.test(k)) return false;
+    try {
+      const d=JSON.parse(localStorage.getItem(k));
+      return !!d?.runs && (d.done?.length > 0 || Object.keys(d.attempts || {}).length > 0 ||
+        Object.values(d.runs).some(r => r.first || r.done || r.blocks?.some(b => b.submitted)));
+    } catch { return false; }
+  });
+}
+
+// A slow first load must not interrupt an action the student has already started.
+let leftLanding = !!location.hash;
+const leaveLanding = () => { leftLanding = true; };
+for (const ev of ['pointerdown','touchstart','keydown','pagehide','hashchange']) {
+  window.addEventListener(ev, leaveLanding, {once:true,passive:true,capture:true});
+}
+function remindReturningGuest() {
+  const slot = window.czSlot;
+  const dialog = $('#returning-guest');
+  function canShow() {
+    return !leftLanding && !location.hash && !opening && !inlineDaily && !navigating && !editing &&
+      !document.hidden && !slot.active && !slot.unfinished && !slot.locked() && slot.current() &&
+      !$('#home').hidden && !$('#dashboard').hidden && $('#alert').hidden && !$('dialog[open]') &&
+      store?.data?.profile && !store.issue && !store.temporary && !store.busy && !store.memoryOnly &&
+      !localStorage.getItem(reminderKey) && !localStorage.getItem(slot.transition) &&
+      !localStorage.getItem(slot.space + 'opening.1') && !store.changed();
+  }
+  function present() {
+    if (!canShow() || !hasOldProgress(store.data)) return;
+    window.czDialogs?.();
+    if (typeof dialog.showModal !== 'function') return;
+    // Skip the prompt if the browser cannot remember that it was shown.
+    localStorage.setItem(reminderKey, '1');
+    if (localStorage.getItem(reminderKey) !== '1') return;
+    try {
+      dialog.showModal();
+      if (!dialog.open) throw Error('not opened');
+    } catch {
+      localStorage.removeItem(reminderKey);
+      return;
+    }
+    const close = () => { if (dialog.open) dialog.close(); };
+    const skip = () => { close(); window.czStudy?.('return_skip'); };
+    $('#return-skip').onclick = skip;
+    dialog.addEventListener('cancel', e => { e.preventDefault(); skip(); });
+    dialog.addEventListener('click', e => {
+      if (e.target !== dialog) return;
+      const r = dialog.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) skip();
+    });
+    $('#return-register').onclick = () => {
+      close();
+      if (slot.current()) {
+        window.czStudy?.('return_click');
+        location.assign('./account.html?from=returning');
+      }
+    };
+    window.addEventListener('pagehide', close, {once:true});
+    window.czStudy?.('return_shown');
+  }
+  function attempt() {
+    if (document.hidden) return;
+    document.removeEventListener('visibilitychange', attempt);
+    try {
+      if (!canShow()) return;
+      if (navigator.locks) navigator.locks.request(reminderKey, present).catch(()=>{});
+      else present();
+    } catch { /* An optional reminder must never block learning. */ }
+  }
+  if (document.hidden) document.addEventListener('visibilitychange', attempt);
+  else attempt();
+}
+
 let preparing;
 function prepare(){
   if(loading || (words && store?.data))return preparing;

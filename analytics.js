@@ -8,7 +8,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading||account);
   const prefix='lingshi.classical.metrics.1.';
   const views={account:['account.html','账号'],home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.17.0';
+  const version='1.18.0';
   let page=account?'account':quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
@@ -321,6 +321,14 @@
   };
   for(const args of window.czAuthQueue||[])if(Array.isArray(args))window.czAuthMetric(...args);
   window.czAuthQueue=[];
+  window.czFinishMetric=(event,mode,group)=>{
+    if(!['eligible','shown','click','missed','retry','registered','signed','offer','existing','save','synced','late'].includes(event)||
+       !['daily','practice','review','final','exam'].includes(mode)||
+       !['guest','new','empty','existing'].includes(group))return;
+    send(page,'finish_'+event,{mode,group,version});
+  };
+  for(const args of window.czFinishQueue||[])if(Array.isArray(args))window.czFinishMetric(...args);
+  window.czFinishQueue=[];
 
   window.addEventListener('pagehide',flushRum);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushRum()});

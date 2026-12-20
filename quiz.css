@@ -1325,3 +1325,12 @@ main.frame:has(.final-route,.final-picker){padding-top:clamp(16px,5.6vh,60px)}
   .daily-summary .daily-actions button{font-size:15px}
   .history .streaks{flex-wrap:wrap}
 }
+.daily-summary .daily-actions{flex-wrap:wrap}
+.daily-summary .daily-actions .link{flex:1 0 100%;min-height:44px}
+.seven-result .result-links{display:flex;flex-wrap:wrap;justify-content:center;gap:0 22px;align-items:center}
+.seven-result .result-links .link,.daily-summary .daily-actions .link{
+  font:16px/1.5 var(--sans);color:var(--ls-accent);min-height:44px;
+  background:transparent;border:0;align-items:center;justify-content:center;padding:6px 2px
+}
+.result-links .link:not([hidden]),.daily-summary .daily-actions .link:not([hidden]){display:inline-flex}
+.link.result-sync[hidden]{display:none}

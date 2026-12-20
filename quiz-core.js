@@ -1,7 +1,7 @@
 import {addTransfers} from './mix.js?v=873e4b89bd79';
 export const modes = {single: '看句辨义', meaning: '一词多义', usage: '虚词辨析'};
 export const defaults = {mode: 'single', kind: '混合', book: '', work: '', count: 10};
-export const storageKey = 'lingshi.classical.quiz.v3';
+export const storageKey = (window.czSlot.space+"quiz.v3");
 
 export function check(ok) {
   if (!ok) throw new Error('自测数据不一致');

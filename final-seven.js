@@ -1,5 +1,5 @@
 import {lessons,pairs,cross,passages} from './final-seven-data.js?v=df96267ab95c';
-import {shuffle} from './quiz-core.js?v=f25f594c7df1';
+import {shuffle} from './quiz-core.js?v=f0fc973bc147';
 
 const types={mixed:'综合练习',real:'期末实词',particle:'虚词辨析',poly:'一词多义',pair:'课内跨篇',outside:'课外迁移',weak:'薄弱词巩固'};
 const numerals='一二三四五六';
@@ -45,7 +45,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
   const items=[...lessons,...pairs,...cross,...passages.flatMap(p=>p.questions)];
   const lookup=new Map(items.map(q=>[q.id,q]));
   const texts=new Map(passages.map(p=>[p.id,p]));
-  const key=(pool.key?'lingshi.classical.finals.v2.'+pool.key+'.':'lingshi.classical.seven.v1.')+(profile?.createdAt??'guest');
+  const key=(pool.key?(window.czSlot.space+"finals.v2.")+pool.key+'.':(window.czSlot.space+"seven.v1."))+(profile?.createdAt??'guest');
   let data=clean(),area,previous=null,issue='',r;
   try{
     area=localStorage;
@@ -62,7 +62,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
         issue='其他页面已更新期末进度。当前页面不再保存，请刷新读取新进度。';
       }else{
         const next=JSON.stringify(data);
-        area.setItem(key,next);previous=next;
+        area.setItem(key,next);previous=next; if(profile)window.czSlot.changed();
       }
     }catch{
       area=null;issue='期末进度保存失败。刷新或离开后，本次更改会丢失。';
@@ -76,7 +76,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
     const other=pool.key==='中考'?'九下':pool.key==='九下'?'中考':
       pool.key.startsWith('累计')?pool.key.slice(2):'累计'+pool.key;
     try{
-      const sibling=JSON.parse(area.getItem('lingshi.classical.finals.v2.'+other+'.'+(profile?.createdAt??'guest')));
+      const sibling=JSON.parse(area.getItem((window.czSlot.space+"finals.v2.")+other+'.'+(profile?.createdAt??'guest')));
       return !!sibling?.seen?.includes(id);
     }catch{return true}
   }

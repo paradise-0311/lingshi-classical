@@ -1,14 +1,15 @@
-// One privacy boundary for the three student pages. No raw URLs, identifiers or learner content.
+// One privacy boundary for the student pages. No raw URLs, identifiers or learner content.
 (() => {
   'use strict';
   const root='/lingshi-classical/';
   const path=location.pathname, quiz=path===root+'quiz.html', reading=path===root+'reading.html';
+  const account=path===root+'account.html';
   const home=path===root||path===root+'index.html';
-  const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading);
+  const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading||account);
   const prefix='lingshi.classical.metrics.1.';
-  const views={home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.13.6';
-  let page=quiz?'quiz':reading?'reading':'home';
+  const views={account:['account.html','账号'],home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
+  const version='1.16.1';
+  let page=account?'account':quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
@@ -68,7 +69,7 @@
     // Keep page and cohort in ext1/ext2. Only encode bounded, validated fields.
     const terminal=name==='cz_home_load_error'||name==='cz_quiz_load_error';
     const material=terminal||name==='cz_material_retry'||name==='cz_material_recovered';
-    const ext3=material?[data.reason||(name==='cz_material_recovered'?'ok':'unknown'),
+    const ext3=name.startsWith('cz_auth_')?[reason,data.load_time].join('_'):material?[data.reason||(name==='cz_material_recovered'?'ok':'unknown'),
       data.file,data.attempt,data.stage,data.phase,data.gap,data.deadline,data.step].map(x=>x||'na').join('_'):
       diagnosis&&reason?[reason,data.load_time,data.background==='yes'?'bg':''].filter(Boolean).join('_'):
       data.load_time||data.reason||data.mode||data.step||'';
@@ -284,7 +285,7 @@
       const current=sources.includes(src)?src:read('sessionStorage','source');
       if(sources.includes(current)){entry=current;write('sessionStorage','source',current)}
       storage='local';
-      try{if(sessionStorage.getItem('lingshi.classical.growth.v1.temporary')!==null)storage='temporary'}catch{}
+      try{if(sessionStorage.getItem((window.czSlot.space+"growth.v1.temporary"))!==null)storage='temporary'}catch{}
       if(!home)pageView(page);
       else if(!document.getElementById('reader')){
         if(!location.hash.startsWith('#word/'))pageView('home');
@@ -308,6 +309,19 @@
     window.czInstall?.(safe);
   }
   if(!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  // Only fixed categories and coarse time buckets. Never accept user values or URLs.
+  let allowance=24;
+  const stages=['gate','account','login','sync','register','recover'];
+  const reasons=['ok','slow','module','network','timeout','offline','guest','retry','busy','conflict','pending','recovered','rejected'];
+  window.czAuthMetric=(stage,reason,ms)=>{
+    if(!stages.includes(stage)||!reasons.includes(reason)||disabled()||allowance<=0)return;
+    allowance--;
+    const load_time=!Number.isFinite(ms)?'na':ms<500?'under500':ms<1500?'under1500':ms<3000?'under3000':ms<8000?'under8000':'over8000';
+    send(page,'auth_'+stage,{reason,load_time,version});
+  };
+  for(const args of window.czAuthQueue||[])if(Array.isArray(args))window.czAuthMetric(...args);
+  window.czAuthQueue=[];
+
   window.addEventListener('pagehide',flushRum);
   document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden')flushRum()});
   window.addEventListener('pageshow',e=>{

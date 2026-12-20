@@ -1,0 +1,74 @@
+/* Reuse the site's book selector, banner, paper, wordmark and primary buttons. */
+body #profile.auth {max-width:620px;margin-bottom:38px}
+body #profile.auth .profile-head {min-height:130px;padding:28px 38px}
+.auth .paper {padding:26px 38px 20px}
+.auth label {display:block;font-size:17px;font-weight:550;margin-bottom:7px}
+.auth input:not([type=checkbox]),.auth select {
+ display:block;width:100%;height:50px;padding:9px 14px;border-radius:9px;
+ background-color:var(--ls-surface);border:1px solid #b9c8c8;font:16px/1.6 var(--sans)
+}
+.auth input:not([type=checkbox]) {margin:0 0 18px}
+.auth input:focus {border-color:var(--ls-accent);box-shadow:0 0 0 2px #365f722c}
+.auth .paper button:not(.ink),.auth .paper a {color:var(--ls-accent);font:16px/1.45 var(--sans)}
+.auth .paper button,.auth .paper .guest {width:100%;min-height:48px}
+.auth .paper .ink {font-size:18px;min-height:52px;margin:4px 0 8px}
+.auth .ink:disabled {opacity:.6}
+.auth .switch,.auth .alias-line,.auth .words,.auth .alias-actions {display:flex;align-items:center;justify-content:space-between;gap:10px}
+.auth .switch button,.auth .alias-line button,.auth .words button,.auth .alias-actions button {width:auto;flex:none}
+.auth .switch a,.auth .guest {display:flex;align-items:center;min-height:48px}
+.auth .guest {justify-content:center}
+.auth .footer-links {display:flex;align-items:center;justify-content:space-between}
+.auth .paper .footer-links>* {width:auto}
+.auth .footer-links:has(>:not([hidden])) {border-top:1px solid var(--ls-line);margin-top:4px;padding-top:4px}
+#guest[hidden] + #notice-toggle {margin:auto}
+#storage-notice {border-top:1px solid var(--ls-line);padding-top:6px;line-height:1.75}
+.auth p {overflow-wrap:anywhere}
+#storage-notice p,#issued p,#summary {margin:10px 0 14px}
+.auth label.check {display:flex;align-items:center;gap:9px;min-height:44px;margin:-6px 0 8px;font-size:16px;font-weight:400}
+#consent {width:20px;height:20px;flex:none;accent-color:var(--jade)}
+#alias-box {margin:12px 0 18px;border-block:1px solid var(--ls-line);padding:8px 0}
+#alias-text {font-size:22px}
+#alias-form select {min-width:0;flex:1;padding-right:32px}
+#alias-form #save-alias {min-height:44px;margin:0;padding-inline:17px;font-size:16px}
+.auth .alias-actions {margin:12px 0 6px}
+#student-name {font-variant-numeric:tabular-nums;font-size:18px;margin-bottom:14px}
+#feedback:not(:empty) {margin:10px 0 6px;color:var(--jade)}
+#feedback.warn:not(:empty){color:var(--vermilion)}
+#issued strong {display:block;font:600 19px/1.6 Consolas,monospace;letter-spacing:.04em;overflow-wrap:anywhere;user-select:all}
+#issued #copy-key {border:1px solid #b9c8c8;border-radius:8px;margin-bottom:10px}
+#resolve {border-top:1px solid var(--ls-line)}
+.auth button:not(:disabled):hover {text-decoration:underline;text-underline-offset:4px}
+.auth .ink:not(:disabled):hover {text-decoration:none;color:white;background:var(--ls-accent-hover)}
+@media(max-width:740px){
+ body #profile.auth .profile-head {min-height:108px;padding:22px 20px}
+ .auth .paper {padding:21px 18px 14px}
+ .auth input:not([type=checkbox]) {margin-bottom:14px}
+}
+@media(max-width:355px),(max-height:660px){
+ body #profile.auth .profile-head {min-height:78px;padding:15px}
+ .auth .paper {padding:15px 14px 10px}
+ .auth input:not([type=checkbox]) {padding-inline:9px}
+ .auth .paper .ink {min-height:46px}
+ .auth .words,.auth .alias-actions {gap:6px}
+ #alias-form select {padding-left:6px;padding-right:18px;background-position:right 2px center;background-size:18px}
+}
+
+
+/* Keep the existing type scale and room for notches, landscape and the home bar. */
+body { -webkit-text-size-adjust:100%; text-size-adjust:100% }
+body header { padding-top:env(safe-area-inset-top,0px) }
+body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
+ max-width:min(620px,calc(100% - env(safe-area-inset-left,0px) - env(safe-area-inset-right,0px) - 28px)) }
+.auth input,.auth select,.auth button { scroll-margin-block:18px }
+.auth .switch,.auth .footer-links { flex-wrap:wrap }
+.auth .switch button,.auth .footer-links button,.auth .switch a { max-width:100% }
+.auth .paper input:not([type=checkbox]) { -webkit-appearance:none; appearance:none; color:var(--ls-ink) }
+#issued strong { -webkit-user-select:all; -webkit-touch-callout:default; word-break:break-all }
+#issued strong a { color:inherit; font:inherit; text-decoration:none }
+@media(max-height:500px) { body #profile.auth {margin-top:10px} }
+
+@media(orientation:landscape){
+ body header .bar.frame { padding-inline:env(safe-area-inset-left,0px) env(safe-area-inset-right,0px) }
+}
+.auth .paper { min-width:0 }
+.auth .paper input { min-width:0 }

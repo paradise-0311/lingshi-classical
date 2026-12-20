@@ -1,11 +1,11 @@
-import {seventh} from './final-seven.js?v=a1e35fef4863';
+import {seventh} from './final-seven.js?v=25595b9b669a';
 import {termPool} from './final-terms.js?v=a30a90120a31';
-import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f25f594c7df1';
+import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f0fc973bc147';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
 const names = {mixed:'综合练习',real:'高频实词',particle:'易混虚词',poly:'一词多义',pair:'跨篇迁移'};
 const kinds = ['real','particle','poly','pair'];
-const key = 'lingshi.classical.term.v1';
+const key = (window.czSlot.space+"term.v1");
 
 // Scope is checked on every quotation, including distractors. A cumulative
 // round uses the exam-priority grades of its end term, never a future term.
@@ -115,7 +115,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
   const choices=books.concat({code:'中考'});
   const explicit=choices.find(b=>b.code===param);
   const initial=explicit || books.find(b=>b.volume===profile?.volume) || books[0];
-  const locationKey='lingshi.classical.final.scope.v2.'+(profile?.createdAt??'guest');
+  const locationKey=(window.czSlot.space+"final.scope.v2.")+(profile?.createdAt??'guest');
   let book=initial.code, cumulative=false, session, limited=false;
   const scopeKey=()=>cumulative&&book!=='九下'?'累计'+book:book==='九下'&&cumulative?'中考':book;
   function restoreScope(){
@@ -127,7 +127,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     try{prev=sessionStorage.getItem(locationKey)||localStorage.getItem(locationKey)}catch{}
     if(!prev){
       try{
-        const old=JSON.parse(localStorage.getItem('lingshi.classical.seven.v1.'+(profile?.createdAt??'guest')));
+        const old=JSON.parse(localStorage.getItem((window.czSlot.space+"seven.v1.")+(profile?.createdAt??'guest')));
         if(old?.active)book='七上';
         else if(book==='九下')book='中考';
       }catch{}

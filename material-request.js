@@ -74,7 +74,7 @@ export function prefetch(hashes) {
   let names=Object.keys(hashes);
   if(!location.pathname.endsWith('quiz.html')){
     try {
-      const key='lingshi.classical.growth.v1',old='lingshi.classical.quiz.v3';
+      const key=(window.czSlot.space+"growth.v1"),old=(window.czSlot.space+"quiz.v3");
       if([key,key+'.backup',old,old+'.backup'].every(k=>localStorage.getItem(k)===null)
         && sessionStorage.getItem(key+'.temporary')===null)names=['quiz'];
     }catch{names=['quiz']}

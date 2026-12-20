@@ -1,5 +1,5 @@
-import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=f25f594c7df1';
-import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=33546ec299ce';
+import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=f0fc973bc147';
+import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=a941a3ebb76d';
 import {sameChoices} from './round-compat.js?v=140';
 
 const supported = ['7dbc45d92dd11c7ca02e','07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];

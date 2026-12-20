@@ -41,11 +41,11 @@ const readingLessons = {
   "送东阳马生序": ["w39","明 · 宋濂","第11课"]
 };
 
-import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=0661967a2757';
+import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=732f0d1f5f69';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {key} from './growth-store.js?v=48a920fbd5c1';
-import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=33546ec299ce';
+import {key} from './growth-store.js?v=516ba54c4b8a';
+import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=a941a3ebb76d';
 const entryUI=window.czEntry;
 let opening=entryUI.opening,mergeOpening;
 let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
@@ -836,7 +836,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=31f735fd3b0b')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=5ad09f127d84')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -854,7 +854,7 @@ function warmDaily(){
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=31f735fd3b0b')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=5ad09f127d84')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }
@@ -1164,7 +1164,7 @@ async function enter() {
   }
   const foot = $('#storage-note');
   foot.classList.toggle('temporary',store.temporary);
-  foot.textContent = store.temporary ? localNotice(store) : '进度仅保存在当前浏览器，清除数据后会丢失。';
+  foot.textContent = store.temporary ? localNotice(store) : window.czSlot.active ? '' : '进度仅保存在当前浏览器，清除数据后会丢失。';
   if (store.temporary) foot.append(button('退出临时练习',exitTemporary));
   if (!store.data.profile) {
     if (!earlySetup) profileForm(null);
@@ -1232,7 +1232,7 @@ window.addEventListener('pageshow', event => {
   refresh();
 });
 window.addEventListener('storage', e => {
-  if (e.key?.startsWith('lingshi.classical.reading.')) showLesson();
+  if (e.key?.startsWith((window.czSlot.space+"reading."))) showLesson();
 });
 document.addEventListener('visibilitychange',refresh);
 setInterval(refresh,30000);

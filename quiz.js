@@ -6,16 +6,18 @@ import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f0fc973bc147';
 
+import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 const embedded=!!document.querySelector('#home');
 if(!embedded)brand();
 let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
-async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=1815b2de2005');
+async function openFinals(back) {
+  const {createReview} = await import('./term-review.js?v=e7f8d7658190');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
+    finishEntry:(actions,info,retry)=>{if(!memory&&!store.issue&&store.data?.profile)entry(actions,{...info,rev:store.data.revision},retry)},
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
-  finals.open();
+  finals.open(back?.code);
 }
 let home = () => location.assign('./');
 if(!embedded)document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
@@ -260,9 +262,9 @@ function dailyVocabulary(questions,missed) {
   }
   return section;
 }
-function dailySummary() {
+function dailySummary(restored=false) {
   const t = currentTask, box = el('section',undefined,'panel daily-summary');
-  if (t.target) window.czStudy?.('daily_result',{mode:'daily',goal:t.target,store:storageMode()});
+  if (t.target&&!restored) window.czStudy?.('daily_result',{mode:'daily',goal:t.target,store:storageMode()});
   const questions = t.completedIds.map(id => bank.all.get(id));
   const missed = questions.filter(q => {
     const progress = store.data.questionProgress[q.id];
@@ -273,6 +275,10 @@ function dailySummary() {
   const actions = el('div',undefined,'daily-actions');
   if (missed.length) actions.append(button('重练今日错题',() => retryToday(missed)));
   actions.append(button('返回学习首页',home,missed.length ? 'light' : 'solid'));
+  if(t.target&&t.status==='completed'&&!memory&&!store.issue){
+    entry(actions,{kind:'daily',created:store.data.profile.createdAt,rev:store.data.revision,
+      completed:t.completedAt+'-'+missed.length},missed.length?actions.firstChild:null);
+  }
   box.append(actions);
   show(box);
 }
@@ -281,7 +287,9 @@ async function loadRecord(info = '') {
   $('#dialog')?.close();
   if (!store.memoryOnly) await store.open();
   memory = store.temporary;
-  if (view === 'final') return openFinals();
+  const back=embedded?undefined:takeResult();
+  if(back===null)return location.replace(window.czSlot.active?'./quiz.html?view=history':'./');
+  if (view === 'final') return openFinals(back);
   if (store.issue || !store.data?.profile) {
     window.czStudy?.(store.issue?'storage_issue':'quiz_no_profile');
     return location.replace('./');
@@ -290,6 +298,16 @@ async function loadRecord(info = '') {
   state = structuredClone(store.data.practice);
   day = localDay();
   currentTask = store.data.dailyTasks[day];
+  if(back){
+    if(daily&&back.kind==='daily'&&currentTask?.status==='completed')return dailySummary(true);
+    const {ids,kind}=back;
+    if((kind==='practice'||kind==='review')&&!state.round&&Array.isArray(ids)&&ids.length&&
+        ids.every(id=>bank.all.has(id)&&state.wrong.concat(state.mastered).includes(id))){
+      const missed=ids.filter(id=>state.wrong.includes(id)).map(id=>bank.all.get(id));
+      return practiceResult({review:kind==='review',queue:ids.map(id=>({id}))},missed);
+    }
+    return location.replace(window.czSlot.active?'./quiz.html?view=history':'./');
+  }
   if (!currentTask || (daily && currentTask.status === 'ready')) {
     if (!await save(null,daily)) return;
   }
@@ -1069,6 +1087,9 @@ async function finish(){
   next(state);
   if(!await save())return;
   window.czStudy?.(r.review?'review_result':'practice_result',{mode:r.review?'review':'practice'});
+  practiceResult(r,missed);
+}
+function practiceResult(r,missed){
   const clear=!missed.length,corrected=clear&&r.review;
   const report=el('section',undefined,'term-result seven-result landing practice-result');
   const sheet=el('div',undefined,'endpaper '+(clear?'scroll':'paired'));
@@ -1117,7 +1138,11 @@ async function finish(){
   }
   const standalone=view==='review'&&r.review;
   row.append(button(standalone?'返回学习首页':'返回练习设置',standalone?home:settings,row.childElementCount?'light':'solid'));
-  actions.append(row,button('学习记录',historyPage,'link'));
+  const links=el('div',undefined,'result-links');
+  links.append(button('学习记录',historyPage,'link'));
+  if(!memory&&!store.issue)entry(links,{kind:r.review?'review':'practice',standalone,
+    created:store.data.profile.createdAt,rev:store.data.revision,ids:r.queue.map(q=>q.id)},clear?null:row.firstChild);
+  actions.append(row,links);
   body.append(actions);sheet.append(art,body);report.append(sheet);show(report);
 }
 

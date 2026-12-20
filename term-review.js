@@ -1,4 +1,4 @@
-import {seventh} from './final-seven.js?v=008d3a8039eb';
+import {seventh} from './final-seven.js?v=733fc65c58cb';
 import {termPool} from './final-terms.js?v=a30a90120a31';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f0fc973bc147';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
@@ -110,7 +110,7 @@ export function validSession(saved,bank) {
   return {book,cumulative,topic,labels,record:clean,phase,retry};
 }
 
-export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play}) {
+export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry}) {
   const param=new URLSearchParams(location.search).get('book');
   const choices=books.concat({code:'中考'});
   const explicit=choices.find(b=>b.code===param);
@@ -149,7 +149,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     if(!engines.has(code)){
       const pool=code==='七上'?undefined:termPool(code);
       if(pool===null)throw Error('复习范围不存在');
-      engines.set(code,seventh({profile,el,button,show,message,back:menu,pool}));
+      engines.set(code,seventh({profile,el,button,show,message,back:menu,pool,finishEntry}));
     }
     return engines.get(code);
   }
@@ -258,8 +258,15 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     },missed.length?'light':'solid'),button('返回期末复习',menu,'link'));
     show(box);
   }
-  function open(){
-    window.czDialogs?.();window.czStudy?.('final_open');
+  function open(returnCode){
+    window.czDialogs?.();
+    if(returnCode){
+      book=returnCode.replace(/^累计/,'');
+      cumulative=book!==returnCode;
+      if(!practice().resume())menu();
+      return;
+    }
+    window.czStudy?.('final_open');
     // The guest's initial book is a one-time hint. Changing books and
     // refreshing mid-round must restore the actual round.
     const directMenu=new URLSearchParams(location.search).get('menu')==='home';

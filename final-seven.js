@@ -37,7 +37,7 @@ function load(data,sets,lookup){
     !Object.entries(data.runs).every(([key,r])=>validRun(r,key,sets,lookup))) throw Error();
   return data;
 }
-export function seventh({profile,el,button,show,message,back,pool=initialBank}){
+export function seventh({profile,el,button,show,message,back,pool=initialBank,finishEntry}){
   const {lessons,cross,pairs,passages,inside=12,outside=3,count=4,drill=12}=pool;
   const sets=Array.from({length:count},(_,i)=>i);
   const exam=pool.key==='中考';
@@ -266,7 +266,12 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank}){
     if(retry)row.append(button('重练错题',info.redo,'solid'));
     if(info.more)row.append(button(info.label,info.more,retry?'light':'solid'));
     if(row.childElementCount)actions.append(row);
-    actions.append(button(exam?'返回中考复习':'返回期末复习',leave,row.childElementCount?'link':'solid link'));
+    const links=el('div',undefined,'result-links');
+    const target=button(exam?'返回中考复习':'返回期末复习',leave,row.childElementCount?'link':'solid link');
+    if(row.childElementCount)links.append(target);else actions.append(target);
+    if(area&&profile&&previous&&!issue)finishEntry?.(links,{kind:exam?'exam':'final',
+      code:pool.key||'七上',raw:previous,created:profile.createdAt},retry?row.firstChild:null);
+    if(links.childElementCount)actions.append(links);
     body.append(actions);sheet.append(sealTitle(info),body);wrap.append(sheet);
     return wrap;
   }

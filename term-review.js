@@ -1,4 +1,4 @@
-import {seventh} from './final-seven.js?v=25595b9b669a';
+import {seventh} from './final-seven.js?v=008d3a8039eb';
 import {termPool} from './final-terms.js?v=a30a90120a31';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f0fc973bc147';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';

@@ -1,5 +1,5 @@
 import {balance,realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=29182738a2fb';
+import {ensureTask,recordAttempt} from './recommendation.js?v=8f860c58af57';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
 import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=a941a3ebb76d';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=516ba54c4b8a';
@@ -12,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=4977146f9416');
+  const {createReview} = await import('./term-review.js?v=1815b2de2005');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open();
@@ -134,7 +134,7 @@ async function save(attempt, start = false) {
       task.status = 'started';
       task.startedAt = +now;
     }
-    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now,bank);
+    if (attempt) await recordAttempt(g,attempt.id,attempt.correct,now,bank,(daily ? dailyRound : state.round)?.review === true);
     await store.save(g);
     currentTask = task;
     if (attempt) {
@@ -639,7 +639,16 @@ function historyPage() {
     page.append(empty);
   }
   const foot = el('footer', undefined, 'record-footer');
-  foot.append(el('span',memory ? '本页为临时练习。' : '学习记录只保存在本浏览器。'));
+  if(memory || store.memoryOnly)foot.append(el('span',localNotice(store)));
+  else if(!window.czSlot.active)foot.append(el('span','游客记录只保存在当前浏览器，清除数据后会丢失。'));
+  else {
+    const link=el('a',window.czSlot.syncLabel||'查看同步状态');
+    link.href='./account.html';
+    link.id='record-sync';
+    link.setAttribute('aria-live','polite');
+    foot.append(link);
+  }
+
   if (s.answered || s.completed || s.round) foot.append(button('清除自测统计',clearRecord,'link'));
   if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
   page.append(foot);

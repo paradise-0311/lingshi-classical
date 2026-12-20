@@ -1,10 +1,10 @@
 import {balance,realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=0e9bb6affeae';
+import {ensureTask,recordAttempt} from './recommendation.js?v=29182738a2fb';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=33546ec299ce';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=48a920fbd5c1';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=a941a3ebb76d';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=516ba54c4b8a';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f25f594c7df1';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f0fc973bc147';
 
 const embedded=!!document.querySelector('#home');
 if(!embedded)brand();
@@ -12,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals() {
-  const {createReview} = await import('./term-review.js?v=0d68a2c264aa');
+  const {createReview} = await import('./term-review.js?v=4977146f9416');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open();
@@ -1164,8 +1164,8 @@ function listen(){
   document.addEventListener('visibilitychange',sync);
   setInterval(sync,30000);
 }
-if (!embedded) {
+if (!embedded) window.czSlot.study(()=>{
   window.czBooted?.();
   listen();
   init();
-}
+});

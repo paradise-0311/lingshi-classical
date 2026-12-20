@@ -83,6 +83,6 @@ export function createLessonCatalog(dialog, lessons, {select, current, recent, b
 
 export function lastLesson(book, temporary) {
   try {
-    return (temporary ? sessionStorage : localStorage).getItem('lingshi.classical.reading.' + book);
+    return (temporary ? sessionStorage : localStorage).getItem((window.czSlot.space+"reading.") + book);
   } catch { return null; }
 }

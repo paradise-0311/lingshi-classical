@@ -1,5 +1,5 @@
-import {shuffle} from './quiz-core.js?v=f25f594c7df1';
-import {eligible} from './growth.js?v=33546ec299ce';
+import {shuffle} from './quiz-core.js?v=f0fc973bc147';
+import {eligible} from './growth.js?v=a941a3ebb76d';
 
 // Deliberately limited to concrete, familiar senses in short, self-contained
 // examples. The bank supplies the reviewed options, explanations and IDs.

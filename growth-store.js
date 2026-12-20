@@ -1,9 +1,9 @@
-import {check, fresh, storageKey} from './quiz-core.js?v=f25f594c7df1';
-import {initial, localDay, validate} from './growth.js?v=33546ec299ce';
+import {check, fresh, storageKey} from './quiz-core.js?v=f0fc973bc147';
+import {initial, localDay, validate} from './growth.js?v=a941a3ebb76d';
 
-import {legacy, unknownVersion, upgrade} from './migration.js?v=ca896b222563';
+import {legacy, unknownVersion, upgrade} from './migration.js?v=8a134875ffab';
 
-export const key = 'lingshi.classical.growth.v1';
+export const key = (window.czSlot.space+"growth.v1");
 const backup = key + '.backup', temp = key + '.temporary';
 const stale = '其他页面已更新记录，请重新读取后继续。';
 const lock = fn => navigator.locks ? navigator.locks.request(key, fn) : Promise.resolve().then(fn);
@@ -123,7 +123,7 @@ export class GrowthStore {
     } catch { return true; }
   }
   guard() {
-    if (this.changed() || localStorage.getItem(backup) !== this.old) throw Error(stale);
+    if (!window.czSlot.current() || this.changed() || localStorage.getItem(backup) !== this.old) throw Error(stale);
   }
   async recover() {
     await lock(() => {
@@ -201,6 +201,7 @@ export class GrowthStore {
         if (obsolete && obsolete !== pointer(previous)) snapshot('delete',obsolete).catch(()=>{});
       });
       this.data = updated;
+      if(!this.temporary)window.czSlot.changed();
     } catch (e) { throw Error(e.message === stale ? stale : unavailable); }
     finally { this.busy = false; }
   }

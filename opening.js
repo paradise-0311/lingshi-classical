@@ -1,12 +1,12 @@
 import {starters,content} from './opening-data.js?v=2142d8aa743d';
-import {shuffle} from './quiz-core.js?v=f25f594c7df1';
-import {localDay} from './growth.js?v=33546ec299ce';
+import {shuffle} from './quiz-core.js?v=f0fc973bc147';
+import {localDay} from './growth.js?v=a941a3ebb76d';
 
 const $=s=>document.querySelector(s);
 const day=e=>localDay(new Date(e.started));
 const code=p=>p.grade[0]+p.volume.slice(-2,-1);
 const metric=(...args)=>window.czStudy?.(...args);
-const draftKey='lingshi.classical.opening.1';
+const draftKey=(window.czSlot.space+"opening.1");
 function read(){try{return localStorage.getItem(draftKey)}catch{return null}}
 function put(e){
   const value=JSON.stringify(e);

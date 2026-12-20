@@ -1,0 +1,11 @@
+header .bar .logo{margin-right:auto}
+#cz-account{display:inline-flex;align-items:center;justify-content:center;color:#365f72;min-height:44px;font:600 15px/1.35 var(--sans);white-space:nowrap;margin-left:12px;padding-left:12px;position:relative}
+#change-profile:not([hidden]) + #cz-account:before{position:absolute;left:0;content:"";height:16px;border-left:1px solid #c1cecd}
+#cz-account.pending{color:#994429}
+@media(max-width:680px){
+  header .bar #scope-label{display:none}
+  header .bar #change-profile{min-width:37px;justify-content:center}
+  header .bar #change-profile svg{width:20px;height:20px}
+  #cz-account{font-size:14px;margin-left:4px;padding-left:10px}
+}
+@media(max-width:350px){header .bar .logo svg{display:none!important} header .bar .logo .product{font-size:13px}}

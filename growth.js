@@ -1,7 +1,7 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
-import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f25f594c7df1';
+import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f0fc973bc147';
 import {hashes} from './quiz-integrity.js?v=140';
-import {fetchMaterial} from './material-request.js?v=f77ea3ab5e87';
+import {fetchMaterial} from './material-request.js?v=2cfa04038c7b';
 
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];

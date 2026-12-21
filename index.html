@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1,viewport-fit=cover">
   <meta name="color-scheme" content="light">
-  <meta name="version" content="V1.20.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-Dmw6h9RfcqXJ6PWlAsSNnjnwnOkNkcktjoSBtVYJsBk=' 'sha256-Dc8I8rhtEOLpa9CUlE7NmjT1QVqvn1qx+kggZdXRAe4=' 'sha256-s5r/7ru96RRHk67Bp8ZX53ImMUVwS0GpQDySK67XQXQ=' 'sha256-OEZgfx2/8fEdyOh0ZXH8isvVW9x4z02pdOpgQzytR70=' 'sha256-EnRUmlXEVVBaOXrcZWISITVfgMsK/FktyZBoZrszgN4=' 'sha256-GTysW1C35yYDXjL1PeAICmBZppoVcv2R/frtKI9LNjE=' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-uZzidWxrtpfKPaOoICT5P2XXP5tPHENyfjzyidMNm+8=' 'sha256-Z6EAX0vYz6chBak972d5G+KE+sb1VSoAMs9DLn8Rp2s=' 'sha256-UuObTpwbx+zT/0aIPAi94Fw/ivtphBEUrK8kxHMdta4=' 'sha256-Cjbz0twRFe4IS42lYp1Xq9Pv9mKtKRMpLtJ/C+4zUjI='; style-src 'self' 'sha256-0ji9GJG9sMMC7Qixo6/7nDJZwuvyEoryO8tOkt8demY=' 'sha256-VpfTkBYQuiQ1UerNkODhF/gpAxy/1eiMD0BjHPEeZj0=' 'sha256-XIc5/30qc43TuLLGkGxlauj0l+7pSwdlfWhp5MpbZ94=' 'sha256-rErUVrWTbOYxzCCEQrfRr/IN9/AUWHXjoT3Ho1ksdlc=' 'sha256-kfQJb4z9bhi+CMwFzTs83d5w0KBI0KWIfNfgoU0LnUg='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
+  <meta name="version" content="V1.20.1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-vxUqB9i2ifa5g97bYhes4joo4EdOjPoqiNYgEov1y28=' 'sha256-Dmw6h9RfcqXJ6PWlAsSNnjnwnOkNkcktjoSBtVYJsBk=' 'sha256-Dc8I8rhtEOLpa9CUlE7NmjT1QVqvn1qx+kggZdXRAe4=' 'sha256-s5r/7ru96RRHk67Bp8ZX53ImMUVwS0GpQDySK67XQXQ=' 'sha256-OEZgfx2/8fEdyOh0ZXH8isvVW9x4z02pdOpgQzytR70=' 'sha256-EnRUmlXEVVBaOXrcZWISITVfgMsK/FktyZBoZrszgN4=' 'sha256-GTysW1C35yYDXjL1PeAICmBZppoVcv2R/frtKI9LNjE=' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-uZzidWxrtpfKPaOoICT5P2XXP5tPHENyfjzyidMNm+8=' 'sha256-Z6EAX0vYz6chBak972d5G+KE+sb1VSoAMs9DLn8Rp2s=' 'sha256-UuObTpwbx+zT/0aIPAi94Fw/ivtphBEUrK8kxHMdta4=' 'sha256-Cjbz0twRFe4IS42lYp1Xq9Pv9mKtKRMpLtJ/C+4zUjI='; style-src 'self' 'sha256-EO2X5eGyqmoTxUkfHeLqvc6eswmjqUttrGtUjrS4lWU=' 'sha256-0ji9GJG9sMMC7Qixo6/7nDJZwuvyEoryO8tOkt8demY=' 'sha256-VpfTkBYQuiQ1UerNkODhF/gpAxy/1eiMD0BjHPEeZj0=' 'sha256-XIc5/30qc43TuLLGkGxlauj0l+7pSwdlfWhp5MpbZ94=' 'sha256-rErUVrWTbOYxzCCEQrfRr/IN9/AUWHXjoT3Ho1ksdlc=' 'sha256-kfQJb4z9bhi+CMwFzTs83d5w0KBI0KWIfNfgoU0LnUg='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
 <style>#cz-guard{display:none!important}
 html[data-cz-lock] body>:not(#cz-guard):not(#cz-guard){display:none!important}
 html[data-cz-lock] body{margin:0;background:#f8f6f0;overflow:auto}
@@ -72,7 +72,21 @@ header .bar .logo{margin-right:auto}
 
 
 <style>#returning-guest:not([open]){display:none}#returning-guest{width:min(440px,calc(100vw - 32px));max-width:calc(100vw - 32px);margin:auto;padding:30px 32px 26px;border:0;border-radius:14px;color:var(--ls-ink);background:var(--ls-surface);max-height:86vh;max-height:86dvh;overflow:auto;overscroll-behavior:contain}#returning-guest::backdrop{background:#122d396b}#returning-guest.legacy-modal[open]{top:0;right:0;bottom:0;left:0;height:fit-content;box-shadow:0 0 0 160vmax #122d396b}#return-title{font:600 24px/1.45 var(--song);letter-spacing:.015em;outline:none}#return-info{font:16px/1.75 var(--sans);margin:12px 0 22px;color:var(--ls-muted);text-wrap:pretty}.return-actions{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.return-actions button{min-height:46px;border-radius:8px;font:500 16px/1.5 var(--sans);padding:10px 14px}#return-register{background:var(--ls-ink);color:var(--ls-surface);font-weight:600;flex:1 1 auto}#return-register:hover{background:var(--ls-accent-hover)}#return-skip{color:var(--ls-accent);flex:0 1 30%;white-space:nowrap}#return-skip:hover{background:var(--ls-paper)}@media(max-width:480px){#returning-guest{padding:24px 22px 20px}#return-title{font-size:clamp(19px,5.5vw,22px)}.return-actions button{padding-inline:10px}}@media(max-width:350px){#returning-guest{padding-inline:18px}.return-actions{flex-direction:column;gap:4px}.return-actions button{width:100%}}@media(max-height:380px){#returning-guest{padding-block:16px}#return-info{margin:6px 0 12px}}</style>
-<style>#home .shortcuts .frame{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:380px){#home .shortcuts :is(a,button){padding-inline:0;letter-spacing:0;font-size:14px}}</style></head>
+<style>#home .shortcuts .frame{grid-template-columns:repeat(5,minmax(0,1fr))}@media(max-width:380px){#home .shortcuts :is(a,button){padding-inline:0;letter-spacing:0;font-size:14px}}</style><style>#name-offer[hidden]{display:none!important}
+#name-offer{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;box-sizing:border-box;max-width:960px;margin:16px auto 0;padding:10px 18px;background:#eef5ef;border:1px solid #cadcd3;border-radius:12px;color:#1b443c;font-size:17px;line-height:1.55}
+#name-offer div{display:flex;gap:8px;align-items:center}
+#name-offer a,#name-offer button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;min-height:44px;height:auto;padding:6px 14px;font:inherit;cursor:pointer;text-decoration:none;border:0;border-radius:8px;white-space:nowrap}
+#name-offer a{background:#226155;color:#fff}
+#name-offer button{background:none;color:#365961}
+#name-offer a:hover{background:#164e44}
+#name-offer button:hover{text-decoration:underline}
+#name-offer :is(a,button):focus-visible{outline:3px solid #a65334;outline-offset:2px}
+@media(max-width:640px){
+ #name-offer{font-size:16px;margin-top:12px;padding:12px 14px;gap:8px}
+ #name-offer div{width:100%}
+ #name-offer a,#name-offer button{flex:1}
+}</style>
+</head>
 <body>
 <div id="cz-guard" hidden>
   <div class="cz-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>领世文学 · 词之以恒</div>
@@ -95,6 +109,10 @@ header .bar .logo{margin-right:auto}
       <a id="cz-account" href="./account.html">登录 / 注册</a>
     </div>
   </header>
+<aside id="name-offer" class="frame" aria-label="登录昵称" hidden>
+  <span>换设备可用昵称和原密码登录。</span>
+  <div><a id="name-start" href="./account.html?from=nickname">设置昵称</a><button type="button" id="name-later">以后再说</button></div>
+</aside>
   <main>
     <div id="startup" class="notice" role="status">正在打开学习档案…</div>
     <noscript>请启用 JavaScript 后重新打开学习中心。</noscript>
@@ -253,5 +271,6 @@ header .bar .logo{margin-right:auto}
 
 });</script>
 
+<script>(()=>{var f="cz.name-offer.pending.v1";async function m(o){try{let e=window.czSlot,r=document.getElementById("name-offer");if(!r||!e.active||!e.current())return;let c=sessionStorage.getItem(f);if(!c)return;sessionStorage.removeItem(f);let s=JSON.parse(c),i=Date.now()-s.at;if(s.space!==e.space||!(i>=0&&i<12e4))return;let g=new TextEncoder().encode("cz.name-offer.v1/"+e.active.owner),u=await crypto.subtle.digest("SHA-256",g),d="cz.name-offer.seen."+Array.from(new Uint8Array(u,0,16),a=>a.toString(16).padStart(2,"0")).join("");if(localStorage.getItem(d)||!e.current()||e.locked()||document.hidden)return;let t=o&&document.getElementById("alias-box"),n=()=>{r.hidden=!0,t&&(t.hidden=!1)};document.getElementById("name-later").onclick=n,document.getElementById("name-start").onclick=a=>{n(),o&&(a.preventDefault(),o())},t&&(t.hidden=!0),r.hidden=!1,localStorage.setItem(d,"1"),addEventListener("cz-session-ended",n,{once:!0}),addEventListener("pagehide",n,{once:!0})}catch{}}var l;(l=window.czSlot)!=null&&l.active&&window.czSlot.study(()=>m());})();</script>
 </body>
 </html>

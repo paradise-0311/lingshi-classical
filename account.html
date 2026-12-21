@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no,email=no,address=no">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oYleHwSf+NFbvjqlnUxrq1CW8112oBX+md49xp/0TlE=' 'sha256-xtjs0eFntA25oEHL8MOy2iBnionbK6kYhxyf1a+4bVA='; style-src 'self' 'sha256-OyB6iYKbpLWHc3wAD4emgQT4t+6zNgE42zNZfOrdtWI=' 'sha256-Z+rh0jpT0l2zn9SCdAFVIZXVFe+1YjzKatfKIwhDgsY='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://env-d8gd1vnlt2d97a069-1464701883.ap-shanghai.app.tcloudbase.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oYleHwSf+NFbvjqlnUxrq1CW8112oBX+md49xp/0TlE=' 'sha256-xtjs0eFntA25oEHL8MOy2iBnionbK6kYhxyf1a+4bVA='; style-src 'self' 'sha256-EO2X5eGyqmoTxUkfHeLqvc6eswmjqUttrGtUjrS4lWU=' 'sha256-OyB6iYKbpLWHc3wAD4emgQT4t+6zNgE42zNZfOrdtWI=' 'sha256-Z+rh0jpT0l2zn9SCdAFVIZXVFe+1YjzKatfKIwhDgsY='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://env-d8gd1vnlt2d97a069-1464701883.ap-shanghai.app.tcloudbase.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
 <style>#cz-guard{display:none!important}
 html[data-cz-lock] body>:not(#cz-guard):not(#cz-guard){display:none!important}
 html[data-cz-lock] body{margin:0;background:#f8f6f0;overflow:auto}
@@ -1069,7 +1069,7 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
 </style><script>(()=>{(()=>{const g="cz.account.v1",w="cz.session.unfinished",u=document.documentElement,o=location.pathname.endsWith("/account.html");let l=!1;function Q(){const e="cz.storage.probe";try{for(const n of[localStorage,sessionStorage]){if(n.setItem(e,"1"),n.getItem(e)!=="1")return!1;n.removeItem(e)}return!0}catch{return!1}}let t=null,z=null,c="",r,s,f=!1,i=!1,S=!0;try{z=localStorage.getItem(g),c=localStorage.getItem(w)||"";const e=JSON.parse(z);e&&/^cz\.[a-f0-9]{32}\.$/.test(e.space)&&typeof e.owner=="string"&&typeof e.no=="string"&&(t=e)}catch{}o&&(l=!Q());const E=(t==null?void 0:t.space)||"lingshi.classical.";function a(){try{return!f&&localStorage.getItem(g)===z}catch{return!z&&!f}}const d=e=>document.getElementById(e),m=(e,n,v)=>{var M;try{typeof window.czAuthMetric=="function"?window.czAuthMetric(e,n,v):((M=window.czAuthQueue)!=null?M:window.czAuthQueue=[]).length<12&&window.czAuthQueue.push([e,n,v])}catch{}},j=()=>i;function h(e,n){r&&(d("cz-progress").textContent=e,d("cz-again").hidden=!n)}function p(){i=!0,u.setAttribute("data-cz-lock",""),r||(u.hidden=!0),h(o&&!t?"正在打开登录页…":"正在核对账号…",!1),clearTimeout(s),s=setTimeout(()=>{i&&!f&&(h("连接较慢，请稍候或重试",!0),m("gate","slow",3e3))},3e3)}function I(e,n="network"){!i||f||l||(clearTimeout(s),m(e,n),h(n==="module"?"页面未能加载":"暂时无法核对账号",!0))}function x(){a()&&(clearTimeout(s),i=!1,u.hidden=!1,u.removeAttribute("data-cz-lock"))}function B(){!t||!a()||(localStorage.setItem(E+"pending",Date.now()+"-"+Math.random()),dispatchEvent(new Event("cz-pending")))}function A(){if(a()){if(l&&!t&&!c){location.replace("./");return}if(!(t&&!confirm("账号进度将保留在本机。网络恢复后，请用原账号登录并确认同步。切换到游客练习？")))try{(t||localStorage.getItem(w))&&(t&&localStorage.setItem("cz.suspended."+t.owner,t.space),localStorage.setItem(w,"guest-exit"),localStorage.removeItem(g)),f=!0,m("gate","guest"),location.replace("./")}catch{h("无法保留本机记录，请重试",!0)}}}let y,k=!1,b=0;function T(e=!1){return e&&k&&(y=null,k=!1,b++),y||(y=import("./cloud.js?v=e94257693fb9"+(b?"&retry="+b:"")).catch(v=>{throw k=!0,v})),y}const C=[];function D(e){t&&S?C.push(e):e()}function J(){if(r=d("cz-guard"),r.hidden=!1,d("cz-again").onclick=()=>{a()&&(m("gate","retry"),location.reload())},d("cz-guest").onclick=A,l){if(getComputedStyle(r).position!=="fixed")return;clearTimeout(s),u.hidden=!1,h("浏览器无法保存记录，请允许网站存储后重试",!0),(t||c)&&(d("cz-guest").hidden=!0);return}if(i){if(getComputedStyle(r).position!=="fixed"){r=null;return}u.hidden=!1,p()}!o&&!t&&c&&c!=="guest-exit"&&location.replace("./account.html?cancel=1")}function N(){if(a()){if(S=!1,!o)for(const e of C.splice(0))e();x()}}window.czSlot={unavailable:l,key:g,active:t,space:E,current:a,changed:B,cover:p,reveal:x,transition:w,unfinished:c,locked:j,failed:I,emit:m,loadCloud:T,study:D,mount:J,complete:N,guest:A};function L(){return!a()&&!f?(p(),location.reload(),!0):!1}t&&!l&&T().catch(()=>I(o?"account":"gate","module")),(o||t||c&&c!=="guest-exit")&&p(),addEventListener("storage",e=>{(!e.key||e.key===g)&&L()}),addEventListener("pagehide",()=>{(t||o)&&p(),clearTimeout(s)}),addEventListener("pageshow",e=>{e.persisted&&!L()&&(t||o)&&location.reload()}),addEventListener("error",e=>{var n;S&&i&&["cz-account-script","cz-sync-script"].includes((n=e.target)==null?void 0:n.id)&&I(o?"account":"gate","module")},!0)})();})();</script>
 <title>登录 · 词之以恒</title>
 <link rel="icon" href="assets/favicon.svg">
-<script id="cz-account-script" type="module" src="account.js?v=1170d5f9d0ac"></script>
+<script id="cz-account-script" type="module" src="account.js?v=e650dd0a5173"></script>
 <script src="analytics.js?v=0a9013ecb256" async></script>
 <style>.name-picker{margin:0 0 18px;min-width:0}
 .name-head{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:4px}
@@ -1117,6 +1117,20 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
  .auth .name-head input[data-name]:not([type=checkbox]){font-size:17px}
  .auth #enrol .switch{flex-direction:column;gap:0}
 }</style>
+<style>#name-offer[hidden]{display:none!important}
+#name-offer{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;box-sizing:border-box;max-width:960px;margin:16px auto 0;padding:10px 18px;background:#eef5ef;border:1px solid #cadcd3;border-radius:12px;color:#1b443c;font-size:17px;line-height:1.55}
+#name-offer div{display:flex;gap:8px;align-items:center}
+#name-offer a,#name-offer button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;min-height:44px;height:auto;padding:6px 14px;font:inherit;cursor:pointer;text-decoration:none;border:0;border-radius:8px;white-space:nowrap}
+#name-offer a{background:#226155;color:#fff}
+#name-offer button{background:none;color:#365961}
+#name-offer a:hover{background:#164e44}
+#name-offer button:hover{text-decoration:underline}
+#name-offer :is(a,button):focus-visible{outline:3px solid #a65334;outline-offset:2px}
+@media(max-width:640px){
+ #name-offer{font-size:16px;margin-top:12px;padding:12px 14px;gap:8px}
+ #name-offer div{width:100%}
+ #name-offer a,#name-offer button{flex:1}
+}</style>
 </head>
 <body>
 <div id="cz-guard" hidden>
@@ -1127,6 +1141,10 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
 <header><div class="bar frame"><a class="logo" href="./" aria-label="词之以恒 · 领世文学">
 <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>
 <span class="brand-name">领世文学</span><span class="product">· 词之以恒</span></a><a class="back return" href="./">返回首页</a></div></header>
+<aside id="name-offer" class="frame" aria-label="登录昵称" hidden>
+  <span>换设备可用昵称和原密码登录。</span>
+  <div><a id="name-start" href="./account.html?from=nickname">设置昵称</a><button type="button" id="name-later">以后再说</button></div>
+</aside>
 <main>
 <section class="frame sheet direct auth" id="profile">
   <div class="profile-head"><h1 id="title">登录</h1></div>

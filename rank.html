@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light">
+  <meta name="application-version" content="V1.20.0">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-Dmw6h9RfcqXJ6PWlAsSNnjnwnOkNkcktjoSBtVYJsBk=' 'sha256-Dc8I8rhtEOLpa9CUlE7NmjT1QVqvn1qx+kggZdXRAe4=' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-L+FZirz3kmkeVkXAt90O385AG02TpURrlE98CdiVaEg=' 'sha256-Z6EAX0vYz6chBak972d5G+KE+sb1VSoAMs9DLn8Rp2s='; style-src 'self' 'sha256-m5l/fzSIl/2Dob0mgL0o+pnTBrxF3HoMILpoeaHWaGQ='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
+<style>#cz-guard{display:none!important}
+html[data-cz-lock] body>:not(#cz-guard):not(#cz-guard){display:none!important}
+html[data-cz-lock] body{margin:0;background:#f8f6f0;overflow:auto}
+html[data-cz-lock] #cz-guard{display:block!important;position:fixed;inset:0;overflow:auto;z-index:2147483647;background:#f8f6f0;color:#183c4a;font:17px/1.7 "Microsoft YaHei",sans-serif;text-align:center}
+#cz-guard .cz-brand{display:flex;gap:9px;align-items:center;justify-content:center;font:600 21px/1.4 SimSun,serif;background:#fffefa;min-height:64px;border-bottom:1px solid #d8dfdb}
+#cz-guard .cz-wait{margin:clamp(40px,14vh,150px) auto 0;width:min(90%,480px)}
+#cz-guard #cz-progress{font:600 23px/1.6 SimSun,serif;margin:0 0 22px}
+#cz-guard button{cursor:pointer;display:block;background:none;color:#365f72;font:inherit;border:0;border-radius:10px;min-height:48px;width:min(92%,280px);margin:6px auto}
+#cz-guard #cz-again{background:#365f72;color:white}
+#cz-guard #cz-again[hidden]{display:none}
+#cz-guard button:focus-visible{outline:3px solid #994429;outline-offset:2px}
+
+#cz-guard{box-sizing:border-box;padding:env(safe-area-inset-top,0px) env(safe-area-inset-right,0px) env(safe-area-inset-bottom,0px) env(safe-area-inset-left,0px)}
+#cz-guard button[hidden]{display:none}
+@media(max-height:440px){#cz-guard .cz-wait{margin-top:16px} #cz-guard #cz-progress{margin-bottom:10px}}
+</style><script>(()=>{(()=>{const g="cz.account.v1",w="cz.session.unfinished",u=document.documentElement,o=location.pathname.endsWith("/account.html");let l=!1;function Q(){const e="cz.storage.probe";try{for(const n of[localStorage,sessionStorage]){if(n.setItem(e,"1"),n.getItem(e)!=="1")return!1;n.removeItem(e)}return!0}catch{return!1}}let t=null,z=null,c="",r,s,f=!1,i=!1,S=!0;try{z=localStorage.getItem(g),c=localStorage.getItem(w)||"";const e=JSON.parse(z);e&&/^cz\.[a-f0-9]{32}\.$/.test(e.space)&&typeof e.owner=="string"&&typeof e.no=="string"&&(t=e)}catch{}o&&(l=!Q());const E=(t==null?void 0:t.space)||"lingshi.classical.";function a(){try{return!f&&localStorage.getItem(g)===z}catch{return!z&&!f}}const d=e=>document.getElementById(e),m=(e,n,v)=>{var M;try{typeof window.czAuthMetric=="function"?window.czAuthMetric(e,n,v):((M=window.czAuthQueue)!=null?M:window.czAuthQueue=[]).length<12&&window.czAuthQueue.push([e,n,v])}catch{}},j=()=>i;function h(e,n){r&&(d("cz-progress").textContent=e,d("cz-again").hidden=!n)}function p(){i=!0,u.setAttribute("data-cz-lock",""),r||(u.hidden=!0),h(o&&!t?"正在打开登录页…":"正在核对账号…",!1),clearTimeout(s),s=setTimeout(()=>{i&&!f&&(h("连接较慢，请稍候或重试",!0),m("gate","slow",3e3))},3e3)}function I(e,n="network"){!i||f||l||(clearTimeout(s),m(e,n),h(n==="module"?"页面未能加载":"暂时无法核对账号",!0))}function x(){a()&&(clearTimeout(s),i=!1,u.hidden=!1,u.removeAttribute("data-cz-lock"))}function B(){!t||!a()||(localStorage.setItem(E+"pending",Date.now()+"-"+Math.random()),dispatchEvent(new Event("cz-pending")))}function A(){if(a()){if(l&&!t&&!c){location.replace("./");return}if(!(t&&!confirm("账号进度将保留在本机。网络恢复后，请用原账号登录并确认同步。切换到游客练习？")))try{(t||localStorage.getItem(w))&&(t&&localStorage.setItem("cz.suspended."+t.owner,t.space),localStorage.setItem(w,"guest-exit"),localStorage.removeItem(g)),f=!0,m("gate","guest"),location.replace("./")}catch{h("无法保留本机记录，请重试",!0)}}}let y,k=!1,b=0;function T(e=!1){return e&&k&&(y=null,k=!1,b++),y||(y=import("./cloud.js?v=e94257693fb9"+(b?"&retry="+b:"")).catch(v=>{throw k=!0,v})),y}const C=[];function D(e){t&&S?C.push(e):e()}function J(){if(r=d("cz-guard"),r.hidden=!1,d("cz-again").onclick=()=>{a()&&(m("gate","retry"),location.reload())},d("cz-guest").onclick=A,l){if(getComputedStyle(r).position!=="fixed")return;clearTimeout(s),u.hidden=!1,h("浏览器无法保存记录，请允许网站存储后重试",!0),(t||c)&&(d("cz-guest").hidden=!0);return}if(i){if(getComputedStyle(r).position!=="fixed"){r=null;return}u.hidden=!1,p()}!o&&!t&&c&&c!=="guest-exit"&&location.replace("./account.html?cancel=1")}function N(){if(a()){if(S=!1,!o)for(const e of C.splice(0))e();x()}}window.czSlot={unavailable:l,key:g,active:t,space:E,current:a,changed:B,cover:p,reveal:x,transition:w,unfinished:c,locked:j,failed:I,emit:m,loadCloud:T,study:D,mount:J,complete:N,guest:A};function L(){return!a()&&!f?(p(),location.reload(),!0):!1}t&&!l&&T().catch(()=>I(o?"account":"gate","module")),(o||t||c&&c!=="guest-exit")&&p(),addEventListener("storage",e=>{(!e.key||e.key===g)&&L()}),addEventListener("pagehide",()=>{(t||o)&&p(),clearTimeout(s)}),addEventListener("pageshow",e=>{e.persisted&&!L()&&(t||o)&&location.reload()}),addEventListener("error",e=>{var n;S&&i&&["cz-account-script","cz-sync-script"].includes((n=e.target)==null?void 0:n.id)&&I(o?"account":"gate","module")},!0)})();})();
+(()=>{(()=>{var b;const r=window.czSlot,d=(b=r==null?void 0:r.active)==null?void 0:b.owner;if(!d)return;const w="cz.rank.v1."+encodeURIComponent(d)+".",O="rf6f45dc7da63",s=new Map;let f=!1,h=null,v=0,p=1200,c=!1,y=!1,S=0,z=0;const i=()=>{var t;return r.current()&&((t=r.active)==null?void 0:t.owner)===d};function g(){try{for(const t of Object.keys(localStorage))if(t.startsWith(w)&&!s.has(t))try{const e=JSON.parse(localStorage.getItem(t));e!=null&&e.v&&(e!=null&&e.s)&&s.set(t,e)}catch{}}catch{}return[...s.keys()].sort()}async function k(t){if(!f||!i())throw Error("session");const e=await r.loadCloud(!0);if(!i()||await e.user()!==d)throw Error("session");const n=await e.learning({...t,owner:d});if(!i()||!n)throw Error("session");return n}function o(t=450){clearTimeout(v),v=setTimeout(E,t)}async function I(){let t=g(),e=!1;try{for(;(t.length||c)&&i();){const n=t.slice(0,32),u=c;c=!1;let a;try{if(a=await k(n.length?{action:"submit",events:n.map(l=>s.get(l))}:{action:"credit"}),a.paused)throw Error("paused")}catch(l){throw c=u||c,l}S+=a.skipped||0;for(const l of n){s.delete(l);try{localStorage.removeItem(l)}catch{}}t=g()}p=1200,e=!0}catch(n){i()&&o(n.message==="paused"?6e4:p),p=Math.min(p*2,6e4)}return e}function E(){return!f||!i()||!navigator.onLine?Promise.resolve(!1):(h||(h=I().finally(()=>{h=null})),h)}function m(t){try{if(!f||!i())return;if(s.size>=1e3){y=!0;return}const e={v:O,...t()},n=w+Date.now()+"."+String(z++).padStart(8,"0")+"."+Math.random().toString(36).slice(2);s.set(n,e);try{localStorage.setItem(n,JSON.stringify(e))}catch{y=!0}o()}catch{y=!0}}window.czScore={api:k,flush:E,status:()=>({lost:y,skipped:S,count:g().length}),bank:(t,e,n)=>m(()=>({s:n,id:t.id,a:t.options.indexOf(e)})),lesson:(t,e)=>m(()=>({s:"lesson",id:"l:"+t.id,a:e})),term:(t,e,n,u)=>{!e.retry&&!n.translate&&m(()=>({s:e.type,id:t+":"+n.id,n:e.n+1,a:[...n.choices].sort().indexOf(n.choices[u])}))},paper:(t,e,n)=>{!e.retry&&e.type==="mixed"&&m(()=>({s:"finish",book:t,n:e.n+1,ids:e.blocks.flatMap(u=>u.ids.filter(a=>!n.get(a).translate).map(a=>t+":"+a))}))},synced:()=>{c=!0,o()}},r.study(()=>{f=!0,o(150)}),addEventListener("online",()=>o(20)),addEventListener("pageshow",()=>o(150)),document.addEventListener("visibilitychange",()=>{document.hidden||o(80)})})();})();</script>
+  <meta name="referrer" content="no-referrer">
+  <title>我的成绩 · 词之以恒 · 领世文学</title>
+  <meta name="apple-mobile-web-app-title" content="词之以恒">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
+  <link rel="apple-touch-icon" sizes="120x120" href="apple-touch-icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="apple-touch-icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="apple-touch-icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon-180x180.png">
+  <link rel="manifest" href="site.webmanifest?v=2f008a94a779">
+  <link rel="icon" type="image/x-icon" sizes="16x16 32x32 48x48" href="assets/favicon.ico?v=2e49209ea057">
+  <link rel="icon" type="image/png" sizes="192x192" href="assets/icon-192.png?v=140ca0d22cac">
+  <link rel="icon" type="image/svg+xml" sizes="any" href="assets/favicon.svg?v=45d00d05dfb2">
+<link rel="stylesheet" href="rank.css?v=8a05c2ead225"></head>
+<body>
+<div id="cz-guard" hidden>
+  <div class="cz-brand"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>领世文学 · 词之以恒</div>
+  <div class="cz-wait"><p id="cz-progress" role="status" aria-live="polite"></p><button type="button" id="cz-again" hidden>重试</button><button type="button" id="cz-guest">游客练习</button></div>
+</div>
+<script>window.czSlot.mount();if(window.czSlot.active)import('./sync.js?v=b6da90ce61a0').catch(()=>window.czSlot.failed('gate','module'));</script>
+
+<header><div class="wrap">
+ <a class="brand" href="./"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><path d="M3 5c4-1 6-1 9 1 3-2 5-2 9-1v14c-4-1-6-1-9 1-3-2-5-2-9-1Z"/><path d="M12 6v14"/></svg>词之以恒</a>
+ <a href="./">学习首页</a>
+</div></header>
+<main class="wrap">
+ <div class="mast"><h1>我的成绩</h1><span id="name"></span></div>
+ <div class="head"><h2 id="period">首次作答</h2><button id="refresh">刷新</button></div>
+ <p id="notice" role="status">正在读取成绩…</p>
+ <div id="results" hidden>
+   <div class="score">
+     <div>答对题数<strong id="correct"></strong></div>
+     <div>正确率<strong id="rate"></strong></div>
+     <div>本周完成每日任务<strong id="days"></strong></div>
+   </div>
+   <table><thead><tr><th>练习</th><th>答题数</th><th>答对数</th><th>正确率</th></tr></thead><tbody id="detail"></tbody></table>
+ </div>
+ <p class="go"><a href="./">继续学习</a></p>
+</main>
+<script type="module" src="rank.js?v=bb0416b3fc66"></script>
+</body></html>

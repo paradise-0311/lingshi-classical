@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="format-detection" content="telephone=no,email=no,address=no">
 <meta name="referrer" content="no-referrer">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-AT7/ZdI9coLQqNRfoppJeZ/ksIof9+ZXoAwnvgetSwY=' 'sha256-xtjs0eFntA25oEHL8MOy2iBnionbK6kYhxyf1a+4bVA='; style-src 'self' 'sha256-Z+rh0jpT0l2zn9SCdAFVIZXVFe+1YjzKatfKIwhDgsY='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://env-d8gd1vnlt2d97a069-1464701883.ap-shanghai.app.tcloudbase.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'sha256-oYleHwSf+NFbvjqlnUxrq1CW8112oBX+md49xp/0TlE=' 'sha256-xtjs0eFntA25oEHL8MOy2iBnionbK6kYhxyf1a+4bVA='; style-src 'self' 'sha256-OyB6iYKbpLWHc3wAD4emgQT4t+6zNgE42zNZfOrdtWI=' 'sha256-Z+rh0jpT0l2zn9SCdAFVIZXVFe+1YjzKatfKIwhDgsY='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://env-d8gd1vnlt2d97a069-1464701883.ap-shanghai.app.tcloudbase.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
 <style>#cz-guard{display:none!important}
 html[data-cz-lock] body>:not(#cz-guard):not(#cz-guard){display:none!important}
 html[data-cz-lock] body{margin:0;background:#f8f6f0;overflow:auto}
@@ -1066,11 +1066,57 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
 }
 .auth .paper { min-width:0 }
 .auth .paper input { min-width:0 }
-</style><script>(()=>{(()=>{const g="cz.account.v1",w="cz.session.unfinished",u=document.documentElement,o=location.pathname.endsWith("/account.html");let l=!1;function Q(){const e="cz.storage.probe";try{for(const n of[localStorage,sessionStorage]){if(n.setItem(e,"1"),n.getItem(e)!=="1")return!1;n.removeItem(e)}return!0}catch{return!1}}let t=null,z=null,c="",r,s,f=!1,i=!1,S=!0;try{z=localStorage.getItem(g),c=localStorage.getItem(w)||"";const e=JSON.parse(z);e&&/^cz\.[a-f0-9]{32}\.$/.test(e.space)&&typeof e.owner=="string"&&typeof e.no=="string"&&(t=e)}catch{}o&&(l=!Q());const E=(t==null?void 0:t.space)||"lingshi.classical.";function a(){try{return!f&&localStorage.getItem(g)===z}catch{return!z&&!f}}const d=e=>document.getElementById(e),m=(e,n,v)=>{var M;try{typeof window.czAuthMetric=="function"?window.czAuthMetric(e,n,v):((M=window.czAuthQueue)!=null?M:window.czAuthQueue=[]).length<12&&window.czAuthQueue.push([e,n,v])}catch{}},j=()=>i;function h(e,n){r&&(d("cz-progress").textContent=e,d("cz-again").hidden=!n)}function p(){i=!0,u.setAttribute("data-cz-lock",""),r||(u.hidden=!0),h(o&&!t?"正在打开登录页…":"正在核对账号…",!1),clearTimeout(s),s=setTimeout(()=>{i&&!f&&(h("连接较慢，请稍候或重试",!0),m("gate","slow",3e3))},3e3)}function I(e,n="network"){!i||f||l||(clearTimeout(s),m(e,n),h(n==="module"?"页面未能加载":"暂时无法核对账号",!0))}function x(){a()&&(clearTimeout(s),i=!1,u.hidden=!1,u.removeAttribute("data-cz-lock"))}function B(){!t||!a()||(localStorage.setItem(E+"pending",Date.now()+"-"+Math.random()),dispatchEvent(new Event("cz-pending")))}function A(){if(a()){if(l&&!t&&!c){location.replace("./");return}if(!(t&&!confirm("账号进度将保留在本机。网络恢复后，请用原账号登录并确认同步。切换到游客练习？")))try{(t||localStorage.getItem(w))&&(t&&localStorage.setItem("cz.suspended."+t.owner,t.space),localStorage.setItem(w,"guest-exit"),localStorage.removeItem(g)),f=!0,m("gate","guest"),location.replace("./")}catch{h("无法保留本机记录，请重试",!0)}}}let y,k=!1,b=0;function T(e=!1){return e&&k&&(y=null,k=!1,b++),y||(y=import("./cloud.js?v=ea147c56f8d4"+(b?"&retry="+b:"")).catch(v=>{throw k=!0,v})),y}const C=[];function D(e){t&&S?C.push(e):e()}function J(){if(r=d("cz-guard"),r.hidden=!1,d("cz-again").onclick=()=>{a()&&(m("gate","retry"),location.reload())},d("cz-guest").onclick=A,l){if(getComputedStyle(r).position!=="fixed")return;clearTimeout(s),u.hidden=!1,h("浏览器无法保存记录，请允许网站存储后重试",!0),(t||c)&&(d("cz-guest").hidden=!0);return}if(i){if(getComputedStyle(r).position!=="fixed"){r=null;return}u.hidden=!1,p()}!o&&!t&&c&&c!=="guest-exit"&&location.replace("./account.html?cancel=1")}function N(){if(a()){if(S=!1,!o)for(const e of C.splice(0))e();x()}}window.czSlot={unavailable:l,key:g,active:t,space:E,current:a,changed:B,cover:p,reveal:x,transition:w,unfinished:c,locked:j,failed:I,emit:m,loadCloud:T,study:D,mount:J,complete:N,guest:A};function L(){return!a()&&!f?(p(),location.reload(),!0):!1}t&&!l&&T().catch(()=>I(o?"account":"gate","module")),(o||t||c&&c!=="guest-exit")&&p(),addEventListener("storage",e=>{(!e.key||e.key===g)&&L()}),addEventListener("pagehide",()=>{(t||o)&&p(),clearTimeout(s)}),addEventListener("pageshow",e=>{e.persisted&&!L()&&(t||o)&&location.reload()}),addEventListener("error",e=>{var n;S&&i&&["cz-account-script","cz-sync-script"].includes((n=e.target)==null?void 0:n.id)&&I(o?"account":"gate","module")},!0)})();})();</script>
+</style><script>(()=>{(()=>{const g="cz.account.v1",w="cz.session.unfinished",u=document.documentElement,o=location.pathname.endsWith("/account.html");let l=!1;function Q(){const e="cz.storage.probe";try{for(const n of[localStorage,sessionStorage]){if(n.setItem(e,"1"),n.getItem(e)!=="1")return!1;n.removeItem(e)}return!0}catch{return!1}}let t=null,z=null,c="",r,s,f=!1,i=!1,S=!0;try{z=localStorage.getItem(g),c=localStorage.getItem(w)||"";const e=JSON.parse(z);e&&/^cz\.[a-f0-9]{32}\.$/.test(e.space)&&typeof e.owner=="string"&&typeof e.no=="string"&&(t=e)}catch{}o&&(l=!Q());const E=(t==null?void 0:t.space)||"lingshi.classical.";function a(){try{return!f&&localStorage.getItem(g)===z}catch{return!z&&!f}}const d=e=>document.getElementById(e),m=(e,n,v)=>{var M;try{typeof window.czAuthMetric=="function"?window.czAuthMetric(e,n,v):((M=window.czAuthQueue)!=null?M:window.czAuthQueue=[]).length<12&&window.czAuthQueue.push([e,n,v])}catch{}},j=()=>i;function h(e,n){r&&(d("cz-progress").textContent=e,d("cz-again").hidden=!n)}function p(){i=!0,u.setAttribute("data-cz-lock",""),r||(u.hidden=!0),h(o&&!t?"正在打开登录页…":"正在核对账号…",!1),clearTimeout(s),s=setTimeout(()=>{i&&!f&&(h("连接较慢，请稍候或重试",!0),m("gate","slow",3e3))},3e3)}function I(e,n="network"){!i||f||l||(clearTimeout(s),m(e,n),h(n==="module"?"页面未能加载":"暂时无法核对账号",!0))}function x(){a()&&(clearTimeout(s),i=!1,u.hidden=!1,u.removeAttribute("data-cz-lock"))}function B(){!t||!a()||(localStorage.setItem(E+"pending",Date.now()+"-"+Math.random()),dispatchEvent(new Event("cz-pending")))}function A(){if(a()){if(l&&!t&&!c){location.replace("./");return}if(!(t&&!confirm("账号进度将保留在本机。网络恢复后，请用原账号登录并确认同步。切换到游客练习？")))try{(t||localStorage.getItem(w))&&(t&&localStorage.setItem("cz.suspended."+t.owner,t.space),localStorage.setItem(w,"guest-exit"),localStorage.removeItem(g)),f=!0,m("gate","guest"),location.replace("./")}catch{h("无法保留本机记录，请重试",!0)}}}let y,k=!1,b=0;function T(e=!1){return e&&k&&(y=null,k=!1,b++),y||(y=import("./cloud.js?v=e94257693fb9"+(b?"&retry="+b:"")).catch(v=>{throw k=!0,v})),y}const C=[];function D(e){t&&S?C.push(e):e()}function J(){if(r=d("cz-guard"),r.hidden=!1,d("cz-again").onclick=()=>{a()&&(m("gate","retry"),location.reload())},d("cz-guest").onclick=A,l){if(getComputedStyle(r).position!=="fixed")return;clearTimeout(s),u.hidden=!1,h("浏览器无法保存记录，请允许网站存储后重试",!0),(t||c)&&(d("cz-guest").hidden=!0);return}if(i){if(getComputedStyle(r).position!=="fixed"){r=null;return}u.hidden=!1,p()}!o&&!t&&c&&c!=="guest-exit"&&location.replace("./account.html?cancel=1")}function N(){if(a()){if(S=!1,!o)for(const e of C.splice(0))e();x()}}window.czSlot={unavailable:l,key:g,active:t,space:E,current:a,changed:B,cover:p,reveal:x,transition:w,unfinished:c,locked:j,failed:I,emit:m,loadCloud:T,study:D,mount:J,complete:N,guest:A};function L(){return!a()&&!f?(p(),location.reload(),!0):!1}t&&!l&&T().catch(()=>I(o?"account":"gate","module")),(o||t||c&&c!=="guest-exit")&&p(),addEventListener("storage",e=>{(!e.key||e.key===g)&&L()}),addEventListener("pagehide",()=>{(t||o)&&p(),clearTimeout(s)}),addEventListener("pageshow",e=>{e.persisted&&!L()&&(t||o)&&location.reload()}),addEventListener("error",e=>{var n;S&&i&&["cz-account-script","cz-sync-script"].includes((n=e.target)==null?void 0:n.id)&&I(o?"account":"gate","module")},!0)})();})();</script>
 <title>登录 · 词之以恒</title>
 <link rel="icon" href="assets/favicon.svg">
-<script id="cz-account-script" type="module" src="account.js?v=e3f4dc9c58da"></script>
+<script id="cz-account-script" type="module" src="account.js?v=1170d5f9d0ac"></script>
 <script src="analytics.js?v=0a9013ecb256" async></script>
+<style>.name-picker{margin:0 0 18px;min-width:0}
+.name-head{display:flex;align-items:center;gap:12px;min-height:48px;margin-bottom:4px}
+.auth .name-head label{margin:0;white-space:nowrap}
+.auth .name-head input[data-name]:not([type=checkbox]){flex:1;padding:0;height:44px;min-width:0;background:none;border:none;margin:0;font:600 22px/1.4 var(--song);color:#245f54;box-shadow:none}
+.auth .name-head button[data-roll]{width:auto;white-space:nowrap}
+.name-parts{display:grid;grid-template-columns:1fr 1fr minmax(88px,.82fr);gap:10px}
+.name-parts button{display:flex;align-items:center;justify-content:space-between;border:1px solid #abbfbc;border-radius:9px;padding:0 15px;background:#fffefa}
+.name-parts button:after{content:"";width:7px;height:7px;transform:rotate(45deg);border-right:1.5px solid;border-bottom:1.5px solid;margin:-4px 2px 0 6px}
+.auth .name-parts button:not(.ink){font:600 19px/1.4 var(--song);color:var(--ls-ink)}
+.auth .name-parts input[data-tail]:not([type=checkbox]){padding:0 4px;text-align:center;margin:0;min-width:0}
+.name-parts button[aria-expanded=true]{border-color:#337160;background:#f0f6ef}
+.name-picker [data-panel]{padding:6px 0 0;margin-top:8px;border-block:1px solid var(--ls-line)}
+.name-picker [data-tabs],.name-picker [data-list]{display:grid;grid-template-columns:repeat(5,1fr);gap:3px}
+.name-picker [data-list]{max-height:210px;overflow:auto;overscroll-behavior:contain;padding:5px 0 8px}
+.name-picker [data-tabs]{padding-bottom:4px;border-bottom:1px solid var(--ls-line)}
+.auth .name-picker [data-panel] button{min-height:44px;border-radius:7px}
+.auth .name-picker [data-panel] [aria-pressed=true]{background:#326256;color:white}
+.auth .name-picker [data-list] button:not(.ink){font-family:var(--song);font-size:18px}
+.auth .name-picker [data-list] button[aria-pressed=false]:hover{background:#eef3ef}
+.auth .name-picker [data-taken]{padding:10px 0 0;color:var(--vermilion)}
+.auth .name-picker [data-taken] button{width:auto;margin:0 12px 0 0;text-decoration:underline;text-underline-offset:4px}
+.auth .alias-line{flex-wrap:wrap}
+#student-name:empty{display:none}
+#alias-text{color:#245f54}
+.auth .pass-wrap{position:relative}
+.auth .pass-wrap input:not([type=checkbox]){padding-right:60px}
+.auth .pass-wrap #reveal{position:absolute;right:4px;top:1px;width:52px}
+#issued #issued-name{font:600 24px/1.6 var(--song);color:#245f54}
+.auth .switch a{justify-content:flex-end}
+.auth .paper #to-login{min-width:0}
+.auth #rank-link{display:block;text-align:center;line-height:48px}
+@media(max-width:420px){
+ .name-parts{gap:6px;grid-template-columns:1fr 1fr 78px}
+ .name-parts button{padding:0 10px}
+ .name-head{gap:7px}
+ .auth .name-head input[data-name]:not([type=checkbox]){font-size:19px}
+ .auth .name-head label{font-size:16px}
+ .auth .name-picker [data-list] button:not(.ink){font-size:17px}
+ .auth .paper #to-login,.auth .paper #signup-guest{font-size:15px}
+}
+@media(max-width:350px){
+ .name-parts button{padding:0 6px}
+ .name-head{gap:5px}
+ .auth .name-head input[data-name]:not([type=checkbox]){font-size:17px}
+ .auth #enrol .switch{flex-direction:column;gap:0}
+}</style>
 </head>
 <body>
 <div id="cz-guard" hidden>
@@ -1086,27 +1132,43 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
   <div class="profile-head"><h1 id="title">登录</h1></div>
   <div class="paper">
     <form id="signin" hidden>
-      <label for="student">账号</label>
-      <input id="student" required maxlength="32" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="text" enterkeyhint="next" spellcheck="false">
+      <label for="student">昵称或原账号</label>
+      <input id="student" placeholder="如听雨白鹿" required maxlength="32" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="text" enterkeyhint="next" spellcheck="false">
       <label for="password">密码</label>
       <input id="password" required type="password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="64" autocomplete="current-password" enterkeyhint="go">
       <button class="solid ink" id="login">登录</button>
-      <div class="switch"><button type="button" id="go-register">创建个人账号</button><button type="button" id="go-recover">忘记密码</button></div>
+      <div class="switch"><button type="button" id="go-register">注册新账号</button><button type="button" id="go-recover">忘记密码</button></div>
     </form>
     <form id="enrol" hidden>
 
+      <div class="name-picker" id="new-name">
+  <div class="name-head">
+    <label for="new-name-name">登录昵称</label>
+    <input id="new-name-name" data-name readonly autocomplete="username" tabindex="-1">
+    <button data-roll type="button">换一组</button>
+  </div>
+  <div class="name-parts">
+    <button type="button" data-one aria-label="昵称前半部分" aria-controls="new-name-panel" aria-expanded="false"></button>
+    <button type="button" data-two aria-label="昵称后半部分" aria-controls="new-name-panel" aria-expanded="false"></button>
+    <input data-tail aria-label="可选数字，最多两位" inputmode="numeric" maxlength="2" placeholder="数字选填" autocomplete="off">
+  </div>
+  <div data-taken hidden role="status"></div>
+  <div id="new-name-panel" data-panel hidden>
+    <div data-tabs></div>
+    <div data-list></div>
+  </div>
+</div>
+
       <div id="recovery" hidden>
-        <label for="personal-no">账号</label>
-        <input id="personal-no" maxlength="11" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="text" enterkeyhint="next">
+        <label for="personal-no">昵称或原账号</label>
+        <input id="personal-no" maxlength="32" autocomplete="username" autocapitalize="none" autocorrect="off" inputmode="text" enterkeyhint="next">
         <label for="key">恢复码</label>
         <input id="key" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="32" autocomplete="off" inputmode="text" enterkeyhint="next">
       </div>
       <label for="new-pass">设置密码（8–20 位）</label>
-      <input id="new-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="大写、小写、数字至少选两类" autocomplete="new-password">
-      <label for="again">确认密码</label>
-      <input id="again" enterkeyhint="done" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" required autocomplete="new-password">
+      <div class="pass-wrap"><input id="new-pass" type="password" autocapitalize="none" autocorrect="off" spellcheck="false" required placeholder="大写、小写、数字选两类" autocomplete="new-password"><button type="button" id="reveal">显示</button></div>
       <div id="terms">
-        <label class="check"><input id="consent" type="checkbox" required>同意在云端保存学习进度</label>
+        <label class="check"><input id="consent" type="checkbox" required>同意在云端保存学习进度和个人成绩</label>
       </div>
       <button class="solid ink" id="enrol-submit">注册并登录</button>
       <button type="button" id="discard" hidden>放弃上次请求</button>
@@ -1116,10 +1178,11 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
       </div>
     </form>
     <div id="issued" hidden>
-      <p>专属账号<strong id="issued-no"></strong></p>
+      <p id="issued-label">登录昵称<strong id="issued-name"></strong></p>
+      <p>备用账号<strong id="issued-no"></strong></p>
       <p>恢复码<strong id="issued-key"></strong></p>
-      <p>请单独保存账号和恢复码，找回密码时需要两者。</p>
-      <button type="button" id="copy-key">复制账号和恢复码</button>
+      <p>请妥善保存备用账号和恢复码，改名后仍可用它们找回密码。</p>
+      <button type="button" id="copy-key">复制备用账号和恢复码</button>
       <button class="solid ink" id="proceed">已保存，继续</button>
     </div>
     <div id="choose" hidden>
@@ -1133,20 +1196,30 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
       <div id="alias-box" hidden>
         <div class="alias-line"><strong id="alias-text"></strong><button id="edit-alias">设置昵称</button></div>
         <form id="alias-form" hidden>
-          <div class="words">
-            <select id="scene" aria-label="昵称前半部分"></select>
-            <select id="friend" aria-label="昵称后半部分"></select>
-            <button type="button" id="shuffle">换一组</button>
-          </div>
-          <div class="alias-actions">
-            <button type="button" id="clear-alias">清除昵称</button>
-            <button type="button" id="cancel-alias">取消</button>
+          <div class="name-picker" id="edit-name">
+  <div class="name-head">
+    <label for="edit-name-name">登录昵称</label>
+    <input id="edit-name-name" data-name readonly autocomplete="username" tabindex="-1">
+    <button data-roll type="button">换一组</button>
+  </div>
+  <div class="name-parts">
+    <button type="button" data-one aria-label="昵称前半部分" aria-controls="edit-name-panel" aria-expanded="false"></button>
+    <button type="button" data-two aria-label="昵称后半部分" aria-controls="edit-name-panel" aria-expanded="false"></button>
+    <input data-tail aria-label="可选数字，最多两位" inputmode="numeric" maxlength="2" placeholder="数字选填" autocomplete="off">
+  </div>
+  <div data-taken hidden role="status"></div>
+  <div id="edit-name-panel" data-panel hidden>
+    <div data-tabs></div>
+    <div data-list></div>
+  </div>
+</div>
+<div class="alias-actions"><button type="button" id="cancel-alias">取消</button>
             <button class="solid ink" id="save-alias">保存</button>
           </div>
         </form>
       </div>
       <button class="solid ink" id="sync">同步进度</button>
-      <button id="signout">退出登录</button>
+      <a href="./rank.html" id="rank-link">我的成绩</a><button id="signout">退出登录</button>
     </div>
     <p id="feedback" role="status" aria-live="polite"></p>
     <button id="leave" hidden>仅退出本机</button>
@@ -1157,9 +1230,10 @@ body #profile.auth { margin-bottom:calc(38px + env(safe-area-inset-bottom,0px));
     <div class="footer-links"><a href="./" class="guest" id="guest" hidden>不注册，直接练习</a>
     <button type="button" id="notice-toggle" aria-expanded="false" aria-controls="storage-notice" hidden>家长说明</button></div>
     <section id="storage-notice" aria-labelledby="notice-toggle" hidden>
-      <p>账号随机生成，昵称自选，无需填写真实姓名、学校或手机号。</p>
+      <p>昵称用于登录，无需填写真实姓名、学校或手机号。未满 14 周岁请由监护人阅读并同意。</p>
       <p>游客进度只存于本机，清除浏览器数据会丢失。</p>
       <p>登录后，账号、昵称、学习设置、答题和错题记录保存在腾讯云（上海），可换设备续学。</p>
+      <p>登录后仅本人可查看个人成绩，同一道题只统计首次作答。</p>
       <p>其他学生看不到你的云档案。站长可查看新用户的账号、昵称、答题数、正确率和最近同步时间。学习记录还用于汇总学习天数、练习量和易错考点。</p>
       <p>共用设备请在“我的书房”确认同步后退出。</p>
     </section>

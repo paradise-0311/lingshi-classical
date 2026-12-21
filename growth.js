@@ -1,5 +1,5 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
-import {begin, check, draw, makeBank, originalLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f0fc973bc147';
+import {begin, check, draw, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=a63138821a66';
 import {hashes} from './quiz-integrity.js?v=140';
 import {fetchMaterial} from './material-request.js?v=2cfa04038c7b';
 
@@ -300,14 +300,13 @@ export function validate(g, bank) {
     for (const k of ['archivedCount','archivedPending']) {
       if (t[k] !== undefined) check(natural(t[k]) && g.migration?.history?.[date]?.[k] === t[k]);
     }
-    const used = new Set();
     const questions = t.questionIds.map((id,i) => {
       const q = bank.all.get(id), order = t.orders[i];
       check(eligible(bank,q,allowed) && Array.isArray(order) && new Set(order).size === q.options.length &&
         order.length === q.options.length && order.every(o => q.options.includes(o)));
-      for (const line of originalLines(q)) {check(!used.has(line)); used.add(line);}
       return q;
     });
+    validateSavedLines(questions);
     const dist = distribution(questions);
     check(Object.keys(modes).every(m => t.distribution[m] === dist[m]));
   }

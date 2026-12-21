@@ -90,11 +90,25 @@ function attachTraining(data, parts, works, add) {
       correct = options.filter(i => (labels[2*i] !== labels[2*i+1]) === different);
     }
     check(correct.length === 1 && correct[0] === answer);
-    add({id, form, mode:form === 'sense' ? 'single' : 'usage', focus, reviewOnly, w, parts:ps,
+    const previousParts = row.previousParts?.map(k=>excerpts.get(k));
+    if (previousParts) check(previousParts.length===ps.length && previousParts.every(Boolean));
+    add({id, form, mode:form === 'sense' ? 'single' : 'usage', focus, reviewOnly, w, parts:ps, previousParts,
       answer, options, different, prompt, notes, choiceLabels});
   }
 }
 export const originalLines = q => new Set(q.parts.map(p => p.text));
+// A paused round must be valid as a whole in either the current or the preceding edition.
+export function validateSavedLines(questions) {
+  function distinct(prior) {
+    const seen=new Set();
+    for (const q of questions) for (const p of (prior && q.previousParts || q.parts)) {
+      if (seen.has(p.text)) return false;
+      seen.add(p.text);
+    }
+    return true;
+  }
+  check(distinct(false) || (questions.some(q=>q.previousParts) && distinct(true)));
+}
 
 export function makeBank(data, index, texts, training) {
   check(training.base === data.version);
@@ -145,10 +159,18 @@ export function makeBank(data, index, texts, training) {
       check(typeof item.examClue === 'string' && item.examClue.trim());
       p.examClue = item.examClue;
     }
-    if (w.kind === '实词') add({id: 's' + id, mode: 'single', w, parts: [p], options: ids,
+    let single = p;
+    if (item.phrase) {
+      const start = p.text.indexOf(item.phrase), end = start + item.phrase.length;
+      check(start>=0 && p.text.lastIndexOf(item.phrase)===start && spans.every(([a,b])=>start<=a && b<=end));
+      single = {...p, phrase:item.phrase, spans:[[start,end]]};
+    }
+    if (w.kind === '实词') add({id: 's' + id, mode: 'single', w, parts:[single], options: ids,
       choiceLabels, answer: answerId, reason, prompt: prompt || '', explanation: explanation || '', ...examFields});
     return p;
   });
+  // Stored rounds use numeric option IDs. Keep those stable across corrected comparisons.
+  const reversed = new Set(data.reversedComparisonLabels || []);
   for (const [i, j] of data.pairs) {
     check(Number.isInteger(i) && Number.isInteger(j) && i >= 0 && j >= 0 && i < parts.length && j < parts.length);
     const a = parts[i], b = parts[j];
@@ -159,9 +181,11 @@ export function makeBank(data, index, texts, training) {
     if (usage) continue;
     const prompt = a.spans.length + b.spans.length > 2
       ? '比较两句中全部高亮的“' + a.w.term + '”，意思是否相同？' : '';
-    add({id: 'p' + [a.id, b.id].sort().join(''), mode: 'meaning',
-      w: a.w, parts: [a, b], options: [1, 0], choiceLabels:{1:'意思相同', 0:'意思不同'},
-      prompt, answer:Number(a.semantic === b.semantic)});
+    const id='p'+[a.id,b.id].sort().join('');
+    const same = reversed.has(id) ? 0 : 1;
+    add({id, mode:'meaning', w:a.w, parts:[a,b], options:[same,1-same],
+      choiceLabels:{[same]:'意思相同',[1-same]:'意思不同'},
+      prompt, answer:a.semantic === b.semantic ? same : 1-same});
   }
   attachTraining(training, parts, works, add);
   const legacyLines = new Map(parts.filter(Boolean).map(p => [p.id,p.text]));
@@ -434,19 +458,25 @@ export function restore(raw, bank) {
     Number.isInteger(index) && index >= 0 && index < queue.length &&
     Array.isArray(answers) && [index, index + 1].includes(answers.length) && answers.length <= s.answered &&
     typeof review === 'boolean');
-  const used = new Set(), allowed = review ? null : new Set(candidates(bank, f));
+  const allowed = review ? null : new Set(candidates(bank, f));
+  const saved=[];
   const wrong = new Set(s.wrong), mastered = new Set(s.mastered);
   queue.forEach(({id, order}, i) => {
     exactKeys(queue[i], {id, order});
     const q = bank.all.get(id);
     check(q && Array.isArray(order) && order.length === q.options.length &&
       new Set(order).size === order.length && order.every(v => q.options.includes(v)));
-    check(review ? i < answers.length || wrong.has(id) : allowed.has(q));
-    for (const line of originalLines(q)) { check(!used.has(line)); used.add(line); }
+    const previousWork = q.previousParts && f.work !== '' && f.mode===q.mode &&
+      (!f.book || q.focus===f.book && !q.reviewOnly) &&
+      (q.form==='match'?q.previousParts.slice(0,1):q.previousParts)
+        .some(p=>String(p.work)===f.work && bank.works[p.work].book===q.focus);
+    check(review ? i < answers.length || wrong.has(id) : allowed.has(q) || previousWork);
+    saved.push(q);
     if (i < answers.length) {
       check(order.includes(answers[i]));
       check((answers[i] === q.answer ? mastered : wrong).has(id));
     }
   });
+  validateSavedLines(saved);
   return s;
 }

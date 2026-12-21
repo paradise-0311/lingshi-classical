@@ -1,6 +1,6 @@
-import {seventh} from './final-seven.js?v=733fc65c58cb';
-import {termPool} from './final-terms.js?v=a30a90120a31';
-import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=f0fc973bc147';
+import {seventh} from './final-seven.js?v=66e19e246afa';
+import {termPool} from './final-terms.js?v=958268ded6cb';
+import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=a63138821a66';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
 const names = {mixed:'综合练习',real:'高频实词',particle:'易混虚词',poly:'一词多义',pair:'跨篇迁移'};

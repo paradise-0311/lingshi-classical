@@ -81,5 +81,6 @@ export async function mergeOpening(store,bank,entry,items,guard) {
   }
   guard();
   if(fresh || credits.length)await store.save(g);
+  for(const pos of credits){const id=task.completedIds[pos-1],i=items.findIndex(q=>q.id===id);if(i>=0&&answers[i])window.czScore?.bank(bank.all.get(id),answers[i].value,'daily')}
   return {fresh,credits};
 }

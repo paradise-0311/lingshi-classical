@@ -1,4 +1,4 @@
-import {seventh} from './final-seven.js?v=66e19e246afa';
+import {seventh} from './final-seven.js?v=d4dbfc2617f5';
 import {termPool} from './final-terms.js?v=958268ded6cb';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=a63138821a66';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
@@ -256,6 +256,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
       const {groups}=catalogue(bank,book,cumulative);
       launch(choose(groups,session.topic,r.queue.map(x=>x.id)),session.topic);
     },missed.length?'light':'solid'),button('返回期末复习',menu,'link'));
+    if(window.czSlot.active)box.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
     show(box);
   }
   function open(returnCode){
@@ -324,6 +325,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     },
     submit(q,value){
       answer(session.record,q,value);save();
+      if(!session.retry)window.czScore?.bank(q,value,scopeKey()==='中考'?'entrance':'custom');
       if(round().answers.length===1) window.czStudy?.('final_first');
       if(round().answers.length===round().queue.length) window.czStudy?.('final_complete');
       play(session.record,true);

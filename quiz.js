@@ -13,7 +13,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=448506d0bc17');
+  const {createReview} = await import('./term-review.js?v=b8b655d23f44');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     finishEntry:(actions,info,retry)=>{if(!memory&&!store.issue&&store.data?.profile)entry(actions,{...info,rev:store.data.revision},retry)},
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
@@ -276,6 +276,7 @@ function dailySummary(restored=false) {
   if (missed.length) actions.append(button('重练今日错题',() => retryToday(missed)));
   actions.append(button('返回学习首页',home,missed.length ? 'light' : 'solid'));
   if(t.target&&t.status==='completed'&&!memory&&!store.issue){
+    if(window.czSlot.active)actions.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
     entry(actions,{kind:'daily',created:store.data.profile.createdAt,rev:store.data.revision,
       completed:t.completedAt+'-'+missed.length},missed.length?actions.firstChild:null);
   }
@@ -668,6 +669,7 @@ function historyPage() {
   }
 
   if (s.answered || s.completed || s.round) foot.append(button('清除自测统计',clearRecord,'link'));
+  if(window.czSlot.active)foot.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
   if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
   page.append(foot);
   show(page);
@@ -992,7 +994,10 @@ function question(afterAction = false, newRound = false) {
       state.round = paused;
       if (!correcting && store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
     }
-    if (await save({id:q.id,correct:state.correct > before})) question(true);
+    if (await save({id:q.id,correct:state.correct > before})) {
+      if(!memory)window.czScore?.bank(q,value,r.review?'review':daily?'daily':'practice');
+      question(true);
+    }
   }
   const actions = $('#actions'), choices = $('#choices');
   if (pair) choices.className = 'pair';
@@ -1140,6 +1145,7 @@ function practiceResult(r,missed){
   row.append(button(standalone?'返回学习首页':'返回练习设置',standalone?home:settings,row.childElementCount?'light':'solid'));
   const links=el('div',undefined,'result-links');
   links.append(button('学习记录',historyPage,'link'));
+  if(window.czSlot.active)links.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
   if(!memory&&!store.issue)entry(links,{kind:r.review?'review':'practice',standalone,
     created:store.data.profile.createdAt,rev:store.data.revision,ids:r.queue.map(q=>q.id)},clear?null:row.firstChild);
   actions.append(row,links);

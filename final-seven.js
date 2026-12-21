@@ -272,6 +272,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     if(row.childElementCount)links.append(target);else actions.append(target);
     if(area&&profile&&previous&&!issue)finishEntry?.(links,{kind:exam?'exam':'final',
       code:pool.key||'七上',raw:previous,created:profile.createdAt},retry?row.firstChild:null);
+    if(window.czSlot.active)links.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
     if(links.childElementCount)actions.append(links);
     body.append(actions);sheet.append(sealTitle(info),body);wrap.append(sheet);
     return wrap;
@@ -291,6 +292,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     const fresh=!r.done;
     if(fresh){
       countFinal(0,true);
+      window.czScore?.paper(pool.key||'七上',r,lookup);
       r.done=true;
       if(r.type==='mixed'&&!r.retry&&!data.done.includes(r.n))data.done.push(r.n);
       save();
@@ -308,6 +310,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     b.ids.forEach((id,i)=>{
       const q=lookup.get(id);
       if(q.translate)return;
+      window.czScore?.term(pool.key||'七上',r,q,b.answers[i]);
       const correct=b.answers[i]===0,old=data.attempts[id],point=q.point;
       const distinct=!old&&!r.retry&&!b.guided&&!b.seen;
       const anchor=point&&lessons.find(t=>t.point===point&&data.attempts[t.id]?.first);

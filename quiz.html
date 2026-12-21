@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light">
-  <meta name="application-version" content="V1.20.0">
-  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-Dmw6h9RfcqXJ6PWlAsSNnjnwnOkNkcktjoSBtVYJsBk=' 'sha256-Dc8I8rhtEOLpa9CUlE7NmjT1QVqvn1qx+kggZdXRAe4=' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-L+FZirz3kmkeVkXAt90O385AG02TpURrlE98CdiVaEg=' 'sha256-Z6EAX0vYz6chBak972d5G+KE+sb1VSoAMs9DLn8Rp2s='; style-src 'self' 'sha256-m5l/fzSIl/2Dob0mgL0o+pnTBrxF3HoMILpoeaHWaGQ='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
+  <meta name="application-version" content="V1.20.1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; manifest-src 'self'; script-src 'self' 'sha256-vxUqB9i2ifa5g97bYhes4joo4EdOjPoqiNYgEov1y28=' 'sha256-Dmw6h9RfcqXJ6PWlAsSNnjnwnOkNkcktjoSBtVYJsBk=' 'sha256-Dc8I8rhtEOLpa9CUlE7NmjT1QVqvn1qx+kggZdXRAe4=' 'sha256-M6LONnLSPolMdRbRDR7mYUyhhSqcAD09sIhvu4gR1/k=' 'sha256-grQcblESG6fyfJAdx3vhM9OmLDD0rTPISRfOizQpP80=' 'sha256-L+FZirz3kmkeVkXAt90O385AG02TpURrlE98CdiVaEg=' 'sha256-Z6EAX0vYz6chBak972d5G+KE+sb1VSoAMs9DLn8Rp2s='; style-src 'self' 'sha256-EO2X5eGyqmoTxUkfHeLqvc6eswmjqUttrGtUjrS4lWU=' 'sha256-m5l/fzSIl/2Dob0mgL0o+pnTBrxF3HoMILpoeaHWaGQ='; img-src 'self' data:; connect-src 'self' https://env-d8gd1vnlt2d97a069.api.tcloudbasegateway.com https://gateway.umami.is/api/send https://rumt-zh.com/collect/pv https://rumt-zh.com/collect/events; base-uri 'none'; form-action 'none'">
 <style>#cz-guard{display:none!important}
 html[data-cz-lock] body>:not(#cz-guard):not(#cz-guard){display:none!important}
 html[data-cz-lock] body{margin:0;background:#f8f6f0;overflow:auto}
@@ -123,6 +123,20 @@ html[data-cz-lock] #cz-guard{display:block!important;position:fixed;inset:0;over
   <script>window.czSlot.study(()=>{(()=>{async function q(r,o=!1){var p;let c=r==="quiz",e=o?7e3:9e3,a=c||["index","textbook-index","training"].includes(r),n=new AbortController,s,l,f="headers",d=performance.now(),b=t=>{n.signal.aborted||(l=t,n.abort())},u=t=>{clearTimeout(s),s=setTimeout(()=>b(a?"idle":"fixed"),t)},x=a?setTimeout(()=>b("total"),o?2e4:3e4):void 0;u(c&&!o?12e3:e);try{let t=await fetch("data/"+r+".json",{mode:"same-origin",credentials:"omit",redirect:"error",cache:o?"reload":"force-cache",signal:n.signal,priority:c?"high":"auto"});if(!t.ok)return n.abort(),{reason:"http",phase:"headers",gap:performance.now()-d};if(d=performance.now(),!a||typeof((p=t.body)==null?void 0:p.getReader)!="function")return f="buffer",a&&clearTimeout(s),{bytes:await t.arrayBuffer()};f="first";let h=t.body.getReader(),m=[],g=0;u(e);try{for(;;){let{value:i,done:z}=await h.read();if(z)break;i.byteLength&&(f="body",d=performance.now(),u(e),m.push(i),g+=i.byteLength)}}finally{h.releaseLock()}let y=new Uint8Array(g),w=0;for(let i of m)y.set(i,w),w+=i.byteLength;return{bytes:y.buffer}}catch(t){return{reason:l||(t==null?void 0:t.name)==="TimeoutError"?"timeout":"network",phase:f,deadline:l,gap:performance.now()-d}}finally{clearTimeout(s),clearTimeout(x)}}function k(r){let o=Object.keys(r);if(!location.pathname.endsWith("quiz.html"))try{let e=(window.czSlot.space+"growth.v1"),a=(window.czSlot.space+"quiz.v3");[e,e+".backup",a,a+".backup"].every(n=>localStorage.getItem(n)===null)&&sessionStorage.getItem(e+".temporary")===null&&(o=["quiz"])}catch{o=["quiz"]}async function c(e){let a=await window.czResources.read("data/"+e+".json",r[e]);return a?{bytes:a,local:!0}:q(e)}window.homeMaterials=new Map(o.map(e=>[e,c(e)]))}k({quiz:"de96113c1324502624690023ce8352b72e1f1661c51bbd389a50fe456a34c86c",manifest:"61a578ce7d47dc4e4038fe6a7db7ba590812e11286e43ba1727307bdd8178b48",index:"6dc4b84992d60b949bc1529e0fff5bce805e93d10c1f13bb8bff167fef97fa25","textbook-index":"1b5292ae04b2c628b18c99b6aaae2182b4d5b6ac46d0d094707b6c00abfa70b7",training:"2f6cf4844f532a359a7e27b5ce145c15ae347a1ebdff53431f4483402c173124"});})();
 });</script>
   <script src="analytics.js?v=0a9013ecb256" async></script>
+<style>#name-offer[hidden]{display:none!important}
+#name-offer{display:flex;align-items:center;justify-content:space-between;gap:12px 20px;flex-wrap:wrap;box-sizing:border-box;max-width:960px;margin:16px auto 0;padding:10px 18px;background:#eef5ef;border:1px solid #cadcd3;border-radius:12px;color:#1b443c;font-size:17px;line-height:1.55}
+#name-offer div{display:flex;gap:8px;align-items:center}
+#name-offer a,#name-offer button{display:inline-flex;align-items:center;justify-content:center;box-sizing:border-box;margin:0;min-height:44px;height:auto;padding:6px 14px;font:inherit;cursor:pointer;text-decoration:none;border:0;border-radius:8px;white-space:nowrap}
+#name-offer a{background:#226155;color:#fff}
+#name-offer button{background:none;color:#365961}
+#name-offer a:hover{background:#164e44}
+#name-offer button:hover{text-decoration:underline}
+#name-offer :is(a,button):focus-visible{outline:3px solid #a65334;outline-offset:2px}
+@media(max-width:640px){
+ #name-offer{font-size:16px;margin-top:12px;padding:12px 14px;gap:8px}
+ #name-offer div{width:100%}
+ #name-offer a,#name-offer button{flex:1}
+}</style>
 </head>
 <body>
 <div id="cz-guard" hidden>
@@ -140,6 +154,10 @@ html[data-cz-lock] #cz-guard{display:block!important;position:fixed;inset:0;over
       <a class="return" href="./">学习首页</a>
     </div>
   </header>
+<aside id="name-offer" class="frame" aria-label="登录昵称" hidden>
+  <span>换设备可用昵称和原密码登录。</span>
+  <div><a id="name-start" href="./account.html?from=nickname">设置昵称</a><button type="button" id="name-later">以后再说</button></div>
+</aside>
   <main class="frame">
     <p id="warning" role="status" hidden></p>
     <div id="stage" tabindex="-1"><div class="notice">正在读取自测题目…</div></div>
@@ -208,5 +226,6 @@ html[data-cz-lock] #cz-guard{display:block!important;position:fixed;inset:0;over
     <p id="dialog-message"></p>
     <div class="buttons"><button id="cancel" class="light" autofocus>取消</button><button id="confirm" class="solid"></button></div>
   </dialog>
+<script>(()=>{var f="cz.name-offer.pending.v1";async function m(o){try{let e=window.czSlot,r=document.getElementById("name-offer");if(!r||!e.active||!e.current())return;let c=sessionStorage.getItem(f);if(!c)return;sessionStorage.removeItem(f);let s=JSON.parse(c),i=Date.now()-s.at;if(s.space!==e.space||!(i>=0&&i<12e4))return;let g=new TextEncoder().encode("cz.name-offer.v1/"+e.active.owner),u=await crypto.subtle.digest("SHA-256",g),d="cz.name-offer.seen."+Array.from(new Uint8Array(u,0,16),a=>a.toString(16).padStart(2,"0")).join("");if(localStorage.getItem(d)||!e.current()||e.locked()||document.hidden)return;let t=o&&document.getElementById("alias-box"),n=()=>{r.hidden=!0,t&&(t.hidden=!1)};document.getElementById("name-later").onclick=n,document.getElementById("name-start").onclick=a=>{n(),o&&(a.preventDefault(),o())},t&&(t.hidden=!0),r.hidden=!1,localStorage.setItem(d,"1"),addEventListener("cz-session-ended",n,{once:!0}),addEventListener("pagehide",n,{once:!0})}catch{}}var l;(l=window.czSlot)!=null&&l.active&&window.czSlot.study(()=>m());})();</script>
 </body>
 </html>

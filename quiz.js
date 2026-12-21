@@ -1,10 +1,10 @@
 import {balance,realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=8f860c58af57';
+import {ensureTask,recordAttempt} from './recommendation.js?v=c86263861156';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=a941a3ebb76d';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=516ba54c4b8a';
+import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9256cb80211b';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=d449ce7fe49b';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f0fc973bc147';
+import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=a63138821a66';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 const embedded=!!document.querySelector('#home');
@@ -13,7 +13,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=e7f8d7658190');
+  const {createReview} = await import('./term-review.js?v=448506d0bc17');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     finishEntry:(actions,info,retry)=>{if(!memory&&!store.issue&&store.data?.profile)entry(actions,{...info,rev:store.data.revision},retry)},
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
@@ -1050,7 +1050,7 @@ function question(afterAction = false, newRound = false) {
 }
 
 function mistakeWord(q){
-  return q.form==='groups'?q.parts[q.answer*2].w.term:q.w.term;
+  return q.form==='groups'?q.parts[q.answer*2].w.term:(q.parts[0].phrase||q.w.term);
 }
 function mistake(q,showWord) {
   const item=el('article',undefined,'mistake');

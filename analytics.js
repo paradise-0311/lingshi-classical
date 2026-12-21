@@ -8,7 +8,7 @@
   const active=window===window.top && location.origin==='https://paradise-0311.github.io' && (quiz||home||reading||account);
   const prefix='lingshi.classical.metrics.1.';
   const views={account:['account.html','账号'],home:['','学生自主学习中心'],word:['word','词条详情'],quiz:['quiz.html','词语自测'],reading:['reading.html','原文精读']};
-  const version='1.18.1';
+  const version='1.18.2';
   let page=account?'account':quiz?'quiz':reading?'reading':'home';
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];

@@ -1,5 +1,5 @@
-import {lessons,pairs,cross,passages} from './final-seven-data.js?v=df96267ab95c';
-import {shuffle} from './quiz-core.js?v=f0fc973bc147';
+import {lessons,pairs,cross,passages} from './final-seven-data.js?v=b96b2c2b9b61';
+import {shuffle} from './quiz-core.js?v=a63138821a66';
 
 const types={mixed:'综合练习',real:'期末实词',particle:'虚词辨析',poly:'一词多义',pair:'课内跨篇',outside:'课外迁移',weak:'薄弱词巩固'};
 const numerals='一二三四五六';
@@ -179,8 +179,9 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
   }
   function recallEntry(q){
     const entry=el('details',undefined,'vocab'),line=el('summary');
-    const char=el('span',q.translate?'译':q.word,'grid-character');
-    if(!q.translate&&q.word.length>1)char.classList.add('multi');
+    const label=q.translate?'译':q.displayWord||q.word;
+    const char=el('span',label,'grid-character');
+    if(label.length>1)char.classList.add(label.length>2?'phrase':'multi');
     const center=el('div',undefined,'vocab-main');
     center.append(el('b',q.translate?'参考译文':q.choices[0],'word-meaning'));
     for(const [title,text] of citations(q)){
@@ -216,7 +217,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     const panel=el('div',undefined,'compare'),switcher=el('div',undefined,'word-switch');
     const lines=el('div',undefined,'pair-lines');
     lines.setAttribute('aria-live','polite');
-    const labels=list.map(q=>q.translate?'译句':q.word);
+    const labels=list.map(q=>q.translate?'译句':q.displayWord||q.word);
     const choose=list.length>3||new Set(labels).size!==list.length;
     function short(q){return !choose&&list.length<3&&!q.translate&&q.choices[0].length<=5}
     function display(idx){

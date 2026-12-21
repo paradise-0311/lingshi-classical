@@ -1,4 +1,4 @@
-import {localDay, eligible} from './growth.js?v=a941a3ebb76d';
+import {localDay, eligible} from './growth.js?v=9256cb80211b';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
 
 // The selection model does not accept every pronoun exercise on 其. Only
@@ -93,7 +93,7 @@ export function reviewLine(bank,q) {
   const row = document.createElement('div');
   row.className = 'review-line-item';
   const name = document.createElement('b');
-  name.textContent = q.w.term + ' · ' + gloss(q);
+  name.textContent = (p.phrase || q.w.term) + ' · ' + gloss(q);
   const source = document.createElement('small');
   source.textContent = p.source || (work.startsWith('《') ? work : '《'+work+'》');
   const line = document.createElement('p');

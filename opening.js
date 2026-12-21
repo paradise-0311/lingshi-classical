@@ -1,6 +1,6 @@
-import {starters,content} from './opening-data.js?v=2142d8aa743d';
-import {shuffle} from './quiz-core.js?v=f0fc973bc147';
-import {localDay} from './growth.js?v=a941a3ebb76d';
+import {starters,content} from './opening-data.js?v=5d8220ff6e2b';
+import {shuffle} from './quiz-core.js?v=a63138821a66';
+import {localDay} from './growth.js?v=9256cb80211b';
 
 const $=s=>document.querySelector(s);
 const day=e=>localDay(new Date(e.started));

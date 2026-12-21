@@ -1,5 +1,5 @@
-import * as life from './growth.js?v=a941a3ebb76d';
-import {remember,due} from './revisit.js?v=7418748caabc';
+import * as life from './growth.js?v=9256cb80211b';
+import {remember,due} from './revisit.js?v=c3f4349f1c17';
 
 // Keep the original task and all its saved orders when changing settings or toggling the engine.
 export async function ensureTask(g, bank, quiz, now = new Date()) {

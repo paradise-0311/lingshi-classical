@@ -1,6 +1,16 @@
 // One privacy boundary for the student pages. No raw URLs, identifiers or learner content.
-(() => {
+(async () => {
   'use strict';
+  // Local exclusion generated from the same check as the login form.
+  // Login and page views use the same local check. Never include an ID or hash in events.
+  async function skipAccountMetrics(owner){
+    try{
+      if(!owner)return true;
+      const key=new TextEncoder().encode('cz-analytics-v1:'+owner);
+      const bytes=new Uint8Array(await crypto.subtle.digest('SHA-256',key));
+      return Array.from(bytes,b=>b.toString(16).padStart(2,'0')).join('')==='07beb3d8698b920dbd624cff9c976a45fdf983874f3c48d2c7011542dfd8cf15';
+    }catch{return true}
+  }
   const root='/lingshi-classical/';
   const path=location.pathname, quiz=path===root+'quiz.html', reading=path===root+'reading.html';
   const account=path===root+'account.html';
@@ -25,7 +35,12 @@
   const uniquePage=new Set(['book_selected','home_ready','search','storage_issue','temporary','practice_open','history_open','daily_result']);
   const seen=new Set();
   let lastPage, storage='unknown', entry='unknown';
+  const slot=window.czSlot;
+  const signingIn=account&&!slot?.active;
+  let blocked=false,holding=signingIn,identified=false;
+  const held=[];
   function disabled(){
+    if(blocked||(!identified&&slot?.current&&!slot.current()))return true;
     if(!active || document.prerendering || navigator.globalPrivacyControl) return true;
     const dnt=[navigator.doNotTrack,window.doNotTrack,navigator.msDoNotTrack];
     if(dnt.some(v=>v==='1'||v==='yes'))return true;
@@ -80,6 +95,10 @@
   }
   function send(view,name,data){
     if(disabled())return;
+    if(holding){
+      if(held.length<48)held.push([view,name,data]);
+      return;
+    }
     const [suffix,title]=views[view];
     const payload={website:'70f86913-9198-43d3-8712-e24673347189',hostname:location.hostname,
       url:root+suffix,title,referrer:'',screen:screen.width+'x'+screen.height,language:navigator.language};
@@ -309,7 +328,36 @@
     }catch{}
     window.czInstall?.(safe);
   }
-  if(!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  if(active&&slot?.active)blocked=await skipAccountMetrics(slot.active.owner);
+  if(blocked||!active || (!document.prerendering && disabled())){window.czInstall?.(()=>{});return}
+  if(signingIn){
+    // A guest can be signing in to the test account. Keep the login page
+    // and gate events in memory until the owner is known or the guest leaves.
+    function release(){
+      holding=false;
+      for(const row of held.splice(0))send(...row);
+    }
+    window.czCheckLoginMetrics=()=>{
+      const decision=slot.skipLoginMetrics;
+      if(!decision)return;
+      holding=true;
+      decision.then(skip=>{
+        if(decision!==slot.skipLoginMetrics)return;
+        if(skip){
+          blocked=true;
+          held.length=pending.length=0;
+          clearTimeout(timer);
+        }else{
+          identified=true;
+          release();
+        }
+      });
+    };
+    window.czCheckLoginMetrics();
+    window.addEventListener('pagehide',()=>{
+      if(!slot.skipLoginMetrics&&slot.current())release();
+    });
+  }
   if(account){
     window.czReportRegistration=()=>{
       if(!window.czReturnRegistered)return;

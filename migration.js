@@ -1,9 +1,9 @@
-import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=a63138821a66';
-import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=9256cb80211b';
+import {check, restore, fresh, storageKey, shuffle, originalLines} from './quiz-core.js?v=2f13afd4f96b';
+import {allowedBooks, catalogue, eligible, initial, localDay, validate, validateRound} from './growth.js?v=90037748d9a3';
 import {sameChoices} from './round-compat.js?v=140';
 
 const supported = ['7dbc45d92dd11c7ca02e','07cbb773a72f86e477cd','a30de2fac167df484d0b','68f2f0ab489294b458b7','ac737674cd9c73c2fd5c'];
-const idPattern = /^(s[a-f0-9]{20}|p[a-f0-9]{40}|v[a-f0-9]{24})$/;
+const idPattern = /^(s[a-f0-9]{20}|p[a-f0-9]{40}|v[a-f0-9]{24}|cx(?:100|360)-[0-9]{3})$/;
 const known = (version, bank) => version === bank.version || supported.includes(version);
 const serial = JSON.stringify;
 const natural = n => Number.isSafeInteger(n) && n >= 0;

@@ -1335,3 +1335,34 @@ main.frame:has(.final-route,.final-picker){padding-top:clamp(16px,5.6vh,60px)}
 }
 .result-links .link:not([hidden]),.daily-summary .daily-actions .link:not([hidden]){display:inline-flex}
 .link.result-sync[hidden]{display:none}
+
+.setup.panel{display:block}
+.setup .sources{margin:0;grid-template-columns:minmax(155px,2fr) minmax(0,3fr);gap:20px}
+.setup .settings .field-row{margin-top:24px}
+.setup [hidden],.new-practice .tag[hidden]{display:none!important}
+.setup #start{width:100%;margin-top:26px}
+.setup .sources label,.setup .field-row h2{font-size:16px}
+.new-practice .topic{display:block}
+.new-practice .topic h1{margin:0}
+.new-practice .quotation+.quotation{margin-top:12px}
+.new-practice .quote,.new-practice .option>span,.extra-sources,.mistake{overflow-wrap:anywhere}
+.new-practice .option>span:nth-child(2){white-space:pre-line}
+.new-practice mark,.mistake mark{background:transparent;color:var(--jade,#18685b);font-weight:700;text-decoration:underline;text-decoration-color:#af8032;text-underline-offset:.22em}
+.new-practice #choices:empty,.new-practice #quotes:empty{display:none}
+.short-form{display:flex;align-items:stretch;gap:12px;margin:6px 0}
+.short-form input{font:400 18px/1.5 var(--sans);min-width:0;flex:1 1 0;padding:12px 14px;border:1px solid #99b3ac;border-radius:9px;background:#fffefa;color:#173d38}
+.short-form input:focus{outline:2px solid #32776c;outline-offset:2px}
+.short-form button.solid{margin:0;min-height:48px;width:auto;flex:none;padding:10px 23px}
+#feedback.pending-meaning{background:#fbf5e6;border:1px solid #dbc89b;padding:16px;border-radius:10px;color:#574828}
+.new-practice .extra-sources{display:block;margin-top:12px;line-height:1.7}
+.new-practice .source{line-height:1.6}
+@media(max-width:600px){
+ .setup .sources{grid-template-columns:minmax(0,1fr);gap:18px}
+ .setup .sources select{font-size:16px;height:48px;padding-inline:11px 28px}
+ .setup .settings .field-row{margin-top:20px}
+ .setup #start{margin-top:24px}
+ .short-form{gap:8px}
+ .short-form button.solid{padding-inline:17px}
+ .new-practice .topic h1{font-size:20px;line-height:1.55}
+ .new-practice .source{display:block}
+}

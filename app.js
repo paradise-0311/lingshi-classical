@@ -44,8 +44,8 @@ const readingLessons = {
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=732f0d1f5f69';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {key} from './growth-store.js?v=d449ce7fe49b';
-import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=9256cb80211b';
+import {key} from './growth-store.js?v=a2a6c8f808d1';
+import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=90037748d9a3';
 const entryUI=window.czEntry;
 let opening=entryUI.opening,mergeOpening;
 let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
@@ -837,7 +837,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=eead2ea33e84')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=9eee6ae94226')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -850,12 +850,12 @@ let dailyAssets,inlineDaily=false;
 function warmDaily(){
   if(dailyAssets)return dailyAssets;
   const css=node('link');
-  css.rel='stylesheet';css.href='quiz.css?v=236a195783e8';css.media='print';
+  css.rel='stylesheet';css.href='quiz.css?v=54d31f2aabb6';css.media='print';
   const styles=new Promise(resolve=>{
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=eead2ea33e84')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=9eee6ae94226')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }
@@ -1116,7 +1116,7 @@ function dashboard(g, today) {
   paintToday(p,today,task,g.dailyRecords[today].count);
   const notes = [];
   if (task.volume !== p.volume || task.learningScope !== p.learningScope || task.dailyTarget !== p.dailyTarget) {
-    notes.push('今天仍练'+task.volume+' · '+(task.books.length===6?'中考复习':scopes[task.learningScope])+'，新设置从明天的任务开始生效。');
+    notes.push('新设置明天生效。');
   } else if (task.books.length > 1) {
     notes.push((task.books.length===6?'中考复习':'跨册复习')+' · '+task.books[0]+'至'+task.books.at(-1));
   }

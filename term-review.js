@@ -1,11 +1,11 @@
-import {seventh,inspectPaper} from './final-seven.js?v=977a53f7e7ae';
+import {seventh,inspectPaper} from './final-seven.js?v=f2ba1779ee64';
 export function inspectLegacy(code,raw){
   const pool=code==='七上'?undefined:termPool(code);
   if(pool===null)throw Error('bad_archive');
   return inspectPaper(raw,pool);
 }
 import {termPool} from './final-terms.js?v=958268ded6cb';
-import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=a63138821a66';
+import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=2f13afd4f96b';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
 const names = {mixed:'综合练习',real:'高频实词',particle:'易混虚词',poly:'一词多义',pair:'跨篇迁移'};
@@ -21,7 +21,7 @@ export function catalogue(bank, book, cumulative) {
   const focus = new Set(priority[book]), skip = new Set(excluded);
   const groups = {real:[],particle:[],poly:[],pair:[]}, senses = new Map();
   for (const q of bank.all.values()) {
-    if(q.transfer)continue;
+    if(q.transfer||q.extra)continue;
     if (skip.has(q.id) || !q.parts.every(p=>allowed.has(bank.works[p.work].book))) continue;
     if (q.form) groups.particle.push(q);
     else if (q.mode === 'meaning') {
@@ -118,14 +118,14 @@ export function validSession(saved,bank) {
 export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry,prepare}) {
   const param=new URLSearchParams(location.search).get('book');
   const choices=books.concat({code:'中考'});
-  const explicit=choices.find(b=>b.code===param);
+  const explicit=choices.find(b=>b.code===(param==='九下'?'中考':param));
   const initial=explicit || books.find(b=>b.volume===profile?.volume) || books[0];
   const locationKey=()=>window.czSlot.space+'final.scope.v2.'+(profile?.createdAt??'guest');
   let book=initial.code, cumulative=false, session, limited=false;
   const scopeKey=()=>cumulative&&book!=='九下'?'累计'+book:book==='九下'&&cumulative?'中考':book;
   function restoreScope(){
     if(explicit){
-      cumulative=book!=='七上'&&book!=='九下'&&book!=='中考'&&new URLSearchParams(location.search).get('scope')==='all';
+      cumulative=book==='九上'&&new URLSearchParams(location.search).get('scope')==='all';
       return;
     }
     let prev;
@@ -144,6 +144,14 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     }
   }
   restoreScope();
+  // Keep unfinished legacy scopes resumable without creating new sessions there.
+  function normalScope(){
+    if(book==='九下'){book='中考';cumulative=false}
+    else if(book!=='九上')cumulative=false;
+  }
+  function oldScope(){
+    return book==='九下'||(cumulative&&book!=='九上');
+  }
   function remember(){
     if(!profile&&window.czSlot.active)return;
     try{sessionStorage.setItem(locationKey(),scopeKey())}catch{}
@@ -164,8 +172,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
       message('尚未保存学习设置。请返回首页检查本机记录后再试。');
     }finally{preparing=false}
   }
-  function practice(){
-    const code=scopeKey();
+  function practice(code=scopeKey()){
     if(!engines.has(code)){
       const pool=code==='七上'?undefined:termPool(code);
       if(pool===null)throw Error('复习范围不存在');
@@ -206,7 +213,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
       try{sessionStorage.removeItem(key)}catch{limited=true}
       session=undefined;
     }
-    if(book==='九下'&&cumulative){book='中考';cumulative=false}
+    normalScope();
     remember();
     const scopeName=cumulative?'七上至'+book:book;
     const heading=book==='中考'?'中考复习':scopeName+' · 期末复习';
@@ -220,6 +227,15 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     head.append(el('h1',heading),switcher);
     practice().home(actions);
     actions.append(select);
+    const legacy=book==='中考'?'九下':['七下','八上','八下'].includes(book)?'累计'+book:'';
+    if(legacy){
+      const resume=practice(legacy).paused();
+      if(resume)actions.append(button(legacy==='九下'?'继续上次九下练习':'继续上次跨册练习',()=>{
+        book=legacy.replace(/^累计/,'');
+        cumulative=legacy.startsWith('累计');
+        remember();resume();
+      },'light term-resume'));
+    }
     box.append(head,actions);
     show(box);warn();
     function panel(title,content,back,origin){
@@ -248,9 +264,9 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
     function booksView(){
       const tabs=el('div',undefined,'term-books');
       tabs.setAttribute('role','group');tabs.setAttribute('aria-label','教材册次');
-      for(const {code} of choices){
-        const tab=button(code,()=>{
-          if(['七上','九下','中考'].includes(code))return choose(code,false);
+      for(const {code} of choices.filter(b=>b.code!=='九下')){
+        const tab=button(code==='中考'?'九下（中考）':code,()=>{
+          if(code!=='九上')return choose(code,false);
           const ranges=el('div',undefined,'term-scope');
           for(const value of [false,true]){
             const item=button(value?'七上至'+code:'仅本册',()=>choose(code,value),'term-range');
@@ -310,6 +326,8 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
         session.phase='paused';save();
       }
     }
+    if(!explicit&&oldScope()&&!directMenu&&practice().resume())return;
+    normalScope();
     remember();
     if(!directMenu&&practice().resume())return;
     menu();

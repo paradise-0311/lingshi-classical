@@ -1,8 +1,9 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
-import {begin, check, draw, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=a63138821a66';
-import {hashes} from './quiz-integrity.js?v=140';
+import {begin, check, draw, attachPractice, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=2f13afd4f96b';
+import {hashes as baseHashes} from './quiz-integrity.js?v=140';
 import {fetchMaterial} from './material-request.js?v=2cfa04038c7b';
 
+const hashes={...baseHashes,'practice-121':'3fbaab39b69030ce7ac7c06c57d4894ca5de2b82ed10200539194d3a1dd698b9'};
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
 export const volumeName = code => code[0] + '年级' + code[1] + '册';
@@ -23,7 +24,7 @@ export function allowedBooks(books, profile) {
   return books.slice(profile.learningScope === 'current_volume' ? i : 0, i + 1).map(b => b.code);
 }
 
-export const eligible = (bank, q, allowed) => !!q && bank.all.get(q.id) === q &&
+export const eligible = (bank, q, allowed) => !!q && !q.extra && bank.all.get(q.id) === q &&
   (q.form ? allowed.includes(q.focus) && (!q.reviewOnly || allowed.length > 1) :
     q.parts.every(p => allowed.includes(bank.works[p.work].book) && p.semantic && p.w.labels[p.sense]) &&
     originalLines(q).size === q.parts.length);
@@ -115,11 +116,12 @@ async function readVerified(name) {
 }
 export {read as checkedData};
 export async function loadBank() {
-  const names=['manifest','quiz','index','textbook-index','training'];
-  const [manifest, data, index, texts, training] = await Promise.all(names.map(read));
+  const names=['manifest','quiz','index','textbook-index','training','practice-121'];
+  const [manifest, data, index, texts, training, extra] = await Promise.all(names.map(read));
   check(manifest.schema === 2 && manifest.version === data.version &&
     manifest.lessonOrder === 'lesson-order.json');
   const bank = makeBank(data, index, texts, training);
+  attachPractice(bank,extra);
   for(const name of names)pendingMaterials.delete(name);
   bank.contentVersion=manifest.version;return {bank, index, texts, books: catalogue(texts.works)};
 }
@@ -335,9 +337,9 @@ export function validate(g, bank) {
 export function validateRound(record, progress, bank) {
   const snapshot = structuredClone(record), r = snapshot.round;
   if (r !== null) {
-    check(Array.isArray(r.queue) && r.queue.length <= 30);
+    check(Array.isArray(r.queue) && r.queue.length <= bank.all.size);
     for (const [i,{id}] of r.queue.entries()) {
-      if (!Object.hasOwn(progress,id) || (i >= r.answers.length && !r.review)) continue;
+      if (r.answers[i]===-1 || !Object.hasOwn(progress,id) || (i >= r.answers.length && !r.review)) continue;
       snapshot.wrong = snapshot.wrong.filter(v => v !== id);
       snapshot.mastered = snapshot.mastered.filter(v => v !== id);
       snapshot[i < r.answers.length && r.answers[i] === bank.all.get(id).answer ? 'mastered' : 'wrong'].push(id);

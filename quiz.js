@@ -1,9 +1,10 @@
+import {imprint,resultSheet,originalLinks} from './practice-result.js?v=b1574080e460';
 import {ensureTask,recordAttempt,warmRecommendations} from './recommendation.js?v=4db6959f3e7e';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
 import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=842cbba34cc0';
 import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=697ac2c16129';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, practiceCandidates, mixedDraw, lessonLevel, practiceItem, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f91f5f651ca6';
+import {answer, begin, practiceCandidates, mixedDraw, lessonLevel, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f91f5f651ca6';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 import {studyData,lessonName,within} from './study-data.js?v=b7695c2d0783';
@@ -185,12 +186,6 @@ function retryToday(picks) {
   begin(review,picks,true);
   dailyRound = review.round;
   question(false,true);
-}
-function imprint(clear,corrected=false){
-  const stamp=el('div',undefined,corrected?'imprint corrected':'imprint');
-  stamp.setAttribute('aria-hidden','true');
-  stamp.append(el('span',corrected?'精益求精':clear?'一气呵成':'温故知新','seal'),el('span',undefined,'ink-flecks'));
-  return stamp;
 }
 function dailyScore(t,missed) {
   const top = el('div',undefined,'daily-finish');
@@ -905,7 +900,11 @@ function shortField(q,choices,respond){
 }
 function extraMistake(q,item){
   const x=q.extra;
-  const answer=el('h2');answer.append(marked(x.reference||x.choices[q.answer]));
+  const answer=el('h2');
+  if(x.kind==='error')answer.append(el('span','误注','incorrect-gloss'));
+  const value=el('span');
+  value.append(marked(x.reference||x.choices[q.answer]));
+  answer.append(value);
   item.append(answer);
   for(const [src,text] of x.quotes){
     const p=el('p',undefined,'line-text');p.append(marked(text));
@@ -1036,7 +1035,12 @@ function mistakeWord(q){
 }
 function mistake(q,showWord) {
   const item=el('article',undefined,'mistake');
-  if(q.extra)return extraMistake(q,item);
+  if(q.extra){
+    if(q.extra.kind!=='short'&&q.extra.kind!=='sense') {
+      const prompt=el('p',undefined,'result-prompt');prompt.append(marked(q.extra.ask));item.append(prompt);
+    }
+    return extraMistake(q,item);
+  }
   const head=el('h2');
   if(showWord)head.append(el('b',mistakeWord(q)));
   const compare=q.mode!=='single';
@@ -1074,43 +1078,20 @@ async function finish(){
   window.czStudy?.(r.review?'review_result':'practice_result',{mode:r.review?'review':'practice'});
   practiceResult(r,missed);
 }
+function practicePaper(r,missed,options){
+  const items=missed.map(question=>{
+    const part=question.parts[question.form==='groups'?question.answer*2:0];
+    const text=part.display||part.text;
+    const excerpt=question.extra?.kind==='error'?text.split('　')[0]:text;
+    return {question,word:mistakeWord(question),excerpt};
+  });
+  const pending=!!(r.pending||r.answers?.includes(-1));
+  return {...resultSheet({review:r.review,pending,items,render:mistake,...options}),pending};
+}
 function practiceResult(r,missed){
-  const clear=!missed.length,pending=r.pending||r.answers?.includes(-1),corrected=clear&&r.review&&!pending;
-  const report=el('section',undefined,'term-result seven-result landing practice-result');
-  const sheet=el('div',undefined,'endpaper '+(clear?'scroll':'paired'));
-  const art=el('div',undefined,'title-art'), body=el('div',undefined,'end-body');
-  art.append(el('h1',corrected?'错题已订正':clear&&!pending?'本轮全对':r.review?'重练完成':'本轮练习完成'),imprint(clear&&!pending,corrected));
-  const actions=el('div',undefined,'finish-actions'),row=el('div',undefined,'finish-line');
+  const clear=!missed.length;
+  const {report,row,links,pending}=practicePaper(r,missed);
   if(!clear){
-    const list=el('div',undefined,'mistakes compare'), active=el('div');
-    const words=missed.map(mistakeWord), tabs=[];
-    const simple=words.length<=3&&new Set(words).size===words.length&&words.every(w=>w.length<=2);
-    const showOne=i=>{
-      tabs.forEach((b,j)=>b.setAttribute('aria-pressed',String(i===j)));
-      active.replaceChildren(mistake(missed[i],words.length===1));
-    };
-    active.setAttribute('aria-live','polite');
-    if(words.length>1){
-      const switches=el('div',undefined,'word-switch');
-      if(simple){
-        words.forEach((word,i)=>{
-          const b=button('',()=>showOne(i),'word-toggle');
-          b.append(el('b',word));tabs.push(b);switches.append(b);
-        });
-      }else{
-        const select=el('select',undefined,'choose-word');
-        select.setAttribute('aria-label','选择本轮错题');
-        words.forEach((word,i)=>{
-          const q=missed[i],part=q.parts[q.form==='groups'?q.answer*2:0];
-          const excerpt=(part.display||part.text).slice(0,20);
-          select.add(new Option((i+1)+'　'+word+' · '+excerpt,i));
-        });
-        select.onchange=()=>showOne(select.selectedIndex);
-        switches.append(select);
-      }
-      list.append(switches);
-    }
-    showOne(0);list.append(active);body.append(list);
     row.append(button('重练错题',()=>launch(missed,true)));
   }else if(!r.review){
     row.append(button('再练一轮',()=>{
@@ -1123,13 +1104,11 @@ function practiceResult(r,missed){
   }
   const standalone=view==='review'&&r.review;
   row.append(button(standalone?'返回学习首页':'返回练习设置',standalone?home:settings,row.childElementCount?'light':'solid'));
-  const links=el('div',undefined,'result-links');
   links.append(button('学习记录',historyPage,'link'));
   if(window.czSlot.active)links.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
   if(!memory&&!store.issue)entry(links,{kind:r.review?'review':'practice',standalone,
     created:store.data.profile.createdAt,rev:store.data.revision,ids:r.queue.filter((q,i)=>r.answers?.[i]!==-1).map(q=>q.id),pending:!!pending},clear?null:row.firstChild);
-  actions.append(row,links);
-  body.append(actions);sheet.append(art,body);report.append(sheet);show(report);
+  show(report);
 }
 
 let initializing=false;
@@ -1285,10 +1264,11 @@ function presentPractice(q,order,chosen,choices,respond){
 let readerLoad;
 const tabRounds=new Map();
 let writingLesson=Promise.resolve();
-function validLessonRound(r,pool){
-  if(!r||r.review!==false||!Array.isArray(r.answers)||!Array.isArray(r.queue)||
-     r.queue.length!==10||!Number.isInteger(r.index)||r.index<0||r.index>10||
-     r.answers.length<r.index||r.answers.length>Math.min(r.index+1,10))return false;
+function validLessonRound(r,pool,review=false){
+  if(!r||r.review!==review||!Array.isArray(r.answers)||!Array.isArray(r.queue)||
+     (review?r.queue.length<1||r.queue.length>10:r.queue.length!==10)||
+     !Number.isInteger(r.index)||r.index<0||r.index>r.queue.length||
+     r.answers.length<r.index||r.answers.length>Math.min(r.index+1,r.queue.length))return false;
   const ids=new Set();
   return r.queue.every((row,i)=>{
     const q=pool.find(q=>q.id===row?.id);
@@ -1338,15 +1318,8 @@ export function readingAnchor(lesson,work,q){
     }
   }
 }
-function compactLessonResult(q) {
-  const key=practiceItem(q).word;
-  if(q.form==='match')return key+' · '+q.parts[0].semantic;
-  if(q.extra&&['error','usage','poly','infer'].includes(q.extra.kind)){
-    return q.w.term+' · '+q.extra.why.split(/[。！？]/)[0];
-  }
-  if(!q.extra&&q.parts.length===2)return key+' · '+q.parts.map(p=>p.semantic).join('／');
-  const text=q.extra?.reference||q.choiceLabels[q.answer];
-  return key+' · '+String(text).replace(/[\[\]]/g,'');
+function lessonMisses(round,bank){
+  return round.queue.map(({id})=>bank.all.get(id)).filter((q,i)=>round.answers[i]!==-1&&round.answers[i]!==q.answer);
 }
 function freshReader(){
   try{
@@ -1367,7 +1340,7 @@ async function readerData(lesson){
   return readerLoad;
 }
 export function warmLesson(lesson){return readerData(lesson)}
-export async function openLessonRound({lesson,body,dialog,active,hint,locate,close,restart,again,resumed,showError}){
+export async function openLessonRound({lesson,body,dialog,active,hint,locate,close,restart,again,resumed,showError,whenAnnotated}){
   const data=await readerData(lesson);
   await writingLesson.catch(()=>{});
   if(!active())return;
@@ -1391,23 +1364,29 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
   const prior=saved?session.data.lessonRounds?.[k]:tabRounds.get(tabKey)||readTab();
   const old=validLessonRound(prior,pool)?prior:null;
   const progress=session.data?.questionProgress||{};
-  let r=old,locked=false;
+  // Retain the complete ten-item draw for level selection, history and resume.
+  // A correction pass contains only mistakes from that draw, never a paused practice queue.
+  const correction=old?.index===10&&validLessonRound(old.correction,lessonMisses(old,bank),true)?old.correction:null;
+  let source=old,r=correction||old,locked=false;
+  let selected=resumed?body.dataset.lessonMistake:'';
   const checks=()=>active()&&slot.current();
   const writable=()=>{if(!slot.current()||session.changed())throw Error('stale')};
   async function persist(round,updated){
     writable();
+    const snapshot=round.review?{...source,correction:round}:round;
     if(saved){
       const g=updated||structuredClone(session.data);
-      g.lessonRounds={...g.lessonRounds,[k]:round};
-      if(!updated&&round.index===0&&round.answers.length===0)
+      g.lessonRounds={...g.lessonRounds,[k]:snapshot};
+      if(!round.review&&!updated&&round.index===0&&round.answers.length===0)
         g.practiceLast={...g.practiceLast,[k]:round.queue.map(x=>x.id)};
       await session.save(g);
     }else{
-      tabRounds.set(tabKey,round);
-      try{sessionStorage.setItem(tabKey,JSON.stringify(round))}catch{}
+      tabRounds.set(tabKey,snapshot);
+      try{sessionStorage.setItem(tabKey,JSON.stringify(snapshot))}catch{}
     }
+    if(!round.review)source=round;
     r=round;
-    hint(r.index===10?0:r.index+1);
+    hint(r.index===r.queue.length?0:r.index+1,r.review);
   }
   const storageFailure=()=>showError('进度已变化或未能保存，请重新读取练习。',()=>location.reload());
   async function commit(fn){
@@ -1420,7 +1399,7 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
     }catch{storageFailure()}
     finally{locked=false}
   }
-  if(restart||!old||(old.index===10&&!resumed)){
+  if(restart||!r||(r.index===r.queue.length&&!resumed)){
     const previous=(saved&&session.data.practiceLast?.[k])||old?.queue.map(x=>x.id)||[];
     const picks=mixedDraw(pool,10,{single:true,lesson:lessonLevel(old,bank),progress,
       previous:Array.isArray(previous)?previous:[]});
@@ -1436,33 +1415,42 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
   function render(){
     const {queue,index:i,answers}=r;
     const done=i===queue.length, graded=answers.length>i;
-    hint(done?0:i+1);
+    hint(done?0:i+1,r.review);
     body.replaceChildren();
     body.classList.toggle('just-graded',graded);
     const counter=$('#drill-count');
     counter.textContent=done?'':(i+1)+' / '+queue.length;
     const actions=el('div',undefined,'drill-actions');
-    const pin=(where,q)=>{
-      if(!lesson.spans)return;
-      const at=readingAnchor(lesson,work,q);
-      if(at)where.append(button('回原句',()=>{if(!locked)locate(at)},'drill-link'));
+    const onSource=refresh=>{
+      refresh();
+      if(!lesson.spans)whenAnnotated?.(()=>{if(checks())refresh()});
     };
     if(done){
-      const all=queue.every(({id},j)=>bank.all.get(id).answer===answers[j]);
-      const art=el('div',undefined,'lesson-finish');
-      art.append(el('h3',all?'本篇全对':'本篇练习完成'),el('span',all?'一气呵成':'温故知新','lesson-seal'));
-      body.append(art);
-      queue.forEach(({id},j)=>{
-        const q=bank.all.get(id),ok=q.answer===answers[j],pending=answers[j]===-1;
-        const row=el('div',undefined,'drill-row');
-        row.append(el('small',pending?'未判定':ok?'正确':'错误',ok?'':'missed'),
-          el('span',compactLessonResult(q)));
-        pin(row,q);
-        body.append(row);
+      const missed=lessonMisses(r,bank);
+      const locations=el('div',undefined,'original-slot');
+      const rows=()=>source.queue.map(({id})=>{
+        const q=bank.all.get(id),at=readingAnchor(lesson,work,q);
+        const excerpt=(q.extra?.quotes.find(([src])=>src===work)?.[1]||q.parts.find(p=>p.work===work)?.text||'').replace(/[\[\]]/g,'').split(/\s/)[0];
+        return {id,at,label:mistakeWord(q)+(excerpt?' · '+excerpt.slice(0,22):'')};
       });
-      actions.append(button('再练一轮',again,'drill-link'),button('返回课文',close,'try-lesson'));
-      if(slot.active)actions.append(button('我的成绩',()=>location.assign('./rank.html'),'drill-link'));
-      body.append(actions);
+      let originals=[];
+      const updateLinks=()=>originalLinks(locations,originals,selected,item=>{if(checks()&&!locked)locate(item.at)});
+      const {report,row,links}=practicePaper(r,missed,{lesson:true,selected,changed:q=>{
+        selected=body.dataset.lessonMistake=q.id;
+        if(originals.length)updateLinks();
+      }});
+      if(!missed.length)selected="";
+      onSource(()=>{originals=rows();updateLinks()});
+      const retry=()=>commit(async()=>{
+        if(!report.isConnected)return;
+        const s=fresh(bank.version);begin(s,missed,true);
+        await persist(s.round);
+      });
+      row.append(missed.length?button('重练错题',retry):button('再练一轮',again),button('返回课文',close,'light'));
+      links.append(locations);
+      if(missed.length)links.append(button('再练一轮',again,'link'));
+      if(slot.active)links.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
+      body.append(report);
     }else{
       const {id,order}=queue[i],q=bank.all.get(id);
       const paper=el('div',undefined,'paper'),tag=el('span',undefined,'tag');
@@ -1481,11 +1469,14 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
         quiz.round=nextRound;
         answer(quiz,q,value);
         quiz.round=paused;
-        if(g&&value!==-1)await recordAttempt(g,id,value===q.answer,new Date(),bank);
+        if(g&&value!==-1)await recordAttempt(g,id,value===q.answer,new Date(),bank,r.review);
         await persist(nextRound,g);
         if(!session.temporary&&value!==-1)window.czScore?.bank(q,value,'practice');
-        if(i===0)window.czStudy?.('lesson_first');
-        if(i+1===queue.length)window.czStudy?.('lesson_complete');
+        if(i===0&&!r.review)window.czStudy?.('lesson_first');
+        if(i+1===queue.length){
+          if(r.review)window.czStudy?.('review_result',{mode:'review'});
+          else window.czStudy?.('lesson_complete');
+        }
       });
       presentPractice(q,order,answers[i],choices,respond);
       for(const src of quotes.querySelectorAll('.source')){
@@ -1498,7 +1489,11 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
       choices.classList.add('drill-options');
       notes.classList.add('drill-feedback');
       if(graded){
-        pin(actions,q);
+        onSource(()=>{
+          actions.querySelector('.drill-link')?.remove();
+          const at=readingAnchor(lesson,work,q);
+          if(at)actions.prepend(button('回原句',()=>{if(!locked)locate(at)},'drill-link'));
+        });
         actions.append(button(i+1===queue.length?'查看结果':'下一题',()=>commit(async()=>{
           if(choices.isConnected&&r.index===i)await persist({...r,index:i+1});
         }),'try-lesson'));

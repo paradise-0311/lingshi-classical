@@ -829,7 +829,7 @@ let volatileUI;
 async function memoryPractice(view) {
   const home = document.querySelector('main');
   if (!volatileUI) {
-    const quiz=await deadline(import('./quiz.js?v=db10748a9c64'));
+    const quiz=await deadline(import('./quiz.js?v=1744e9299673'));
     const response = await deadline(fetch('quiz.html',{mode:'same-origin',redirect:'error'}));
     check(response.ok);
     const doc = new DOMParser().parseFromString(await deadline(response.text()),'text/html');
@@ -862,12 +862,12 @@ let dailyAssets,inlineDaily=false;
 function warmDaily(){
   if(dailyAssets)return dailyAssets;
   const css=node('link');
-  css.rel='stylesheet';css.href='quiz.css?v=54d31f2aabb6';css.media='print';
+  css.rel='stylesheet';css.href='quiz.css?v=bf1f9a071344';css.media='print';
   const styles=new Promise(resolve=>{
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=db10748a9c64')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=1744e9299673')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }

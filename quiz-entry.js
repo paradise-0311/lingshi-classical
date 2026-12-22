@@ -46,12 +46,12 @@
   const full=()=>{
     const tag=document.createElement('script');
     tag.id='quiz-entry';tag.type='module';
-    tag.src='./quiz.bundle.js?v=95ef294ffe4c';
+    tag.src='./quiz.bundle.js?v=f1b2051effa1';
     document.head.append(tag);
   };
   if(!final&&!firstVisit()){
     const link=document.createElement('link');
-    link.rel='modulepreload';link.href='./quiz.bundle.js?v=95ef294ffe4c';
+    link.rel='modulepreload';link.href='./quiz.bundle.js?v=f1b2051effa1';
     document.head.append(link);
   }
   document.addEventListener('DOMContentLoaded',()=>{

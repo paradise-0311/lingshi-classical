@@ -1126,6 +1126,9 @@ main.frame:has(.final-route,.final-picker){padding-top:clamp(16px,5.6vh,60px)}
 .daily-finish .imprint {position:absolute;right:var(--inset);top:50%;transform:translateY(-50%);margin:0;font-size:17px}
 .daily-score div {flex-direction:row;align-items:baseline;gap:8px}
 .practice-result .mistake {padding:16px 0}
+.practice-result .mistake .result-prompt {font:16px/1.55 var(--sans);color:var(--shade);padding-bottom:6px}
+.practice-result .incorrect-gloss {color:#953c20;white-space:nowrap}
+.practice-result .mistake h2:has(.incorrect-gloss) {column-gap:10px}
 .practice-result .mistakes {min-width:0}
 .practice-result .mistake mark {white-space:nowrap}
 .practice-result .word-toggle b {font-size:24px}
@@ -1352,7 +1355,7 @@ main.frame:has(.final-route,.final-picker){padding-top:clamp(16px,5.6vh,60px)}
 .short-form{display:flex;align-items:stretch;gap:12px;margin:6px 0}
 .short-form input{font:400 18px/1.5 var(--sans);min-width:0;flex:1 1 0;padding:12px 14px;border:1px solid #99b3ac;border-radius:9px;background:#fffefa;color:#173d38}
 .short-form input:focus{outline:2px solid #32776c;outline-offset:2px}
-.short-form button.solid{margin:0;min-height:48px;width:auto;flex:none;padding:10px 23px}
+.short-form button.solid{margin:0;min-height:48px;width:auto;flex:none;padding:10px 23px;display:inline-flex;align-items:center;justify-content:center;text-align:center;letter-spacing:0}
 #feedback.pending-meaning{background:#fbf5e6;border:1px solid #dbc89b;padding:16px;border-radius:10px;color:#574828}
 .new-practice .extra-sources{display:block;margin-top:12px;line-height:1.7}
 .new-practice .source{line-height:1.6}

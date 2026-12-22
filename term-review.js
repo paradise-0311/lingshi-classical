@@ -1,4 +1,4 @@
-import {seventh,inspectPaper} from './final-seven.js?v=ddc2e07f2598';
+import {seventh,inspectPaper} from './final-seven.js?v=b88b2fa7c757';
 export function inspectLegacy(code,raw){
   const pool=code==='七上'?undefined:termPool(code);
   if(pool===null)throw Error('bad_archive');
@@ -115,7 +115,8 @@ export function validSession(saved,bank) {
   return {book,cumulative,topic,labels,record:clean,phase,retry};
 }
 
-export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry,prepare}) {
+export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry,prepare,
+  poolFor=code=>code==='七上'?undefined:termPool(code)}) {
   const param=new URLSearchParams(location.search).get('book');
   const choices=books.concat({code:'中考'});
   const explicit=choices.find(b=>b.code===(param==='九下'?'中考':param));
@@ -174,7 +175,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
   }
   function practice(code=scopeKey()){
     if(!engines.has(code)){
-      const pool=code==='七上'?undefined:termPool(code);
+      const pool=poolFor(code);
       if(pool===null)throw Error('复习范围不存在');
       engines.set(code,seventh({profile,el,button,show,message,back:menu,pool,finishEntry,
         prepare:(...args)=>firstStart(code,...args)}));

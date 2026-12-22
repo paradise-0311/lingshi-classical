@@ -13,7 +13,7 @@
   const sources=['guide','class','video'];
   const modes=['daily','practice','review'];
   const kinds=['single','meaning','sense','match','odd','groups','usage'];
-  const files=['manifest','quiz','index','textbook-index','training','lesson-order','detail','lesson'];
+  const files=['manifest','quiz','index','textbook-index','training','practice-121','final','lesson-order','detail','lesson'];
   const failures=['http','network','timeout','integrity','crypto','parse'];
   const labels=new Set(['startup_error','startup_retry','startup_recovered','startup_failed','original_ready','reader_error','material_retry','material_recovered','final_click','final_open','final_start','final_first','final_complete','final_retry','setup_view','book_selected','setup_saved','home_ready','search','word_open',
     'followup_wait','followup_retry','followup_resolved',

@@ -89,6 +89,38 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     }catch{return true}
   }
   const current=()=>r.blocks[r.i];
+  // The entry contains the exact block plan and option counts for every set.
+  // Keep one round throughout. Only fill missing question text in place.
+  function defer(action){
+    if(!pool.more || pool.more.ready)return false;
+    const panel=el('div',undefined,'notice');
+    const status=el('p','正在读取后续题目…');
+    status.setAttribute('role','status');
+    const retry=button('重新加载',()=>wait(true),'outline');
+    const links=el('div');
+    links.append(button('返回复习菜单',back,'link'));
+    panel.append(status,retry,links);
+    show(panel);message(issue);
+    let attempt=0;
+    function wait(manual){
+      const token=++attempt;
+      retry.hidden=true;
+      status.textContent='正在读取后续题目…';
+      const current=()=>token===attempt && panel.isConnected && window.czSlot.current();
+      const slow=setTimeout(()=>{
+        if(current()){status.textContent='后续题目加载较慢。';retry.hidden=false}
+      },5000);
+      pool.more.load(manual).then(ok=>{
+        clearTimeout(slow);
+        if(!current())return;
+        if(ok)return action();
+        status.textContent='后续题目加载失败，请重试。';
+        retry.hidden=false;
+      });
+    }
+    wait(false);
+    return true;
+  }
   const leave=()=>{data.last=data.active;data.active='';save();back()};
   const missed=(run=r)=>run.blocks.flatMap(b=>b.ids.filter((id,i)=>lookup.get(id).translate?b.answers[i]===false:b.answers[i]!==0));
   // A separate slot keeps the completed sets intact. Review only previously missed words.
@@ -99,6 +131,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     });
   }
   function start(type,n,again){
+    if((type!=='mixed'||again)&&defer(()=>start(type,n,again)))return;
     if(window.czSlot.active&&!profile)return prepare(type,n,again);
     if(window.czSlot.active&&(!area||!window.czSlot.current()))return message(issue||'请刷新后继续练习。');
     const slot=ident(type,n);
@@ -397,6 +430,8 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     box.append(tail);
   }
   function draw(justAnswered=false){
+    if((r.done||r.type!=='mixed'||r.retry||!lookup.get(current().ids[0]).ask)
+        &&defer(()=>draw(justAnswered)))return;
     if(r.done)return finish();
     const b=current(),p=texts.get(b.passage),q=lookup.get(b.ids[b.step]);
     if(p&&!b.opened){
@@ -500,6 +535,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     return {type:'mixed',n:0,complete:true,label:'再练一轮'};
   }
   function home(actions){
+    pool.more?.load();
     const step=nextStep(),{type,n,again,complete,label}=step;
     const mixed=type==='mixed';
     const title=el('h2',undefined,'route-heading');
@@ -558,6 +594,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
   return {menu,start,notice:()=>issue,home,paused,resume(){
     r=data.runs[data.active];
     if(!r)return false;
+    pool.more?.load();
     draw();return true;
   }};
 }

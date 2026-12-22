@@ -1,6 +1,6 @@
 // Start one download while the rest of the homepage streams in. Any caller
 // joins the same pair of attempts. A slow first response can still win.
-const src='./home.bundle.js?v=50cddf3c7fff';
+const src='./home.bundle.js?v=489828d2b849';
 let request, serial=0, leaving=false, cached;
 window.addEventListener('pagehide',()=>{leaving=true});
 window.addEventListener('pageshow',()=>{leaving=false});

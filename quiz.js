@@ -1,10 +1,10 @@
-import {balance,realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=c86263861156';
+import {realTarget} from './mix.js?v=873e4b89bd79';
+import {ensureTask,recordAttempt} from './recommendation.js?v=7232251878ee';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, learned, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=9256cb80211b';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=d449ce7fe49b';
+import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=90037748d9a3';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=a2a6c8f808d1';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, candidates, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=a63138821a66';
+import {answer, begin, practiceCandidates, mixedDraw, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=2f13afd4f96b';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 const embedded=!!document.querySelector('#home');
@@ -13,7 +13,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=299f4ecb4228');
+  const {createReview} = await import('./term-review.js?v=7cf62e8b2637');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     prepare:async code=>{
       // Wait for a real start, not just a visit to the book menu.
@@ -34,31 +34,17 @@ async function openFinals(back) {
   finals.open(back?.code);
 }
 let home = () => location.assign('./');
-if(!embedded)document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+if(!embedded)document.title = (view === 'final' ? '期末专项复习' : daily ? '今日学习' : '自主练习') + ' · ' + homeTitle;
 const $ = selector => document.querySelector(selector);
 let stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
 let pendingFirst;
-let selectedForm='';
-function practicePool(f,cumulative,form){
-  const range=allowedBooks(books,store.data.profile), limit=learned(bank,store.data.profile);
-  return candidates(bank,f).filter(q=>{
-    if(q.form&&(!limit.includes(q.focus)||(f.mode==='usage'&&form&&q.form!==form)))return false;
-    return !cumulative||q.parts.every(p=>range.includes(bank.works[p.work].book));
-  });
-}
-function practiceBatch(f,cumulative,form,previous=[]){
-  const pool=practicePool(f,cumulative,form);
-  const fresh=pool.filter(q=>!previous.includes(q.id));
-  let list=draw(fresh,f.count);
-  if(list.length<f.count)list=draw(pool,f.count);
-  if(f.mode==='single'&&f.kind==='混合'){
-    const volume=f.work!==''?bank.works[Number(f.work)].book:f.book||allowedBooks(books,store.data.profile).at(-1);
-    list=balance(list,pool,realTarget(volume,list.length),{
-      rank:q=>previous.includes(q.id)?18:0
-    });
-  }
-  return list;
+function practiceBatch(f,cumulative,previous=[]){
+  const range=allowedBooks(books,store.data.profile);
+  const pool=practiceCandidates(bank,f).filter(q=>!cumulative||f.work!==''||
+    (q.extra?range.includes(q.focus):q.parts.every(p=>range.includes(bank.works[p.work].book))));
+  const volume=f.book||range.at(-1);
+  return mixedDraw(pool,f.work===''?f.count:null,realTarget(volume,f.count),previous);
 }
 function recordExit(via){
   if(pendingFirst && pendingFirst.box.isConnected && !busy)
@@ -89,7 +75,7 @@ function show(...children) {
   const hadSettings = !!stage.querySelector('#start, .report, .practice-result');
   stage.replaceChildren(...children);
   const records = !!stage.querySelector('.history');
-  document.title = (records ? '学习记录' : view === 'final' ? '期末专项复习' : daily ? '今日学习' : '专项自测') + ' · ' + homeTitle;
+  document.title = (records ? '学习记录' : view === 'final' ? '期末专项复习' : daily ? '今日学习' : '自主练习') + ' · ' + homeTitle;
   const back = $('.bar .return');
   if (back && !store?.memoryOnly) {
     const fromSetup = records && (hadSettings || view !== 'history');
@@ -176,7 +162,7 @@ function storageMode() {
   return store.memoryOnly?'memory':store.temporary?'temporary':'local';
 }
 function clearRecord() {
-  confirmAction('清除自测统计','将清除本版自测统计、错题和练习轮次。每日进度、成长记录和升级前的原始数据仍保留。', async () => {
+  confirmAction('清除练习统计','将清除本版练习统计、错题和练习轮次。每日进度、成长记录和升级前的原始数据仍保留。', async () => {
     state = fresh(bank.version);
     if (await save()) settings();
   });
@@ -319,7 +305,7 @@ async function loadRecord(info = '') {
     if((kind==='practice'||kind==='review')&&!state.round&&Array.isArray(ids)&&ids.length&&
         ids.every(id=>bank.all.has(id)&&state.wrong.concat(state.mastered).includes(id))){
       const missed=ids.filter(id=>state.wrong.includes(id)).map(id=>bank.all.get(id));
-      return practiceResult({review:kind==='review',queue:ids.map(id=>({id}))},missed);
+      return practiceResult({review:kind==='review',pending:!!back.pending,queue:ids.map(id=>({id}))},missed);
     }
     return location.replace(window.czSlot.active?'./quiz.html?view=history':'./');
   }
@@ -331,7 +317,7 @@ async function loadRecord(info = '') {
   if (state.round) {
     if (view === 'review' && !state.round.review) {
       const box = el('section',undefined,'panel report');
-      box.append(el('h1','还有未完成的专项自测'),button('继续原练习',()=>question()));
+      box.append(el('h1','还有未完成的自主练习'),button('继续原练习',()=>question()));
       if (reviewPicks().length) box.append(button('结束原练习，开始重练',() => {
         state.round = null;
         launch(reviewPicks(),true);
@@ -344,7 +330,7 @@ async function loadRecord(info = '') {
   if (view === 'review') {
     const picks = reviewPicks();
     if (picks.length) return launch(picks,true);
-    message('暂无待重练的题目，可以先做专项自测。');
+    message('暂无待重练的题目，可以先做自主练习。');
   }
   settings();
 }
@@ -364,7 +350,7 @@ async function launch(picks, review = false) {
   }
   if(!review){
     if($('#grade'))store.data.practiceScope=$('#grade').value==='cumulative'?'cumulative':'custom';
-    store.data.practiceForm=selectedForm;
+    store.data.practiceForm='';
   }
   begin(state, picks, review);
   if (await save()) question(false,true);
@@ -373,106 +359,45 @@ async function launch(picks, review = false) {
 function settings() {
   template('settings');
   window.czStudy?.('practice_open',{mode:'practice',store:storageMode()});
-  const f = state.settings;
-  const range = allowedBooks(books,store.data.profile);
-  const selection = store.data.practiceScope;
-  const limit = learned(bank,store.data.profile);
-  const onlyVirtual = () => f.mode === 'usage' || (f.mode === 'single' && f.kind === '虚词');
-  let form = ['match','odd','groups'].includes(store.data.practiceForm)?store.data.practiceForm:'';
-  const follow = selection === 'profile' || (!selection && !f.book && !f.work);
-  let cumulative = range.length > 1 && (selection === 'cumulative' || follow);
-  if (follow) {
-    f.book = cumulative ? '' : range[0];
-    f.work = '';
-  }
-  const bookSelect = $('#grade'), workSelect = $('#work');
-  if (range.length > 1) bookSelect.add(new Option('跨册 · 至'+range.at(-1),'cumulative'));
-  for (const {code} of books) bookSelect.add(new Option(grade(code), code));
-  bookSelect.value = cumulative ? 'cumulative' : f.book;
-  function workList() {
-    for (const opt of bookSelect.options) {
-      opt.disabled = onlyVirtual() && opt.value !== 'cumulative' && opt.value !== '' && !limit.includes(opt.value);
-    }
-    if (onlyVirtual() && f.book && !limit.includes(f.book)) {
-      f.book = bookSelect.value = limit.at(-1);
-      f.work = '';
-    }
-    bookSelect.options[0].textContent = onlyVirtual() ? '全部已学册次' : '全部册次';
-    workSelect.replaceChildren(new Option('全部课文', ''));
-    bank.works.forEach((w, i) => {
-      if (onlyVirtual() && !limit.includes(w.book)) return;
-      if (cumulative ? range.includes(w.book) : !f.book || w.book === f.book) workSelect.add(new Option(title(w.title), i));
+  const f=state.settings,range=allowedBooks(books,store.data.profile);
+  const selection=store.data.practiceScope;
+  const follow=selection==='profile'||(!selection&&!f.book&&!f.work);
+  let cumulative=range.length>1&&(selection==='cumulative'||follow);
+  if(follow){f.book=cumulative?'':range[0];f.work=''}
+  f.mode='mixed';f.kind='混合';
+  const bookSelect=$('#grade'),workSelect=$('#work'),start=$('#start'),amount=$('#amount');
+  if(range.length>1)bookSelect.add(new Option('跨册 · 至'+range.at(-1),'cumulative'));
+  for(const {code} of books)bookSelect.add(new Option(grade(code),code));
+  bookSelect.value=cumulative?'cumulative':f.book;
+  function workList(){
+    workSelect.replaceChildren(new Option('全部课文',''));
+    bank.works.forEach((w,i)=>{
+      if(cumulative?range.includes(w.book):!f.book||w.book===f.book)workSelect.add(new Option(title(w.title),i));
     });
-    workSelect.value = f.work;
-    if (workSelect.selectedIndex < 0) workSelect.value = f.work = '';
+    workSelect.value=f.work;
+    if(workSelect.selectedIndex<0)workSelect.value=f.work='';
   }
-  workList();
-  bookSelect.onchange = () => { cumulative = bookSelect.value === 'cumulative'; f.book = cumulative ? '' : bookSelect.value; f.work = ''; workList(); update(); };
-  workSelect.onchange = () => { f.work = workSelect.value; update(); };
-  $('#history').onclick = historyPage;
-  const modeButtons = stage.querySelectorAll('[data-mode]');
-  const kinds = stage.querySelectorAll('#kind button');
-  const formats = stage.querySelectorAll('#formats button');
-  for (const b of formats) b.onclick = () => { form = b.dataset.form; update(); };
-  const sizes = stage.querySelectorAll('#amount button');
-  for (const b of modeButtons) b.onclick = () => { f.mode = b.dataset.mode; update(); };
-  for (const b of kinds) b.onclick = () => { f.kind = b.textContent; update(); };
-  let batch, planned;
-  for (const b of sizes) b.onclick = () => { f.count = Number(b.dataset.size); displayCount(); };
-  $('#start').onclick = () => {
-    selectedForm=form;
-    launch(planned);
+  bookSelect.onchange=()=>{
+    cumulative=bookSelect.value==='cumulative';
+    f.book=cumulative?'':bookSelect.value;
+    f.work='';workList();update();
   };
-  $('#review').onclick = () => launch(reviewPicks(), true);
-  function update() {
-    for (const b of modeButtons) b.setAttribute('aria-pressed', b.dataset.mode === f.mode);
-    for (const b of kinds) b.setAttribute('aria-pressed', b.textContent === f.kind);
-    $('#kind').hidden = f.mode !== 'single';
-    const cross = f.mode === 'meaning';
-    workSelect.disabled = cross;
-    workSelect.parentElement.hidden = cross;
-    $('.sources').classList.toggle('cross', cross);
-    $('#formats').hidden = f.mode !== 'usage';
-    for (const b of formats) b.setAttribute('aria-pressed', b.dataset.form === form);
-    workList();
-    const pool=practicePool(f,cumulative,form);
-    batch = draw(pool, 30);
-    displayCount();
+  workSelect.onchange=()=>{f.work=workSelect.value;update()};
+  $('#history').onclick=historyPage;
+  const sizes=amount.querySelectorAll('button');
+  for(const b of sizes)b.onclick=()=>{f.count=Number(b.dataset.size);update()};
+  let planned;
+  start.onclick=()=>launch(planned);
+  function update(){
+    const one=f.work!=='';
+    amount.parentElement.hidden=one;
+    amount.hidden=one;
+    for(const b of sizes)b.setAttribute('aria-pressed',String(Number(b.dataset.size)===f.count));
+    planned=practiceBatch(f,cumulative);
+    start.disabled=!planned.length;
+    start.textContent=planned.length?'开始练习 · '+planned.length+' 题':'暂无可练题目';
   }
-  function displayCount() {
-    const n = batch.length;
-    planned = f.mode==='single' && f.kind==='混合' ? practiceBatch(f,cumulative,form) : batch.slice(0,f.count);
-    const actual = planned.length;
-    $('#amount').parentElement.hidden = n<=10;
-    const seen=new Set();
-    for (const b of sizes) {
-      const size=Math.min(n,Number(b.dataset.size));
-      b.hidden=seen.has(size);
-      seen.add(size);
-      b.textContent=size+' 题';
-      b.setAttribute('aria-pressed',!b.hidden && size===actual);
-    }
-    const tip = $('#available');
-    tip.textContent = '';
-    tip.hidden=!!n;
-    if (!n) {
-      tip.textContent = f.mode === 'meaning' ? '本册没有可跨篇比较的实词题。' : '当前范围没有可用题目。';
-      tip.append(button(onlyVirtual() ? '查看已学册次' : '查看全部册次', () => {
-        cumulative = false;
-        f.book = f.work = bookSelect.value = '';
-        workList();
-        update();
-      }, 'link'));
-    }
-    $('#start').disabled = !n;
-    $('#start').textContent = n ? '开始练习 · ' + actual + ' 题' : '暂无可练题目';
-    const amount = reviewPicks().length;
-    $('#review-count').hidden=true;
-    $('.review-line').hidden=!amount;
-    $('#review').disabled = !amount;
-    $('#review').textContent = amount ? '重练 ' + amount + ' 题' : '暂无错题';
-  }
-  update();
+  workList();update();
 }
 
 // Counts for all attempts and each question's latest result have different denominators.
@@ -605,15 +530,16 @@ function practiceBreakdown({training,kinds}, available) {
   tabs.setAttribute('role','group');
   tabs.setAttribute('aria-label','选择统计分类');
   const list = el('ul',undefined,'record-bars');
-  top.append(el('h2','专项练习'),tabs);
+  top.append(el('h2','自主练习'),tabs);
   function display(scope) {
     list.dataset.group = scope;
     list.replaceChildren();
     for (const tab of tabs.children) tab.setAttribute('aria-pressed',String(tab.dataset.scope === scope));
     const byMode = scope === 'mode';
-    for (const key of byMode ? Object.keys(modes) : ['实词','虚词']) {
+    for (const key of byMode ? Object.keys(practiceNames) : ['实词','虚词','综合']) {
       const row = (byMode ? training : kinds).get(key);
-      const label = byMode ? modes[key] : key;
+      if(!row&&!Object.hasOwn(modes,key)&&!['实词','虚词'].includes(key))continue;
+      const label = byMode ? practiceNames[key] : key;
       const item = el('li');
       item.dataset.key = key;
       const correct = row?.mastered || 0, wrong = row?.wrong || [], count = correct + wrong.length;
@@ -632,15 +558,7 @@ function practiceBreakdown({training,kinds}, available) {
       }
       item.append(content);
       if (ready.length) item.append(retryLink(label,ready,'重练'));
-      else if (!state.round) {
-        const practice = button(count ? '再练习' : '去练习', () => {
-          state.settings.mode = byMode ? key : 'single';
-          state.settings.kind = byMode ? '混合' : key;
-          settings();
-        },'record-go');
-        practice.setAttribute('aria-label','练习'+label);
-        item.append(practice);
-      }
+
       list.append(item);
     }
   }
@@ -666,9 +584,9 @@ function historyPage() {
   if (breakdown.training.size) body.append(practiceBreakdown(breakdown,available));
   else {
     const empty = el('section',undefined,'no-practice');
-    empty.append(el('h2','专项练习'));
+    empty.append(el('h2','自主练习'));
     if(s.answered)empty.append(el('p','当前题库暂无可归类的题目记录。','muted'));
-    if (!s.round) empty.append(button('去专项自测',settings,'record-go'));
+    if (!s.round) empty.append(button('去自主练习',settings,'record-go'));
     page.append(empty);
   }
   const foot = el('footer', undefined, 'record-footer');
@@ -682,7 +600,7 @@ function historyPage() {
     foot.append(link);
   }
 
-  if (s.answered || s.completed || s.round) foot.append(button('清除自测统计',clearRecord,'link'));
+  if (s.answered || s.completed || s.round) foot.append(button('清除练习统计',clearRecord,'link'));
   if(window.czSlot.active)foot.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
   if (memory) foot.append(button('退出临时练习',exitTemporary,'link'));
   page.append(foot);
@@ -919,14 +837,85 @@ function explainTraining(q, chosen, order) {
   });
 }
 
+const practiceNames={...modes,short:'直接释词',infer:'推义与迁移',error:'注释辨误',flex:'词类活用'};
+function marked(value){
+  const fragment=document.createDocumentFragment();
+  const chunks=value.split(/\[([^\]]+)\]/g);
+  chunks.forEach((part,index)=>fragment.append(index%2?el('mark',part):part));
+  return fragment;
+}
+function sourceName(k){
+  return typeof k==='number'?title(bank.works[k].title):k;
+}
+function extraPrompt(q){
+  const x=q.extra;
+  $('.paper').classList.add('new-practice');
+  $('.tag').hidden=true;
+  $('#prompt').append(marked(x.ask));
+  for(const [src,text] of x.quotes){
+    const holder=el('div',undefined,'quotation'),p=el('p',undefined,'quote');
+    p.append(marked(text));
+    holder.append(el('div',sourceName(src),'source'),p);
+    $('#quotes').append(holder);
+  }
+}
+function extraSources(box,x,order){
+  if(!x.sources&&!x.quotes.length&&x.work<39)box.append(el('p',sourceName(x.work),'source'));
+  if(!x.sources)return;
+  const names=order.map(v=>[...new Set(x.sources[v].map(sourceName))].join('、'));
+  const text=new Set(names).size===1?names[0]:names.map((s,i)=>'ABCD'[i]+'　'+s).join('　');
+  box.append(el('p',text,'source extra-sources'));
+}
+function extraFeedback(q,value,order){
+  const x=q.extra,correct=x.reference||x.choices[q.answer].replace(/[\[\]]/g,'');
+  let box;
+  if(value===-1){
+    box=$('#feedback');box.hidden=false;box.className='pending-meaning';
+    box.append(el('p','暂未识别，不计对错。','usage-reason'),el('p','参考答案：'+correct,'definition'));
+  }else{
+    box=verdict(value===q.answer,correct);
+    if(x.reference&&value===q.answer)box.append(el('p',x.reference,'definition'));
+  }
+  box.append(el('p',x.why,'usage-reason'));
+  extraSources(box,x,order);
+}
+function shortField(q,choices,respond){
+  const form=el('form',undefined,'short-form'),field=el('input'),submit=el('button','提交','solid');
+  field.type='text';field.required=true;field.maxLength=60;field.placeholder='输入词义';
+  field.setAttribute('aria-label','输入词义');field.autocomplete='off';field.enterKeyHint='done';
+  submit.type='submit';submit.disabled=true;
+  field.oninput=()=>{submit.disabled=!field.value.trim()};
+  form.onsubmit=e=>{
+    e.preventDefault();
+    if(submit.disabled||!field.value.trim())return;
+    const result=shortGrade(q.extra,field.value);
+    submit.disabled=field.disabled=true;
+    respond(result);
+  };
+  form.append(field,submit);
+  choices.append(form);
+}
+function extraMistake(q,item){
+  const x=q.extra;
+  const answer=el('h2');answer.append(marked(x.reference||x.choices[q.answer]));
+  item.append(answer);
+  for(const [src,text] of x.quotes){
+    const p=el('p',undefined,'line-text');p.append(marked(text));
+    item.append(p,el('span',sourceName(src),'attribution'));
+  }
+  item.append(el('p',x.why,'choice-reason'));
+  if(x.sources)item.append(el('span',[...new Set(x.sources[q.answer].map(sourceName))].join('、'),'attribution'));
+  return item;
+}
+
 function question(afterAction = false, newRound = false) {
   const top = window.scrollY;
   template('question');
   const r = daily ? dailyRound : state.round, i = r.index;
   const {id, order} = r.queue[i], q = bank.all.get(id);
-  const pair = q.parts.length === 2;
+  const pair = !q.extra && q.parts.length === 2;
   const chosen = r.answers[i], answered = chosen !== undefined;
-  const mode = q.transfer?'课外迁移':formNames[q.form] || modes[q.mode];
+  const mode = q.extra?practiceNames[q.mode]:q.transfer?'课外迁移':formNames[q.form] || modes[q.mode];
   $('#mode').textContent = r.review ? '错题重练' : mode;
   $('#progress').textContent = (i + 1) + ' / ' + r.queue.length;
   const meter = stage.querySelector('progress');
@@ -958,7 +947,7 @@ function question(afterAction = false, newRound = false) {
     if (daily) return leaveDaily();
     if (last) return finish();
     confirmAction('结束本轮', memory ? '结束本轮后将返回练习设置。' :
-      '暂离会保留本轮进度，下次进入自测时继续。结束本轮只保留已答记录。', async () => {
+      '暂离会保留本轮进度，下次进入自主练习时继续。结束本轮只保留已答记录。', async () => {
       recordExit('quit');
       state.round = null;
       if (await save()) settings();
@@ -981,7 +970,8 @@ function question(afterAction = false, newRound = false) {
   $('.tag').textContent = q.w.kind;
   $('.tag').classList.toggle('virtual', virtual);
   const term = '“' + q.w.term + '”';
-  if (q.form) {
+  if(q.extra)extraPrompt(q);
+  else if (q.form) {
     $('.paper').dataset.form = q.form;
     trainingPrompt(q);
   } else if (q.prompt) {
@@ -993,7 +983,7 @@ function question(afterAction = false, newRound = false) {
   } else {
     $('#prompt').textContent = term + '在句中应理解为？';
   }
-  if (!q.form) q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
+  if (!q.form && !q.extra) q.parts.forEach((part, j) => $('#quotes').append(renderQuote(part, j, pair)));
   async function respond(value) {
     if (busy || answered || !choices.isConnected) return;
     if (!finals && pendingFirst?.box===choices) window.czStudy?.('first_tap',pendingFirst.info);
@@ -1008,18 +998,22 @@ function question(afterAction = false, newRound = false) {
       state.round = paused;
       if (!correcting && store.data.dailyRecords[day].count + 1 < currentTask.target) state.completed = completed;
     }
-    if (await save({id:q.id,correct:state.correct > before})) {
-      if(!memory)window.czScore?.bank(q,value,r.review?'review':daily?'daily':'practice');
+    if (await save(value===-1?null:{id:q.id,correct:state.correct > before})) {
+      if(!memory&&value!==-1)window.czScore?.bank(q,value,r.review?'review':daily?'daily':'practice');
       question(true);
     }
   }
   const actions = $('#actions'), choices = $('#choices');
   if (pair) choices.className = 'pair';
   else if (q.examUsageKey) choices.className = q.options.length === 2 ? 'binary' : 'usage-list';
-  order.forEach((v, j) => {
+  if(q.extra?.kind==='short'){
+    if(!answered)shortField(q,choices,respond);
+  }else order.forEach((v, j) => {
     const b = button('', () => respond(v), 'option');
     b.dataset.value = v;
-    b.append(el('span', String.fromCharCode(65 + j)), q.form ? trainingOption(q,v) : el('span', option(q, v)));
+    const content=q.form?trainingOption(q,v):el('span');
+    if(!q.form)content.append(q.extra?marked(option(q,v)):option(q,v));
+    b.append(el('span', String.fromCharCode(65 + j)),content);
     if (answered) {
       b.disabled = true;
       if (v === q.answer || v === chosen) {
@@ -1036,7 +1030,8 @@ function question(afterAction = false, newRound = false) {
     pendingFirst={box:choices,info};
     window.czStudy?.('ready',info);
   }
-  if (answered && q.form) explainTraining(q,chosen,order);
+  if(answered&&q.extra)extraFeedback(q,chosen,order);
+  else if (answered && q.form) explainTraining(q,chosen,order);
   else if (answered) feedback(q, chosen);
   if (finals && answered) finals.context(q,$('#feedback'));
   if (answered) {
@@ -1073,6 +1068,7 @@ function mistakeWord(q){
 }
 function mistake(q,showWord) {
   const item=el('article',undefined,'mistake');
+  if(q.extra)return extraMistake(q,item);
   const head=el('h2');
   if(showWord)head.append(el('b',mistakeWord(q)));
   const compare=q.mode!=='single';
@@ -1102,18 +1098,18 @@ function mistake(q,showWord) {
 async function finish(){
   if(busy||!state.round)return;
   const r=state.round;
-  const missed=r.queue.filter(({id},i)=>bank.all.get(id).answer!==r.answers[i]).map(({id})=>bank.all.get(id));
+  const missed=r.queue.filter(({id},i)=>r.answers[i]!==-1&&bank.all.get(id).answer!==r.answers[i]).map(({id})=>bank.all.get(id));
   next(state);
   if(!await save())return;
   window.czStudy?.(r.review?'review_result':'practice_result',{mode:r.review?'review':'practice'});
   practiceResult(r,missed);
 }
 function practiceResult(r,missed){
-  const clear=!missed.length,corrected=clear&&r.review;
+  const clear=!missed.length,pending=r.pending||r.answers?.includes(-1),corrected=clear&&r.review&&!pending;
   const report=el('section',undefined,'term-result seven-result landing practice-result');
   const sheet=el('div',undefined,'endpaper '+(clear?'scroll':'paired'));
   const art=el('div',undefined,'title-art'), body=el('div',undefined,'end-body');
-  art.append(el('h1',corrected?'错题已订正':clear?'本轮全对':r.review?'重练完成':'本轮练习完成'),imprint(clear,corrected));
+  art.append(el('h1',corrected?'错题已订正':clear&&!pending?'本轮全对':r.review?'重练完成':'本轮练习完成'),imprint(clear&&!pending,corrected));
   const actions=el('div',undefined,'finish-actions'),row=el('div',undefined,'finish-line');
   if(!clear){
     const list=el('div',undefined,'mistakes compare'), active=el('div');
@@ -1148,8 +1144,8 @@ function practiceResult(r,missed){
     row.append(button('重练错题',()=>launch(missed,true)));
   }else if(!r.review){
     row.append(button('再练一轮',()=>{
-      selectedForm=store.data.practiceForm||'';
-      launch(practiceBatch(state.settings,store.data.practiceScope==='cumulative',selectedForm,
+      state.settings.mode='mixed';state.settings.kind='混合';
+      launch(practiceBatch(state.settings,store.data.practiceScope==='cumulative',
         r.queue.map(x=>x.id)));
     }));
   }else if(reviewPicks().length){
@@ -1161,7 +1157,7 @@ function practiceResult(r,missed){
   links.append(button('学习记录',historyPage,'link'));
   if(window.czSlot.active)links.append(button('我的成绩',()=>location.assign('./rank.html'),'link'));
   if(!memory&&!store.issue)entry(links,{kind:r.review?'review':'practice',standalone,
-    created:store.data.profile.createdAt,rev:store.data.revision,ids:r.queue.map(q=>q.id)},clear?null:row.firstChild);
+    created:store.data.profile.createdAt,rev:store.data.revision,ids:r.queue.filter((q,i)=>r.answers?.[i]!==-1).map(q=>q.id),pending:!!pending},clear?null:row.firstChild);
   actions.append(row,links);
   body.append(actions);sheet.append(art,body);report.append(sheet);show(report);
 }
@@ -1171,7 +1167,7 @@ async function init() {
   if(initializing)return;
   initializing=true;
   stage.setAttribute('aria-busy','true');
-  stage.replaceChildren(el('div','正在读取自测题目…','notice'));
+  stage.replaceChildren(el('div','正在读取练习题目…','notice'));
   const start=performance.now();
   let phase='materials';
   try {

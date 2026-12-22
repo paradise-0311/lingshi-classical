@@ -195,7 +195,7 @@ export function makeBank(data, index, texts, training) {
 export function candidates(bank, settings) {
   const {mode, kind, book, work} = settings;
   return [...bank.all.values()].filter(q => {
-    if (q.transfer || q.mode !== mode || (mode === 'single' && kind !== '混合' && kind !== q.w.kind)) return false;
+    if (q.extra || q.transfer || q.mode !== mode || (mode === 'single' && kind !== '混合' && kind !== q.w.kind)) return false;
     if (!q.form) return q.parts.every(p => (!book || bank.works[p.work].book === book) &&
       (mode === 'meaning' || work === '' || String(p.work) === work));
     if (book && (q.focus !== book || q.reviewOnly)) return false;
@@ -374,7 +374,8 @@ export function fresh(version) {
 }
 
 export function begin(record, picks, review = false, random = Math.random) {
-  check(!record.round && picks.length && picks.length <= 30);
+  check(!record.round && picks.length && new Set(picks.map(q=>q.id)).size===picks.length &&
+    (picks.length<=30 || review || record.settings?.mode==='mixed' && record.settings.work!=='' ));
   record.round = {review, index: 0, answers: [],
     queue: picks.map(q => ({id: q.id, order: shuffle(q.options, random)}))};
 }
@@ -382,6 +383,11 @@ export function begin(record, picks, review = false, random = Math.random) {
 export function answer(record, q, value, now = Date.now()) {
   const r = record.round;
   check(r.queue[r.index].id === q.id && r.answers.length === r.index);
+  if(value===-1 && q.extra?.kind==='short'){
+    r.answers.push(-1);
+    if(r.answers.length===r.queue.length&&r.answers.some(a=>a!==-1))record.completed++;
+    return;
+  }
   check(q.options.includes(value));
   r.answers.push(value);
   record.answered++;
@@ -448,17 +454,19 @@ export function restore(raw, bank) {
   check(ids.length <= s.answered && new Set(ids).size === ids.length && ids.every(id => bank.all.has(id)));
   const f = s.settings;
   exactKeys(f, defaults);
-  check(Object.hasOwn(modes, f.mode) && ['混合','实词','虚词'].includes(f.kind) &&
+  check((Object.hasOwn(modes, f.mode) || f.mode==='mixed') && ['混合','实词','虚词'].includes(f.kind) &&
     [10,20,30].includes(f.count) && (f.book === '' || bank.works.some(w => w.book === f.book)) &&
     (f.work === '' || bank.works.some((w, i) => String(i) === f.work && (!f.book || w.book === f.book))));
   if (!s.round) { check(s.round === null); return s; }
   const {queue, index, answers, review} = s.round;
   exactKeys(s.round, {queue, index, answers, review});
-  check(Array.isArray(queue) && queue.length > 0 && queue.length <= f.count &&
+  const mixed=f.mode==='mixed',one=mixed&&f.work!=='';
+  check(Array.isArray(queue) && queue.length > 0 && queue.length <= bank.all.size &&
+    (one || review || queue.length<=f.count) && new Set(queue.map(row=>row.id)).size===queue.length &&
     Number.isInteger(index) && index >= 0 && index < queue.length &&
-    Array.isArray(answers) && [index, index + 1].includes(answers.length) && answers.length <= s.answered &&
+    Array.isArray(answers) && [index, index + 1].includes(answers.length) && answers.filter(a=>a!==-1).length <= s.answered &&
     typeof review === 'boolean');
-  const allowed = review ? null : new Set(candidates(bank, f));
+  const allowed = review ? null : new Set(mixed?practiceCandidates(bank,f):candidates(bank, f));
   const saved=[];
   const wrong = new Set(s.wrong), mastered = new Set(s.mastered);
   queue.forEach(({id, order}, i) => {
@@ -473,10 +481,87 @@ export function restore(raw, bank) {
     check(review ? i < answers.length || wrong.has(id) : allowed.has(q) || previousWork);
     saved.push(q);
     if (i < answers.length) {
+      if(answers[i]===-1){check(q.extra?.kind==='short');return}
       check(order.includes(answers[i]));
       check((answers[i] === q.answer ? mastered : wrong).has(id));
     }
   });
-  validateSavedLines(saved);
+  if(!mixed&&!review)validateSavedLines(saved);
   return s;
+}
+
+// Additional material is available to voluntary practice and its review queue only.
+export function attachPractice(bank, rows) {
+  const names={short:'short',sense:'single',poly:'meaning',infer:'infer',error:'error',particle:'usage',usage:'flex'};
+  check(rows.length===460);
+  for(const item of rows){
+    const {id,work,kind,word,choices,correct=0,reference,quotes}=item;
+    const focus=work===39?'九下':bank.works[work].book;
+    const w={id:'practice:'+word,term:word,kind:kind==='particle'?'虚词':kind==='error'?'综合':'实词'};
+    const options=choices?choices.map((_,i)=>i):[0,1];
+    check(!bank.all.has(id)&&names[kind]&&options.includes(correct));
+    const parts=(quotes.length?quotes:[[work,choices[correct]]]).map(([src,line])=>({
+      w,work:Number.isInteger(src)?src:work,text:line.replace(/[\[\]]/g,'')
+    }));
+    bank.all.set(id,{id,mode:names[kind],focus,w,parts,extra:item,options,answer:correct,
+      choiceLabels:choices||[reference,'']});
+  }
+}
+export function shortGrade(item,raw){
+  const value=raw.normalize('NFKC').replace(/[\s，。；、,;.!！：“”‘’"'：:？?（）()《》]/gu,'');
+  return item.accept.includes(value)?0:item.reject.includes(value)?1:-1;
+}
+export function practiceCandidates(bank,f){
+  const single=f.work!=='', volume=single?bank.works[Number(f.work)]?.book:f.book;
+  // All exercises attached to this lesson, including comparisons. Cross-volume
+  // pairs without a primary lesson remain available in the multi-volume pool.
+  return [...bank.all.values()].filter(q=>{
+    if(q.transfer)return false;
+    if(q.extra)return single?String(q.extra.work)===f.work:!volume||q.focus===volume;
+    if(q.form){
+      if(volume&&(q.focus!==volume||q.reviewOnly))return false;
+      return !single||(q.form==='match'?q.parts.slice(0,1):q.parts).some(p=>String(p.work)===f.work);
+    }
+    if(volume&&!q.parts.every(p=>bank.works[p.work].book===volume))return false;
+    return !single||q.parts.some(p=>String(p.work)===f.work);
+  });
+}
+export function mixedDraw(pool,count,realCount,previous=[],rng=Math.random){
+  // A single lesson has no cap. Separate repeated material and ask for recall
+  // before a choice on the same word can reveal an answer.
+  const rest=shuffle(pool,rng),seen=new Set(previous),picked=[],lines=new Set(),terms=new Set();
+  const recent=new Map(),modesUsed=new Map(),pending=new Set(rest.filter(q=>q.extra?.kind==='short').map(q=>q.w.term));
+  const full=count==null;
+  const n=full?pool.length:Math.min(count,pool.length);
+  let virtual=0,short=0;
+  while(picked.length<n){
+    let best=Infinity,at=0;
+    const i=picked.length,needVirtual=!full&&virtual<Math.round((i+1)*(n-realCount)/n);
+    for(let j=0;j<rest.length;j++){
+      const q=rest[j],term=q.w.term,isShort=q.extra?.kind==='short';
+      let cost=0;
+      if(!isShort&&pending.has(term))cost+=full?1000:25;
+      // Distribute recall prompts amongst the early questions, before related hints.
+      if(full&&isShort)cost+=i>=3+short*6?-30:16;
+      if(!full){
+        if(seen.has(q.id))cost+=24;
+        if(terms.has(term)&&q.w.id!=='composite')cost+=12;
+        if(q.parts.some(p=>lines.has(p.text)))cost+=50;
+        if((q.w.kind==='虚词')!==needVirtual)cost+=15;
+        if(isShort&&short>=Math.ceil(n/5))cost+=25;
+        cost+=(modesUsed.get(q.mode)||0)/(q.mode==='single'?3:1);
+      }
+      if(i&&picked[i-1].mode===q.mode)cost+=3;
+      if(i&&picked[i-1].w.term===term)cost+=8;
+      for(const p of q.parts)cost+=Math.max(0,5-(i-(recent.get(p.text)??-10)))*3;
+      if(cost<best){best=cost;at=j}
+    }
+    const q=rest.splice(at,1)[0];
+    picked.push(q);terms.add(q.w.term);
+    modesUsed.set(q.mode,(modesUsed.get(q.mode)||0)+1);
+    if(q.w.kind==='虚词')virtual++;
+    if(q.extra?.kind==='short'){pending.delete(q.w.term);short++}
+    for(const p of q.parts){lines.add(p.text);recent.set(p.text,i)}
+  }
+  return picked;
 }

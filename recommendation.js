@@ -1,5 +1,5 @@
-import * as life from './growth.js?v=9256cb80211b';
-import {remember,due} from './revisit.js?v=c3f4349f1c17';
+import * as life from './growth.js?v=90037748d9a3';
+import {remember,due} from './revisit.js?v=b4df99d61fd2';
 
 // Keep the original task and all its saved orders when changing settings or toggling the engine.
 export async function ensureTask(g, bank, quiz, now = new Date()) {
@@ -57,7 +57,7 @@ export async function recordAttempt(g, id, correct, now, bank, review=false) {
   if (typeof window !== "undefined" && window.czSlot?.active) countStudy(g,task,id,correct,now,review);
   life.recordAttempt(g, id, correct, now);
   if (bank && !finished && task?.status === 'completed') remember(g,task,bank);
-  if (g.cf3Interrupted || !g.dailyTasks[life.localDay(now)]?.recommendationVersion) return;
+  if (bank?.all.get(id)?.extra || g.cf3Interrupted || !g.dailyTasks[life.localDay(now)]?.recommendationVersion) return;
   try {
     const api = await import('./recommendation-engine.js?v=8825a4a002a0');
     api.appendAttempt(g, id, correct, now);

@@ -1,5 +1,5 @@
 import {lessons,pairs,cross,passages} from './final-seven-data.js?v=b96b2c2b9b61';
-import {shuffle} from './quiz-core.js?v=a63138821a66';
+import {shuffle} from './quiz-core.js?v=2f13afd4f96b';
 
 const types={mixed:'综合练习',real:'期末实词',particle:'虚词辨析',poly:'一词多义',pair:'课内跨篇',outside:'课外迁移',weak:'薄弱词巩固'};
 const numerals='一二三四五六';
@@ -550,7 +550,12 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     }
     actions.append(category,group,el('h2','专项练习','option-heading'),topics);
   }
-  return {menu,start,notice:()=>issue,home,resume(){
+  function paused(){
+    const step=nextStep();
+    if(!step.blocks||step.done)return null;
+    return ()=>start(step.type,step.n);
+  }
+  return {menu,start,notice:()=>issue,home,paused,resume(){
     r=data.runs[data.active];
     if(!r)return false;
     draw();return true;

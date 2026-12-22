@@ -526,42 +526,152 @@ export function practiceCandidates(bank,f){
     return !single||q.parts.some(p=>String(p.work)===f.work);
   });
 }
-export function mixedDraw(pool,count,realCount,previous=[],rng=Math.random){
-  // A single lesson has no cap. Separate repeated material and ask for recall
-  // before a choice on the same word can reveal an answer.
-  const rest=shuffle(pool,rng),seen=new Set(previous),picked=[],lines=new Set(),terms=new Set();
-  const recent=new Map(),modesUsed=new Map(),pending=new Set(rest.filter(q=>q.extra?.kind==='short').map(q=>q.w.term));
-  const full=count==null;
-  const n=full?pool.length:Math.min(count,pool.length);
+// Archived IDs remain readable by saved rounds, reviews and the score history.
+// Only new voluntary queues apply the following filters.
+const volumeOnly=new Set([
+ 'cx100-055','cx100-063','cx100-064','cx100-071','cx100-072','cx100-098',
+ 'cx360-006','cx360-017','cx360-026','cx360-044','cx360-048','cx360-052',
+ 'cx360-053','cx360-056','cx360-059','cx360-060','cx360-062','cx360-075',
+ 'cx360-083','cx360-084','cx360-090','cx360-095','cx360-122','cx360-275'
+]);
+// These items test function words even though the format is not "particle".
+// Keep verb uses such as 与 (欣赏、推举) and 之 (前往) separate.
+const otherParticles=new Map([
+ ['cx100-084','乃'],['cx360-003','遂'],['cx360-109','但'],['cx360-119','之'],
+ ['cx360-166','但'],['cx360-193','且'],['cx360-194','虽'],['cx360-203','且'],
+ ['cx360-073','安'],['cx360-247','安'],['cx360-102','惟']
+]);
+const errorFocus={'cx100-005':'家君','cx100-009':'耳顺','cx100-021':'慢',
+ 'cx100-064':'寡','cx100-072':'谏','cx100-094':'忠'};
+const highFrequency=new Set(['以','之','而','其','自','为','于']);
+const frequentMeanings=new Set('去 及 至 但 念 绝 尝 乐 是 既 善 与 谓 说 骤 相与 复 皆 为 笃 顾 名 欲 悉 愠 过 堪 夺 徐'.split(' '));
+// Some edited excerpts start later than the original textbook clause.
+const sameAnchor={
+ 'cx100-070':'俄而=不久，一会儿','cx360-165':'承天寺[寻]张怀民',
+ 'cx360-171':'庐一百[许]里','cx360-173':'庐一百[许]里',
+ 'cx360-179':'仪岂不[诚]大丈夫','cx360-272':'则有[去]国怀乡'
+};
+const cache=new WeakMap();
+export function practiceItem(q){
+  if(cache.has(q))return cache.get(q);
+  // Retire four-way permutations and the generic 可 / 若 same-sense templates.
+  const x=q.extra,pair=!x&&q.mode==='meaning';
+  if(q.form==='groups'||q.form==='odd'||q.reviewOnly||
+    pair&&q.answer===1&&['可','若'].includes(q.w.term)||
+    !x&&q.w.term==='白'&&q.parts.some(p=>p.semantic==='白色'))return null;
+  const points=[],contexts=[];
+  function mark(line,term){
+    const target='['+term+']';
+    const fragment=line.split(/[，。！？；：、]/).find(t=>t.includes(target));
+    if(!fragment)return;
+    const [left,right]=fragment.split(target);
+    const clean=s=>s.replace(/[^\u3400-\u9fff]/g,'');
+    const a=clean(left).slice(-3),b=clean(right.split(/\s/)[0]).slice(0,3);
+    points.push(a+target+b);
+    contexts.push(clean(fragment.split(/\s/)[0]));
+  }
+  let word=otherParticles.get(q.id)||errorFocus[q.id]||q.w.term;
+  if(x){
+    const lines=x.quotes.map(([,line])=>line);
+    if(x.kind==='error'||!lines.length){
+      const target=x.choices[x.correct];
+      lines.push(target);
+      if(x.kind==='error')word=target.match(/\[([^\]]+)\]/)?.[1]||word;
+    }
+    for(const line of lines){
+      for(const [,term] of line.matchAll(/\[([^\]]+)\]/g))mark(line,term);
+    }
+    if(x.kind==='infer'&&word.includes('、'))word=word.split('、').at(-1);
+    if(sameAnchor[q.id])points.push(sameAnchor[q.id]);
+  }else{
+    for(const p of q.parts){
+      const line=p.display||p.text;
+      for(const [a,b] of p.spans)mark(line.slice(0,a)+'['+line.slice(a,b)+']'+line.slice(b),line.slice(a,b));
+    }
+  }
+  const particle=q.w.kind==='虚词'||otherParticles.has(q.id)||
+    !x&&q.parts.some(p=>['乃','且','但','辄'].includes(p.w.term)&&p.semantic!=='是');
+  const recall=q.mode==='short';
+  if(!x&&q.mode==='single')points.push(word+'='+q.parts[0].semantic);
+  const frequent=(particle?highFrequency:frequentMeanings).has(word);
+  const feature={q,word,points,contexts,particle,recall,pair,frequent};
+  cache.set(q,feature);
+  return feature;
+}
+// 22 of 194 tagged questions exclusively tested particles. Rounding
+// down sets ceilings of 1, 2 and 3 for 10, 20 and 30 questions.
+const particleLimit=n=>Math.floor(n*22/194);
+export function mixedDraw(pool,count,{single=false,previous=[],progress={},rng=Math.random}={}){
+  const n=single?20:count,seen=new Set(previous),recent=new Set(),rest=[];
+  for(const q of pool){
+    if(single&&volumeOnly.has(q.id))continue;
+    const item=practiceItem(q);
+    if(!item)continue;
+    if(seen.has(q.id))for(const key of item.points)recent.add(key);
+    const used=progress[q.id];
+    rest.push({...item,base:(seen.has(q.id)?100:0)+(used?.attempts?36+Math.min(used.attempts,8):0)
+      +(used?.lastResult===false?-3:0)+(item.pair?4:0)+(q.extra?-2:0)
+      +(item.frequent?-2:0)+rng()*7});
+  }
+  for(const v of rest)if(v.points.some(pt=>recent.has(pt)))v.base+=12;
+  const initial=pickPractice(rest.slice(),n);
+  if(!single||initial.length===n)return initial;
+
+  // A particle and a lexical reading can compete for the same word. A
+  // comparison may also consume two independently testable excerpts.
+  const realWords=new Set(rest.filter(v=>!v.particle).map(v=>v.word));
+  const demand=new Map();
+  for(const v of rest)for(const key of v.points)demand.set(key,(demand.get(key)||0)+1);
+  const avoidCollision=v=>{
+    const conflicts=v.points.filter(key=>demand.get(key)>1).length;
+    return (v.particle&&realWords.has(v.word))||conflicts>1||(v.pair&&conflicts)?200:0;
+  };
+  const retry=pickPractice(rest.map(v=>({...v,base:v.base+avoidCollision(v)})),n);
+  const best=retry.length>initial.length?retry:initial;
+  if(best.length===n)return best;
+  const alternate=pickPractice(rest.map(v=>({...v,base:v.base/100+avoidCollision(v)+
+    (v.pair?1:0)+10*v.points.reduce((sum,key)=>sum+demand.get(key)-1,0)})),n);
+  return alternate.length>best.length?alternate:best;
+}
+function pickPractice(rest,n){
+  const picked=[],words=new Map(),twice=new Set(),points=new Set(),contexts=new Set(),modesUsed=new Map();
   let virtual=0,short=0;
   while(picked.length<n){
-    let best=Infinity,at=0;
-    const i=picked.length,needVirtual=!full&&virtual<Math.round((i+1)*(n-realCount)/n);
+    const i=picked.length,wantParticle=virtual<Math.floor((i+5)/10);
+    let best=Infinity,at=-1;
     for(let j=0;j<rest.length;j++){
-      const q=rest[j],term=q.w.term,isShort=q.extra?.kind==='short';
-      let cost=0;
-      if(!isShort&&pending.has(term))cost+=full?1000:25;
-      // Distribute recall prompts amongst the early questions, before related hints.
-      if(full&&isShort)cost+=i>=3+short*6?-30:16;
-      if(!full){
-        if(seen.has(q.id))cost+=24;
-        if(terms.has(term)&&q.w.id!=='composite')cost+=12;
-        if(q.parts.some(p=>lines.has(p.text)))cost+=50;
-        if((q.w.kind==='虚词')!==needVirtual)cost+=15;
-        if(isShort&&short>=Math.ceil(n/5))cost+=25;
-        cost+=(modesUsed.get(q.mode)||0)/(q.mode==='single'?3:1);
-      }
-      if(i&&picked[i-1].mode===q.mode)cost+=3;
-      if(i&&picked[i-1].w.term===term)cost+=8;
-      for(const p of q.parts)cost+=Math.max(0,5-(i-(recent.get(p.text)??-10)))*3;
+      const {q,word,particle,recall,points:keys,contexts:lines,base}=rest[j];
+      const first=words.get(word);
+      if(particle&&virtual>=particleLimit(n)||recall&&short>=Math.ceil(n/5))continue;
+      if(first&&(particle||first.particle||twice.has(word)||
+          q.mode===first.q.mode&&(q.mode!=='single'||q.extra||first.q.extra)))continue;
+      if(keys.some(k=>points.has(k)))continue;
+      const repeat=lines.some(k=>contexts.has(k));
+      const cost=base+(particle!==wantParticle?9:0)+(repeat?13:0)+(first?22:0)
+        +(modesUsed.get(q.mode)||0)*(q.mode==='single'?0.8:1.6)
+        +(i&&picked[i-1].q.mode===q.mode?5:0)+(recall&&short*5<=i?-6:0);
       if(cost<best){best=cost;at=j}
     }
-    const q=rest.splice(at,1)[0];
-    picked.push(q);terms.add(q.w.term);
-    modesUsed.set(q.mode,(modesUsed.get(q.mode)||0)+1);
-    if(q.w.kind==='虚词')virtual++;
-    if(q.extra?.kind==='short'){pending.delete(q.w.term);short++}
-    for(const p of q.parts){lines.add(p.text);recent.set(p.text,i)}
+    if(at<0)break;
+    const v=rest.splice(at,1)[0];
+    if(words.has(v.word))twice.add(v.word);
+    words.set(v.word,v);
+    v.points.forEach(pt=>points.add(pt));
+    v.contexts.forEach(line=>contexts.add(line));
+    picked.push(v);
+    modesUsed.set(v.q.mode,(modesUsed.get(v.q.mode)||0)+1);
+    if(v.particle)virtual++;
+    if(v.recall)short++;
   }
-  return picked;
+  while(virtual>particleLimit(picked.length)){
+    picked.splice(picked.map(v=>v.particle).lastIndexOf(true),1);
+    virtual--;
+  }
+  // If a new context for a word is useful, ask for recall before showing choices.
+  for(let i=0;i<picked.length;i++){
+    if(!picked[i].recall)continue;
+    const j=picked.findIndex(v=>v.word===picked[i].word);
+    if(j<i)[picked[j],picked[i]]=[picked[i],picked[j]];
+  }
+  return picked.map(v=>v.q);
 }

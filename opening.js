@@ -1,6 +1,6 @@
 import {starters,content} from './opening-data.js?v=5d8220ff6e2b';
 import {shuffle} from './quiz-core.js?v=f91f5f651ca6';
-import {localDay} from './growth.js?v=acb12389666d';
+import {localDay} from './growth.js?v=842cbba34cc0';
 
 const $=s=>document.querySelector(s);
 const day=e=>localDay(new Date(e.started));
@@ -69,7 +69,7 @@ export function openPair(entry,api,resumed=false){
       transient=false,quitting=false,leaving=false,observed=resumed,hidden=false,temporary=false;
   const expired=()=>day(entry)!==localDay();
   const elapsed=()=>performance.now()-start;
-  let ready=false, waitStart, waitTimer, reported=false;
+  let ready=false, waitStart, waitTimer, reported=false,slow=false;
   const retry=action('重新加载',()=>{
     if(running||!error||conflict)return;
     if(!ready)metric('followup_retry',{step:entry.answers.length===2?'after2':'pair'});
@@ -128,11 +128,12 @@ export function openPair(entry,api,resumed=false){
         if(ready||quitting||leaving||conflict)return;
         reported=true;
         metric('followup_wait',{step:'after2'});
+        waitTimer=setTimeout(()=>{if(!ready&&!quitting&&!leaving&&!conflict){slow=true;update()}},5500);
       },1000);
     }
     next.hidden=!entry.answers[index] || blocked || quitting || conflict;
     retry.hidden=!error||conflict||running;
-    reopen.hidden=!conflict;
+    reopen.hidden=!conflict&&(!slow||ready||transient||temporary||!waiting||!!error);
     temp.hidden=!error||conflict||!api.canTemporary()||running;
     const note=error || (transient&&waiting?'答案暂存本页，退出或刷新会丢失。':
       quitting?'正在保存进度…':blocked&&entry.answers[index]?'正在保存并准备下一题…':

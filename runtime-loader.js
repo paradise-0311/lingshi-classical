@@ -1,6 +1,6 @@
 // Start one download while the rest of the homepage streams in. Any caller
 // joins the same pair of attempts. A slow first response can still win.
-const src='./home.bundle.js?v=489828d2b849';
+const src='./home.bundle.js?v=4addb90d1aaa';
 let request, serial=0, leaving=false, cached;
 window.addEventListener('pagehide',()=>{leaving=true});
 window.addEventListener('pageshow',()=>{leaving=false});
@@ -10,8 +10,8 @@ window.addEventListener('pageshow',()=>{leaving=false});
 function rescue(id,success,failure){
   const tag=document.createElement('script');
   tag.async=true;
-  tag.integrity='sha256-NZINXQj0CavEOWQQy+vZcaGwDrNVSMe77CHStTETf18=';
-  tag.src='./home-recovery.js?v=35920d5d08f4'+(id>1?'&retry='+id:'');
+  tag.integrity='sha256-7ZkVEwHq11d26V6nNcMFxCUeO/LMqtwGJ41Ux5mn/Ss=';
+  tag.src='./home-recovery.js?v=ed99151301ea'+(id>1?'&retry='+id:'');
   tag.onload=()=>{const mod=tag.czExports;tag.remove();success(mod)};
   tag.onerror=()=>{tag.remove();failure('fallback')};
   document.head.append(tag);
@@ -70,8 +70,7 @@ function load(){
 }
 // Retain even an early failure until the home has joined it. Only a new
 // request after observation of the failure may start another pair of attempts.
-request=load();
-request.catch(()=>{});
+if(!/^#(?:catalog$|word\/|search$)/.test(location.hash)){request=load();request.catch(()=>{})}
 window.czRuntime=()=>{
   const current=request??=load();
   return current.catch(err=>{

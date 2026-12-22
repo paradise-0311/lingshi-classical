@@ -44,16 +44,16 @@ const readingLessons = {
 import {createLessonCatalog, lastLesson} from './lesson-catalog.js?v=732f0d1f5f69';
 import {supplement, wordView, phraseAt, catalogueRefs, viewMatches, detailView} from './study-evidence.js?v=140';
 import {brand, homeTitle as HOME} from './product.js?v=142';
-import {key} from './growth-store.js?v=c6f1d1094b4c';
-import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=acb12389666d';
+import {key} from './growth-store.js?v=697ac2c16129';
+import {localDay, targets, catalogue, allowedBooks} from './growth.js?v=842cbba34cc0';
 const entryUI=window.czEntry;
 let opening=entryUI.opening,mergeOpening;
-let ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
+let warmRecommendations,ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable;
 let runtimeReady=false, preview, navigating=false;
 async function getRuntime(){
   if(runtimeReady)return;
   const mod=await window.czRuntime();
-  ({ensureTask,startSimple,yesterday,reviewLine,checkedData,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable,mergeOpening}=mod);
+  ({warmRecommendations,ensureTask,startSimple,yesterday,reviewLine,loadFailure,GrowthStore,localNotice,exitTemporary,loadBank,reviewable,mergeOpening}=mod);
   runtimeReady=true;
 }
 
@@ -271,7 +271,7 @@ function card(item) {
 
 function renderList(more = false) {
   $('#clear').hidden = !input.value;
-  if (!words) return;
+  if (!words) return ensureDirectory();
   if (!more) state.limit = 24;
   results = search();
   if (input.value.trim()) window.czStudy?.('search');
@@ -576,12 +576,12 @@ async function loadDetail(w) {
 }
 
 function browsing() {
-  return editing && store?.data && !store.data.profile && !store.issue && !store.temporary;
+  return editing && ((earlySetup&&!store?.data&&!store?.issue) || (store?.data && !store.data.profile && !store.issue && !store.temporary));
 }
 async function route(full = false) {
   if(opening || inlineDaily)return;
   const guest = browsing();
-  if (!guest && (!store?.data?.profile || editing)) return;
+  if (!guest && (!(store?.data?.profile || preview?.profile) || editing)) return;
   const request = ++routeId;
   const id = location.hash.match(/^#word\/([cf][a-f0-9]{12})$/)?.[1];
   const detail = location.hash.startsWith('#word/');
@@ -629,7 +629,7 @@ async function route(full = false) {
   const area = $('#content');
   notice(area, '正在加载词条…');
   area.focus({preventScroll: true});
-  if (!words) return;
+  if (!words) return ensureDirectory();
   const w = words.find(x => x.id === id);
   if (!w) return notice(area, '没有找到这个词条，请返回列表重新查找。');
   try {
@@ -644,7 +644,7 @@ async function route(full = false) {
   } catch (error) {
     if (routeId === request) {
       window.czStudy?.('word_load_error');
-      notice(area, error.message, init);
+      notice(area,error.message,()=>route(full));
     }
   }
 }
@@ -654,39 +654,25 @@ async function route(full = false) {
 let exerciseReady;
 async function prepareExercises(){
   await getRuntime();
+  if(opening || earlySetup || !preview?.task)warmRecommendations();
   const loaded=await loadBank();
   bank=loaded.bank;volumes=loaded.books;
   store=new GrowthStore(bank);
   await store.open();
   return loaded;
 }
-async function init() {
-  if (loading) return;
-  const start=performance.now();
-  let stage='materials';
-  loading = true;
-  if(!$('#startup').hidden)$('#startup').textContent='正在读取学习资料…';
-  const area = $('#results');
-  notice(area, '正在加载词语…');
-  if (!$('#reader').hidden) notice($('#content'), '正在重新加载…');
-  words = null;
-  cache.clear();
-  byTerm.clear();
-  try {
-    exerciseReady=prepareExercises();
-    const loaded=await exerciseReady;
-    if(opening || inlineDaily)return;
-    stage='catalog';
-    const order=await checkedData('lesson-order');
-    if(opening || inlineDaily)return;
-    bank = loaded.bank;
-    version = loaded.index.version;
-    check(order.version === version);
-    volumes = loaded.books;
+let directoryPending,directoryTries=0;
+async function dictionary(){
+    const src='./dictionary.bundle.js?v=29a8117116e7';
+    const get=()=>deadline(import(src+(directoryTries++?'&retry='+Date.now():'')));
+    if(!checkedData)({checkedData}=await get().catch(get));
+    const [idx,booksIndex,order]=await Promise.all(['index','textbook-index','lesson-order'].map(name=>checkedData(name)));
+    version=idx.version;
+    check(order.version===version && booksIndex.version===version);
+    cache.clear();byTerm.clear();
     books = volumes.map(b => b.code);
     book.replaceChildren(new Option('全部册次',''));
     for (const b of books) book.add(new Option(longBook(b), b));
-    const {index:idx, texts:booksIndex} = loaded;
     check(Array.isArray(idx.words) && idx.words.length && Array.isArray(booksIndex.works) && booksIndex.works.length);
     words = idx.words.map(wordView);
     works = booksIndex.works;
@@ -719,6 +705,33 @@ async function init() {
     });
     if(!chooseVolume) catalog();
     if (location.hash.startsWith('#word/') && history.state?.filters) restoreList();
+
+}
+function ensureDirectory(){
+  if(directoryPending)return directoryPending;
+  const target=()=>location.hash.startsWith('#word/')?$('#content'):$('#results');
+  notice(target(),'正在加载词语…');
+  directoryPending=dictionary().then(()=>{
+    if(location.hash.startsWith('#word/'))return route();
+    if(!resultPanel.hidden)renderList();
+  }).catch(()=>{
+    words=null;directoryPending=null;
+    notice(target(),'词语暂时无法读取。',ensureDirectory);
+  });
+  return directoryPending;
+}
+async function init() {
+  if(loading)return;
+  const start=performance.now();
+  let stage='materials';
+  loading=true;
+  const startup=$('#startup');
+  if(!startup.hidden)startup.textContent='正在读取学习资料…';
+  const slow=setTimeout(()=>{if(!startup.hidden&&!opening&&!inlineDaily&&!editing)startup.replaceChildren(node('p','','学习资料加载较慢。'),button('重新加载',()=>location.reload(),'outline'))},6500);
+  try{
+    exerciseReady=prepareExercises();
+    await exerciseReady;
+    if(opening || inlineDaily)return;
     stage='profile';
     if (earlySetup && (store.issue || store.data?.profile)) {
       earlySetup = editing = false;
@@ -731,18 +744,14 @@ async function init() {
   } catch (error) {
     if(loadFailure)loadFailure('home_load_error',error,stage,start);
     // Component failures were already classified by the shared loader.
-    if(opening||inlineDaily){words=null;return}
+    if(opening||inlineDaily)return
     const startup=$('#startup');
     // A late background error must not move the controls under a finger.
     if(editing && earlySetup)$('#profile').after(startup);
     startup.hidden=false;
     startup.replaceChildren(node('p','','学习资料暂时无法读取。'),button('重新加载',prepare,'outline'));
-    console.error(error);
-    words = null;
-    $('#count').textContent = '';
-    const message = error instanceof TypeError ? '索引格式不正确，请检查学习资料。' : error.message;
-    for (const target of [area, $('#content')]) notice(target, message, prepare);
   } finally {
+    clearTimeout(slow);
     loading = false;
   }
 }
@@ -797,6 +806,7 @@ function closeSearch() {
   }
   $('#clear').hidden = true;
   expandSearch(false);
+  resumeHome();
   window.scrollTo(0,0);
 }
 $('#cancel-search').onclick = () => {
@@ -814,13 +824,15 @@ $('#search').addEventListener('keydown', event => {
 });
 // If both storage APIs are blocked, keep this temporary session in the
 // same document. Normal and sessionStorage practice use the original URL.
+function deadline(work){let timer;return Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error()),10000)})]).finally(()=>clearTimeout(timer))}
 let volatileUI;
 async function memoryPractice(view) {
   const home = document.querySelector('main');
   if (!volatileUI) {
-    const response = await fetch('quiz.html',{mode:'same-origin',redirect:'error'});
+    const quiz=await deadline(import('./quiz.js?v=db10748a9c64'));
+    const response = await deadline(fetch('quiz.html',{mode:'same-origin',redirect:'error'}));
     check(response.ok);
-    const doc = new DOMParser().parseFromString(await response.text(),'text/html');
+    const doc = new DOMParser().parseFromString(await deadline(response.text()),'text/html');
     const panel = node('div');
     panel.append(doc.querySelector('main'),...doc.querySelectorAll('template,dialog'));
     const css = doc.querySelector('link[href^="quiz.css"]');
@@ -837,7 +849,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=acb7525c96ec')};
+    volatileUI = {panel,back,close,css,quiz};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -855,7 +867,7 @@ function warmDaily(){
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=acb7525c96ec')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=db10748a9c64')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }
@@ -876,12 +888,14 @@ async function openDaily(resume=false){
   launch.disabled=true;
   if(!opening)launch.textContent='正在打开今日学习…';
   const assets=warmDaily();
+  const slow=setTimeout(()=>{if(!navigating&&launch.isConnected&&!opening){launch.disabled=false;launch.textContent='重新打开今日学习';launch.onclick=goDaily}},6500);
   let timer;
   try{
     const [ready]=await Promise.all([
       Promise.race([assets,new Promise(resolve=>{timer=setTimeout(()=>resolve(null),6500)})]),
       exercises()
     ]);
+    clearTimeout(slow);
     if(navigating)return;
     if(!ready||!store?.data?.profile||store.issue||store.changed()||
       !store.data.dailyTasks[localDay()])return goDaily();
@@ -910,7 +924,7 @@ async function openDaily(resume=false){
       document.addEventListener('visibilitychange',visible);requestAnimationFrame(visible);
     }
   }catch{goDaily()}
-  finally{clearTimeout(timer)}
+  finally{clearTimeout(slow);clearTimeout(timer)}
 }
 function handlers(entry){
   return {
@@ -963,7 +977,7 @@ $('#back').addEventListener('click', () => {
     input.focus();
   }
 });
-window.addEventListener('hashchange', () => route());
+window.addEventListener('hashchange', () => {route();resumeHome()});
 
 function warn(message) {
   const alert = $('#alert');
@@ -982,11 +996,7 @@ function profileForm(current) {
 }
 async function browse(action,draft,pending){
   if(action==='lessons')return chooseVolume(draft.volume || volumes[0].volume);
-  if(earlySetup){
-    pending(true);
-    try { await prepare(); } finally { pending(false); }
-  }
-  if(browsing() && words){
+  if(browsing()){
     history.pushState({fromHome:true}, '', '#search');
     route();
     input.focus();
@@ -999,7 +1009,7 @@ async function persist(current,direct,draft,pending,save){
     save.textContent = '正在准备学习…';
     try { await prepare(); }
     finally { pending(false); save.textContent = label; }
-    if (!editing || !words || !store?.data || store.issue || store.data.profile || store.busy) return;
+    if (!editing || !bank || !store?.data || store.issue || store.data.profile || store.busy) return;
   }
   const g = structuredClone(store.data), now = new Date();
   // On a new date, a first visit uses the newly selected profile.
@@ -1227,7 +1237,7 @@ window.addEventListener('pagehide', () => { navigating=true; });
 window.addEventListener('pageshow', event => {
   if(event.persisted)navigating=false;
   if(inlineDaily||opening)return;
-  if(event.persisted && !words && !loading)prepare();
+  if(event.persisted && !bank && !loading && !location.hash && !$('#picker').open)prepare();
   if (event.persisted && !editing && store?.data?.profile && !$('#profile').hidden) return enter();
   if (event.persisted) showLesson();
   refresh();
@@ -1342,7 +1352,7 @@ function remindReturningGuest() {
 
 let preparing;
 function prepare(){
-  if(loading || (words && store?.data))return preparing;
+  if(loading || (bank && store?.data && !store.issue))return preparing;
   preparing=init();
   return preparing;
 }
@@ -1353,15 +1363,15 @@ let earlySetup = entryUI.fresh && !opening;
 editing=earlySetup;
 entryUI.connect({
   handlers,browse,persist,storageMode,
-  opened(){opening=true;editing=false},
+  opened(){opening=true;editing=false;warmDaily()},
   cancel(){editing=false;enter()},
   allowed:()=>editing&&!store?.busy
 });
-if(opening)$('#storage-note').hidden=true;
-else if(!earlySetup && (!location.hash || location.hash==='#catalog')){
+if(opening){$('#storage-note').hidden=true;warmDaily()}
+else if(!earlySetup && (!location.hash || directResource())){
   preview=landingRecord();
   if(preview){
-    if(['ready','started'].includes(preview.task?.status))warmDaily();
+    if(!location.hash && ['ready','started'].includes(preview.task?.status))warmDaily();
     paintToday(preview.profile,preview.today,preview.task,preview.count);
     showLesson();
     $('#home').hidden=$('#change-profile').hidden=false;
@@ -1369,10 +1379,14 @@ else if(!earlySetup && (!location.hash || location.hash==='#catalog')){
     window.czStudy?.('home_visible',{elapsed:performance.now()});
   }
 }
-if(!opening&&location.hash==='#catalog' && (preview||earlySetup)){
+function directResource(){return /^#(?:catalog$|search$|word\/)/.test(location.hash)}
+const deferred=!opening&&directResource()&&(preview||earlySetup);
+function resumeHome(){if(!opening&&!inlineDaily&&!bank&&!location.hash&&!$('#picker').open)prepare()}
+if(deferred&&location.hash==='#catalog'){
+  $('#picker').addEventListener('close',()=>setTimeout(resumeHome,120),{once:true});
   history.replaceState(null,'',location.pathname+location.search);
   window.czDialogs?.();
   openCatalog();
 }
 window.czBooted?.();
-if(!opening)prepare();
+if(deferred){if(location.hash)route()}else if(!opening)prepare();

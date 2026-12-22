@@ -1,9 +1,9 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
 import {begin, check, draw, attachPractice, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=f91f5f651ca6';
-import {hashes as baseHashes} from './quiz-integrity.js?v=140';
-import {fetchMaterial} from './material-request.js?v=2cfa04038c7b';
+import {fetchMaterial} from './material-request.js?v=b36f96e28809';
+import {studyData,unpack,within} from './study-data.js?v=b7695c2d0783';
 
-const hashes={...baseHashes,'practice-121':'3fbaab39b69030ce7ac7c06c57d4894ca5de2b82ed10200539194d3a1dd698b9'};
+import {sources} from './study-hashes.js?v=ddf76c0c4041';
 export const scopes = {current_volume: '当前册次学习', cumulative: '跨册综合复习'};
 export const targets = [5, 10, 15];
 export const volumeName = code => code[0] + '年级' + code[1] + '册';
@@ -58,7 +58,6 @@ export function loadFailure(action,error,stage,start) {
 // retry joins those transfers and reuses verified siblings, even without IDB.
 const pendingMaterials=new Map();
 function read(name) {
-  if(name.startsWith('details/'))return readVerified(name);
   if(!pendingMaterials.has(name)){
     const pending=readVerified(name).catch(error=>{
       pendingMaterials.delete(name);
@@ -68,7 +67,8 @@ function read(name) {
   }
   return pendingMaterials.get(name);
 }
-async function readVerified(name) {
+async function readVerified(name,hash=sources[name]) {
+  check(typeof hash==='string');
   const start = performance.now(), warm = globalThis.homeMaterials?.get(name);
   globalThis.homeMaterials?.delete(name);
   const file=name.startsWith('details/')?'detail':name;
@@ -79,11 +79,12 @@ async function readVerified(name) {
       const path='data/'+name+'.json';
       let bytes,local=false;
       if(!warm && attempt===1 && typeof window!=='undefined' && globalThis.czResources){
-        bytes=await globalThis.czResources.read(path,hashes[name]);
+        bytes=await globalThis.czResources.read(path,hash);
         local=!!bytes;
       }
       if(!bytes){
-        const result=warm && attempt===1?await warm:await fetchMaterial(name,attempt===2);
+        const result=await within(warm && attempt===1?warm:fetchMaterial(name,attempt===2),
+          ['quiz','training','index','textbook-index','practice-121'].includes(name)?(attempt===1?31000:21000):10000);
         if (!result.bytes) {
           reason=result.reason;
           diagnosis={phase:result.phase,gap:result.gap,deadline:result.deadline};
@@ -95,10 +96,10 @@ async function readVerified(name) {
       reason='crypto';
       const digest=new Uint8Array(await crypto.subtle.digest('SHA-256',bytes));
       reason='integrity';
-      check([...digest].map(n=>n.toString(16).padStart(2,'0')).join('')===hashes[name]);
+      check([...digest].map(n=>n.toString(16).padStart(2,'0')).join('')===hash);
       reason='parse';
       const data=JSON.parse(new TextDecoder().decode(bytes));
-      if(!local && !name.startsWith('details/'))await globalThis.czResources?.remember(path,hashes[name],bytes);
+      if(!local && !name.startsWith('details/'))await globalThis.czResources?.remember(path,hash,bytes);
       if(attempt===2) window.czStudy?.('material_recovered',{file,stage,attempt,step:loadStep(),elapsed:performance.now()-start});
       return data;
     } catch (err) {
@@ -114,8 +115,26 @@ async function readVerified(name) {
     }
   }
 }
-export {read as checkedData};
-export async function loadBank() {
+export async function checkedData(name,details){
+  if(!name.startsWith('details/'))return read(name);
+  const file='./quiz-integrity.js?v=140';
+  const hashes=details||(await within(import(file),10000)).hashes;
+  return readVerified(name,hashes[name]);
+}
+// The lesson directory, word lookup, notes and recommendation model are not
+// required for grading. Older clients and migration still have the six sources.
+export async function loadBank(complete=false) {
+  if(!complete && typeof window!=='undefined' && window.location){
+    try{
+      const bank=unpack(await studyData('core'));
+      check(bank.all.size===2924 && bank.contentVersion && bank.version);
+      return {bank,books:catalogue(bank.works)};
+    }catch(error){
+      if(leaving)throw error;
+      // Old data may already be in the verified cache during a rolling deploy.
+      window.czStudy?.('runtime_retry',{stage:'runtime',reason:'fallback',attempt:2});
+    }
+  }
   const names=['manifest','quiz','index','textbook-index','training','practice-121'];
   const [manifest, data, index, texts, training, extra] = await Promise.all(names.map(read));
   check(manifest.schema === 2 && manifest.version === data.version &&

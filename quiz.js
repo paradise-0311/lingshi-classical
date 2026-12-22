@@ -1,10 +1,9 @@
-import {realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=7232251878ee';
+import {ensureTask,recordAttempt} from './recommendation.js?v=c5619e4badde';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=90037748d9a3';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=a2a6c8f808d1';
+import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=160df5729e6b';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=9656bd9e0d74';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, practiceCandidates, mixedDraw, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=2f13afd4f96b';
+import {answer, begin, practiceCandidates, mixedDraw, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=a867f01b5b01';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 const embedded=!!document.querySelector('#home');
@@ -13,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=7cf62e8b2637');
+  const {createReview} = await import('./term-review.js?v=1dcee7606088');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     prepare:async code=>{
       // Wait for a real start, not just a visit to the book menu.
@@ -39,12 +38,17 @@ const $ = selector => document.querySelector(selector);
 let stage = $('#stage');
 let bank, state, store, books, memory = false, day, currentTask, dailyRound, busy = false;
 let pendingFirst;
-function practiceBatch(f,cumulative,previous=[]){
+function practiceKey(f,cumulative){
+  if(f.work!=='')return 'work:'+f.work;
+  return cumulative?'through:'+allowedBooks(books,store.data.profile).at(-1):'book:'+f.book;
+}
+function practiceBatch(f,cumulative,previous){
   const range=allowedBooks(books,store.data.profile);
   const pool=practiceCandidates(bank,f).filter(q=>!cumulative||f.work!==''||
     (q.extra?range.includes(q.focus):q.parts.every(p=>range.includes(bank.works[p.work].book))));
-  const volume=f.book||range.at(-1);
-  return mixedDraw(pool,f.work===''?f.count:null,realTarget(volume,f.count),previous);
+  const last=store.data.practiceLast?.[practiceKey(f,cumulative)];
+  return mixedDraw(pool,f.count,{single:f.work!=='',progress:store.data.questionProgress,
+    previous:previous||(Array.isArray(last)?last:[])});
 }
 function recordExit(via){
   if(pendingFirst && pendingFirst.box.isConnected && !busy)
@@ -351,6 +355,8 @@ async function launch(picks, review = false) {
   if(!review){
     if($('#grade'))store.data.practiceScope=$('#grade').value==='cumulative'?'cumulative':'custom';
     store.data.practiceForm='';
+    const key=practiceKey(state.settings,store.data.practiceScope==='cumulative');
+    store.data.practiceLast={...store.data.practiceLast,[key]:picks.map(q=>q.id)};
   }
   begin(state, picks, review);
   if (await save()) question(false,true);

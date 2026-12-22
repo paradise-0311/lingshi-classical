@@ -1,7 +1,7 @@
-import {check, fresh, storageKey} from './quiz-core.js?v=2f13afd4f96b';
-import {initial, localDay, validate} from './growth.js?v=90037748d9a3';
+import {check, fresh, storageKey} from './quiz-core.js?v=a867f01b5b01';
+import {initial, localDay, validate} from './growth.js?v=160df5729e6b';
 
-import {legacy, unknownVersion, upgrade} from './migration.js?v=32ea3c1b54b2';
+import {legacy, unknownVersion, upgrade} from './migration.js?v=55fb46ab2c79';
 
 export const key = (window.czSlot.space+"growth.v1");
 const backup = key + '.backup', temp = key + '.temporary';

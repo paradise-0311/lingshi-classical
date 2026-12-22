@@ -1,5 +1,5 @@
 import {dailyMix} from './mix.js?v=873e4b89bd79';
-import {begin, check, draw, attachPractice, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=2f13afd4f96b';
+import {begin, check, draw, attachPractice, makeBank, originalLines, validateSavedLines, modes, shuffle, fresh, restore} from './quiz-core.js?v=a867f01b5b01';
 import {hashes as baseHashes} from './quiz-integrity.js?v=140';
 import {fetchMaterial} from './material-request.js?v=2cfa04038c7b';
 

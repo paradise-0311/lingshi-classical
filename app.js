@@ -837,7 +837,7 @@ async function memoryPractice(view) {
       document.title = HOME;
       enter();
     };
-    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=dbc585ce4bd8')};
+    volatileUI = {panel,back,close,css,quiz:await import('./quiz.js?v=eead2ea33e84')};
   }
   const {panel,back,close,css,quiz} = volatileUI;
   panel.hidden = back.hidden = css.disabled = false;
@@ -855,7 +855,7 @@ function warmDaily(){
     css.onload=()=>resolve(true);css.onerror=()=>resolve(false);
   });
   document.head.append(css);
-  dailyAssets=Promise.all([styles,import('./quiz.js?v=dbc585ce4bd8')])
+  dailyAssets=Promise.all([styles,import('./quiz.js?v=eead2ea33e84')])
     .then(([ok,mod])=>ok&&mod.embeddedDaily?{css,mod}:null,()=>null);
   return dailyAssets;
 }

@@ -13,8 +13,22 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=b8b655d23f44');
+  const {createReview} = await import('./term-review.js?v=299f4ecb4228');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
+    prepare:async code=>{
+      // Wait for a real start, not just a visit to the book menu.
+      if(!window.czSlot.current()||store.issue||!store.data||store.temporary||store.changed()||
+          localStorage.getItem(window.czSlot.space+'opening.1'))throw Error('unavailable');
+      if(store.data.profile)return store.data.profile;
+      const {grade,volume}=books.find(b=>b.code===(code==='中考'?'九下':code.replace(/^累计/,'')));
+      const at=Date.now();
+      const profile={grade,volume,dailyTarget:10,createdAt:at,updatedAt:at,
+        learningScope:code.startsWith('累计')||code==='中考'||code==='九下'?'cumulative':'current_volume'};
+      await store.save({...store.data,profile});
+      if(!window.czSlot.current())throw Error('stale');
+      window.czStudy?.('setup_saved',{goal:10});
+      return store.data.profile;
+    },
     finishEntry:(actions,info,retry)=>{if(!memory&&!store.issue&&store.data?.profile)entry(actions,{...info,rev:store.data.revision},retry)},
     confirmAction,renderQuote,play:(record,afterAction=false)=>{state=record;question(afterAction)}});
   finals.open(back?.code);

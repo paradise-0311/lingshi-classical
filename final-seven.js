@@ -30,6 +30,11 @@ function validRun(r,key,sets,lookup){
   });
 }
 const clean=()=>({runs:{},done:[],seen:[],attempts:{},used:[],focus:0,active:''});
+export function inspectPaper(raw,pool=initialBank){
+  const {lessons,pairs,cross,passages,count=4}=pool;
+  const items=[...lessons,...pairs,...cross,...passages.flatMap(p=>p.questions)];
+  return load(JSON.parse(raw),Array.from({length:count},(_,i)=>i),new Map(items.map(q=>[q.id,q])));
+}
 function load(data,sets,lookup){
   if(!Array.isArray(data.done)||!Array.isArray(data.seen)||!Array.isArray(data.used)||
     !sets.includes(data.focus)||!data.runs||!data.attempts||typeof data.attempts!=='object'||typeof data.runs!=='object'||
@@ -37,7 +42,7 @@ function load(data,sets,lookup){
     !Object.entries(data.runs).every(([key,r])=>validRun(r,key,sets,lookup))) throw Error();
   return data;
 }
-export function seventh({profile,el,button,show,message,back,pool=initialBank,finishEntry}){
+export function seventh({profile,el,button,show,message,back,pool=initialBank,finishEntry,prepare}){
   const {lessons,cross,pairs,passages,inside=12,outside=3,count=4,drill=12}=pool;
   const sets=Array.from({length:count},(_,i)=>i);
   const exam=pool.key==='中考';
@@ -49,7 +54,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
   let data=clean(),area,previous=null,issue='',r;
   try{
     area=localStorage;
-    previous=area.getItem(key);
+    previous=window.czSlot.active&&!profile?null:area.getItem(key);
     if(previous)data=load(JSON.parse(previous),sets,lookup);
   }catch{
     area=null;
@@ -57,10 +62,13 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
   }
   function save(){
     if(area)try{
+      if(!window.czSlot.current()||window.czSlot.active&&!profile)throw Error('stale');
       if(area.getItem(key)!==previous){
         area=null;
         issue='其他页面已更新期末进度。当前页面不再保存，请刷新读取新进度。';
       }else{
+        // Any new save ends the one-time restoration window for this paper.
+        delete data.recovered;
         const next=JSON.stringify(data);
         area.setItem(key,next);previous=next; if(profile)window.czSlot.changed();
       }
@@ -91,6 +99,8 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     });
   }
   function start(type,n,again){
+    if(window.czSlot.active&&!profile)return prepare(type,n,again);
+    if(window.czSlot.active&&(!area||!window.czSlot.current()))return message(issue||'请刷新后继续练习。');
     const slot=ident(type,n);
     const saved=data.runs[slot];
     data.last=slot;
@@ -540,7 +550,7 @@ export function seventh({profile,el,button,show,message,back,pool=initialBank,fi
     }
     actions.append(category,group,el('h2','专项练习','option-heading'),topics);
   }
-  return {menu,notice:()=>issue,home,resume(){
+  return {menu,start,notice:()=>issue,home,resume(){
     r=data.runs[data.active];
     if(!r)return false;
     draw();return true;

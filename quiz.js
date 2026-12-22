@@ -12,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=b838d8c2707d');
+  const {createReview} = await import('./term-review.js?v=09bdf93132d9');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     prepare:async code=>{
       // Wait for a real start, not just a visit to the book menu.
@@ -1134,6 +1134,17 @@ async function init() {
   initializing=true;
   stage.setAttribute('aria-busy','true');
   stage.replaceChildren(el('div','正在读取练习题目…','notice'));
+  // Legacy final sessions also need an escape if storage or import stalls.
+  const waiting=stage.firstChild;
+  const slow=view==='final' ? setTimeout(()=>{
+    if(!waiting.isConnected)return;
+    const retry=button('重新加载',()=>{
+      const url=new URL(location.href);
+      url.searchParams.set('refresh',Date.now());
+      location.replace(url.href);
+    },'outline');
+    waiting.replaceChildren(el('p','练习加载较慢。'),retry);
+  },6500) : undefined;
   const start=performance.now();
   let phase='materials';
   try {
@@ -1145,9 +1156,10 @@ async function init() {
     loadFailure('quiz_load_error',error,phase,start);
     const box = el('div', undefined, 'notice');
     box.setAttribute('role','alert');
-    box.append(el('p',phase==='materials'?'练习资料加载失败，请重试。':'练习打开失败，请重试。'), button('重新加载',init,'outline'));
+    box.append(el('p',phase==='materials'?'练习资料加载失败，请重试。':'练习打开失败，请重试。'), button('重新加载',view==='final'&&phase==='profile'?()=>location.reload():init,'outline'));
     show(box);
   } finally {
+    clearTimeout(slow);
     initializing=false;
     stage.removeAttribute('aria-busy');
   }

@@ -1,7 +1,7 @@
-import {answer,check,shuffle} from './quiz-core.js?v=4c6ba48f0d15';
-import {eligible,localDay} from './growth.js?v=e21a8df1f98d';
+import {answer,check,shuffle} from './quiz-core.js?v=f91f5f651ca6';
+import {eligible,localDay} from './growth.js?v=acb12389666d';
 import {realTarget} from './mix.js?v=873e4b89bd79';
-import {ensureTask,recordAttempt} from './recommendation.js?v=72ac7b796073';
+import {ensureTask,recordAttempt} from './recommendation.js?v=90038382260b';
 
 // Only invoked for the very first task. Keep the recommender's choices wherever
 // possible. A pair or a different question over the same line is also a repeat.

@@ -885,8 +885,41 @@ const parallelClauses=new Map([
 ]);
 // Independent cap on particle questions, even in a short lesson.
 const particleLimit=n=>n>20?2:1;
-export function mixedDraw(pool,count,{single=false,previous=[],progress={},rng=Math.random}={}){
-  const n=single?20:count,seen=new Set(previous),recent=new Set(),anchors=new Set();
+// Keep the lesson round short. Prefer direct meanings before comparisons
+// and finish with a transfer question when one fits the same-word limits.
+export function lessonLevel(last,bank){
+  if(!last || last.answers.length!==10)return 'normal';
+  let correct=0,total=0;
+  last.answers.forEach((value,i)=>{
+    if(value===-1)return;
+    total++; if(bank.all.get(last.queue[i].id)?.answer===value)correct++;
+  });
+  return total<6?'normal':correct/total>=.8?'extend':correct/total<.6?'support':'normal';
+}
+export function lessonKind(q){
+  const item=practiceItem(q);
+  if(item.particle)return 'compare';
+  if(q.extra?.kind==='infer')return 'transfer';
+  if(item.recall||q.extra?.kind==='sense'||(!q.extra&&q.mode==='single'))return 'basic';
+  return 'compare';
+}
+function lessonPriority(q,level,picked,short){
+  const basic=level==='support'?7:level==='extend'?5:6;
+  const transfers=level==='extend'?2:1;
+  const i=picked.length,kind=lessonKind(q);
+  const want=i<basic?'basic':i<10-transfers?'compare':'transfer';
+  // If a type runs out, use another eligible question from this text.
+  const gap=kind===want?0:kind==='transfer'?6500:kind==='basic'?2500:3500;
+  const recall=practiceItem(q).recall;
+  const target=level==='support'?1:2;
+  // Begin on a contextual choice before asking for a typed answer.
+  const pace=recall?(short>=2?11000:short>=target?3200:i===0?2400:i>=2+short*2?-250:50):0;
+  return gap+pace;
+}
+
+
+export function mixedDraw(pool,count,{single=false,lesson=null,previous=[],progress={},rng=Math.random}={}){
+  const n=lesson?10:single?20:count,seen=new Set(previous),recent=new Set(),anchors=new Set();
   const rest=[],attempts=new Map(),realWords=new Set();
   for(const q of pool){
     if(single&&volumeOnly.has(q.id))continue;
@@ -924,7 +957,7 @@ export function mixedDraw(pool,count,{single=false,previous=[],progress={},rng=M
       // would otherwise lose a lexical question.
       const conflict=single&&particle&&realWords.size<n&&realWords.has(word);
       const repeat=lines.some(k=>contexts.has(k));
-      const cost=base+(conflict?4000:0)+(particle!==wantParticle?17:0)+(repeat?13:0)
+      const cost=base+(lesson?lessonPriority(q,lesson,picked,short):0)+(conflict?4000:0)+(particle!==wantParticle?17:0)+(repeat?13:0)
         +(modesUsed.get(q.mode)||0)*(q.mode==='single'?0.8:1.6)
         +(i&&picked[i-1].mode===q.mode?5:0)+(recall?(short*5<=i?-13:7):0);
       if(cost<best){best=cost;at=j}

@@ -1,10 +1,10 @@
 // The dashboard does not import the grading engine until its controls are on screen.
-export {loadBank, checkedData, loadFailure, reviewable} from './growth.js?v=e21a8df1f98d';
-export {GrowthStore, localNotice, exitTemporary} from './growth-store.js?v=bb553005a43b';
-export {ensureTask} from './recommendation.js?v=72ac7b796073';
-export {startSimple} from './first-task.js?v=8656280eefd6';
-export {mergeOpening} from './opening-record.js?v=3c424c1c7a95';
-export {yesterday, reviewLine} from './revisit.js?v=5305dd46a1a6';
+export {loadBank, checkedData, loadFailure, reviewable} from './growth.js?v=acb12389666d';
+export {GrowthStore, localNotice, exitTemporary} from './growth-store.js?v=c6f1d1094b4c';
+export {ensureTask} from './recommendation.js?v=90038382260b';
+export {startSimple} from './first-task.js?v=4260191c0a9b';
+export {mergeOpening} from './opening-record.js?v=0f854e753c9f';
+export {yesterday, reviewLine} from './revisit.js?v=73c512cbffad';
 
 // A cached old HTML shell can still reference this URL as its main script.
 // Move that shell to the current entry, retaining the route and all local data.

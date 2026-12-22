@@ -1,4 +1,9 @@
-import {seventh} from './final-seven.js?v=d4dbfc2617f5';
+import {seventh,inspectPaper} from './final-seven.js?v=977a53f7e7ae';
+export function inspectLegacy(code,raw){
+  const pool=code==='七上'?undefined:termPool(code);
+  if(pool===null)throw Error('bad_archive');
+  return inspectPaper(raw,pool);
+}
 import {termPool} from './final-terms.js?v=958268ded6cb';
 import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=a63138821a66';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
@@ -110,12 +115,12 @@ export function validSession(saved,bank) {
   return {book,cumulative,topic,labels,record:clean,phase,retry};
 }
 
-export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry}) {
+export function createReview({bank,books,profile,el,button,show,message,confirmAction,renderQuote,play,finishEntry,prepare}) {
   const param=new URLSearchParams(location.search).get('book');
   const choices=books.concat({code:'中考'});
   const explicit=choices.find(b=>b.code===param);
   const initial=explicit || books.find(b=>b.volume===profile?.volume) || books[0];
-  const locationKey=(window.czSlot.space+"final.scope.v2.")+(profile?.createdAt??'guest');
+  const locationKey=()=>window.czSlot.space+'final.scope.v2.'+(profile?.createdAt??'guest');
   let book=initial.code, cumulative=false, session, limited=false;
   const scopeKey=()=>cumulative&&book!=='九下'?'累计'+book:book==='九下'&&cumulative?'中考':book;
   function restoreScope(){
@@ -124,7 +129,7 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
       return;
     }
     let prev;
-    try{prev=sessionStorage.getItem(locationKey)||localStorage.getItem(locationKey)}catch{}
+    try{prev=sessionStorage.getItem(locationKey())||localStorage.getItem(locationKey())}catch{}
     if(!prev){
       try{
         const old=JSON.parse(localStorage.getItem((window.czSlot.space+"seven.v1.")+(profile?.createdAt??'guest')));
@@ -140,16 +145,32 @@ export function createReview({bank,books,profile,el,button,show,message,confirmA
   }
   restoreScope();
   function remember(){
-    try{sessionStorage.setItem(locationKey,scopeKey())}catch{}
-    try{localStorage.setItem(locationKey,scopeKey())}catch{}
+    if(!profile&&window.czSlot.active)return;
+    try{sessionStorage.setItem(locationKey(),scopeKey())}catch{}
+    try{localStorage.setItem(locationKey(),scopeKey())}catch{}
   }
   const engines=new Map();
+  let preparing=false;
+  async function firstStart(code,type,n,again){
+    if(preparing||code!==scopeKey())return;
+    preparing=true;
+    try{
+      profile=await prepare(code);
+      engines.clear();
+      if(code!==scopeKey())return menu();
+      remember();
+      practice().start(type,n,again);
+    }catch{
+      message('尚未保存学习设置。请返回首页检查本机记录后再试。');
+    }finally{preparing=false}
+  }
   function practice(){
     const code=scopeKey();
     if(!engines.has(code)){
       const pool=code==='七上'?undefined:termPool(code);
       if(pool===null)throw Error('复习范围不存在');
-      engines.set(code,seventh({profile,el,button,show,message,back:menu,pool,finishEntry}));
+      engines.set(code,seventh({profile,el,button,show,message,back:menu,pool,finishEntry,
+        prepare:(...args)=>firstStart(code,...args)}));
     }
     return engines.get(code);
   }

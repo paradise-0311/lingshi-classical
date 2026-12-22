@@ -1,4 +1,4 @@
-import {localDay, eligible} from './growth.js?v=acb12389666d';
+import {localDay, eligible} from './growth.js?v=842cbba34cc0';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
 
 // The selection model does not accept every pronoun exercise on 其. Only

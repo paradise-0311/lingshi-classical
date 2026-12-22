@@ -1,9 +1,9 @@
 // This block runs after the form, before the directory and the full homepage script.
 // No read of a legacy or recoverable record may be treated as a fresh start.
-import {key} from './growth-store.js?v=c6f1d1094b4c';
+import {key} from './growth-store.js?v=697ac2c16129';
 import {storageKey} from './quiz-core.js?v=f91f5f651ca6';
-import {scopes, targets, catalogue} from './growth.js?v=acb12389666d';
-import {newOpening, restoreOpening, openPair} from './opening.js?v=9dc05ea2bda2';
+import {scopes, targets, catalogue} from './growth.js?v=842cbba34cc0';
+import {newOpening, restoreOpening, openPair} from './opening.js?v=abfd43dd5e1a';
 
 const $=s=>document.querySelector(s);
 const volumes=catalogue(['七上','七下','八上','八下','九上','九下'].map(book=>({book})));

@@ -513,13 +513,17 @@ export function ensureWithSwitch(g,bank,quiz,now,life,config=defaultSwitch,make,
 }
 
 export const rules={"min":4,"distinct":3,"delay":4,"firstDays":1,"basicDays":4,"stableDays":14};
-export async function projection(bank){
- if(bank.version!==locked.practiceVersion||bank.contentVersion!==locked.contentVersion)throw Error('版本不兼容');
- const r=await fetch('./selection.json',{credentials:'omit',cache:'no-cache',redirect:'error',signal:AbortSignal.timeout(5000)});
+export async function fetchProjection(signal){
+ const r=await fetch('./selection.json?v=d2841e15933d',{credentials:'omit',cache:'force-cache',redirect:'error',signal,priority:'low'});
  if(!r.ok)throw Error('推荐资源不可用');
  const buf=await r.arrayBuffer();
  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',buf)),b=>b.toString(16).padStart(2,'0')).join('');
  if(hash!=='d2841e15933d1dd21f6a16c49fd2ee21500586c4130a7f9212d0b6a58877c8c1')throw Error('推荐资源不匹配');
+ return buf;
+}
+export async function projection(bank,bytes){
+ if(bank.version!==locked.practiceVersion||bank.contentVersion!==locked.contentVersion)throw Error('版本不兼容');
+ const buf=bytes||await fetchProjection(AbortSignal.timeout(5000));
  const x=JSON.parse(new TextDecoder().decode(buf));
  for(const q of x.questions)q.options=bank.all.get(q.id).options;
  return buildIndex(x);

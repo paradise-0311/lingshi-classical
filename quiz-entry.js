@@ -3,6 +3,18 @@
 // and the account gate; only the winner of the two attempts may activate.
 (()=>{
   const final=new URLSearchParams(location.search).get('view')==='final';
+  // A first visit needs a book choice. Avoid pulling a full quiz just to
+  // route back to that choice. Keep all signed and recovery paths intact.
+  const firstVisit=()=>{
+    const slot=window.czSlot;
+    if(final||!slot||slot.active||slot.unfinished)return false;
+    try{
+      const key=slot.space+'growth.v1',old=slot.space+'quiz.v3';
+      return [key,key+'.backup',old,old+'.backup'].every(k=>localStorage.getItem(k)===null)
+        &&sessionStorage.getItem(key+'.temporary')===null;
+    }catch{return false}
+  };
+  window.czNeedsBook=firstVisit;
   const src='./final-start.bundle.js?v=cdc5a122575d';
   function request(){
     const start=performance.now();
@@ -34,16 +46,19 @@
   const full=()=>{
     const tag=document.createElement('script');
     tag.id='quiz-entry';tag.type='module';
-    tag.src='./quiz.bundle.js?v=c52d981559bf';
+    tag.src='./quiz.bundle.js?v=95ef294ffe4c';
     document.head.append(tag);
   };
-  if(!final){
+  if(!final&&!firstVisit()){
     const link=document.createElement('link');
-    link.rel='modulepreload';link.href='./quiz.bundle.js?v=c52d981559bf';
+    link.rel='modulepreload';link.href='./quiz.bundle.js?v=95ef294ffe4c';
     document.head.append(link);
   }
   document.addEventListener('DOMContentLoaded',()=>{
-    if(!final)return full();
+    if(!final){
+      if(!firstVisit())return full();
+      return window.czSlot.study(()=>firstVisit()&&window.czSlot.current()?location.replace('./'):full());
+    }
     window.czSlot.study(async()=>{
       const mod=await early;
       if(!window.czSlot.current())return;

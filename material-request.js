@@ -1,9 +1,8 @@
 // Same transport for the HTML prefetch and the verified loader's network fallback.
 // Let active exercise downloads finish, but bound both stalls and total time.
-export async function fetchMaterial(name, retry=false) {
-  const quiz=name==='quiz', idle=retry?7000:9000;
-  const progress=quiz || ['index','textbook-index','training'].includes(name);
-  const controller=new AbortController();
+export async function fetchMaterial(name, retry=false,version='',controller=new AbortController()) {
+  const quiz=name==='quiz'||name==='study/core', idle=retry?7000:9000;
+  const progress=quiz || ['index','textbook-index','training','practice-121'].includes(name);
   let timer, deadline, phase='headers', last=performance.now();
   const abort=kind=>{
     if(controller.signal.aborted)return;
@@ -18,7 +17,7 @@ export async function fetchMaterial(name, retry=false) {
   // The first request can queue behind the page and module downloads.
   reset(quiz && !retry?12000:idle);
   try {
-    const response=await fetch('data/'+name+'.json',{
+    const response=await fetch('data/'+name+'.json'+(version?'?v='+version:''),{
       mode:'same-origin',credentials:'omit',redirect:'error',
       cache:retry?'reload':'force-cache',signal:controller.signal,
       priority:quiz?'high':'auto'

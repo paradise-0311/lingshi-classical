@@ -14,13 +14,15 @@ function clear(){
  for(const id of ['correct','rate','days'])$(id).textContent='';
  $('period').textContent='首次作答';
 }
+function limited(work,ms){let timer;return Promise.race([work,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('timeout')),ms)})]).finally(()=>clearTimeout(timer))}
 async function refresh(){
  if(!slot.active||!slot.current()||!score){clear();$('refresh').parentElement.hidden=true;notice('登录后可查看个人成绩。',true);return}
  if($('refresh').disabled)return;
  $('refresh').disabled=true;
  try{
-   await score.flush();
-   const data=await score.api({action:'view'});
+   await limited(score.flush(),2200).catch(()=>{});
+   if(!slot.current())throw Error();
+   const data=await limited(score.api({action:'view'}),8000);
    if(!slot.current())throw Error();
    if(data.paused){clear();notice('成绩统计暂时关闭。');return}
    let hits=0,n=0;
@@ -42,11 +44,13 @@ async function refresh(){
    const state=score.status();
    notice(state.count?'部分作答还在同步，请稍后刷新。':state.skipped||state.lost?'有作答未计入，请刷新页面后再练习。':'');
    $('results').hidden=false;
- }catch{
+ }catch(error){
+   if(error.message==='timeout'&&slot.current()){notice('成绩读取较慢，请稍后刷新。');return}
    clear();notice('成绩读取失败，请检查网络或重新登录。',true);
  }finally{$('refresh').disabled=false}
 }
 $('refresh').onclick=refresh;
+window.czRankReady=true;
 slot.study(()=>{
  refresh();
  addEventListener('online',refresh);

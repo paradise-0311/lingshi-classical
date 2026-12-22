@@ -1,18 +1,19 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=90038382260b';
+import {ensureTask,recordAttempt,warmRecommendations} from './recommendation.js?v=4db6959f3e7e';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=acb12389666d';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=c6f1d1094b4c';
+import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=842cbba34cc0';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=697ac2c16129';
 import {brand, homeTitle} from './product.js?v=142';
 import {answer, begin, practiceCandidates, mixedDraw, lessonLevel, practiceItem, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=f91f5f651ca6';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
+import {studyData,lessonName,within} from './study-data.js?v=b7695c2d0783';
 const embedded=!!document.querySelector('#home, #drill');
 if(!embedded)brand();
 let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=09bdf93132d9');
+  const {createReview} = await within(import('./term-review.js?v=09bdf93132d9'),16000);
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     prepare:async code=>{
       // Wait for a real start, not just a visit to the book menu.
@@ -313,11 +314,11 @@ async function loadRecord(info = '') {
     }
     return location.replace(window.czSlot.active?'./quiz.html?view=history':'./');
   }
-  if (!currentTask || (daily && currentTask.status === 'ready')) {
+  if (view === 'history') return historyPage();
+  if (daily && (!currentTask || currentTask.status === 'ready')) {
     if (!await save(null,daily)) return;
   }
   if (daily) return dailyQuestion();
-  if (view === 'history') return historyPage();
   if (state.round) {
     if (view === 'review' && !state.round.review) {
       const box = el('section',undefined,'panel report');
@@ -359,6 +360,7 @@ async function launch(picks, review = false) {
     store.data.practiceLast={...store.data.practiceLast,[key]:picks.map(q=>q.id)};
   }
   begin(state, picks, review);
+  bank.explain?.(picks[0])?.catch(()=>{});
   if (await save()) question(false,true);
 }
 
@@ -1056,7 +1058,9 @@ function mistake(q,showWord) {
     if(q.form==='match')line(q.parts[0],true);
     line(q.parts[start],false);
     if(q.form==='groups')line(q.parts[start+1],false);
-    item.append(el('p',explainOption(q,q.answer),'choice-reason'));
+    const reason=el('p',undefined,'choice-reason');
+    item.append(reason);
+    fillNotes(q,reason,()=>{reason.textContent=explainOption(q,q.answer)});
   }else for(const part of q.parts)line(part,compare);
   return item;
 }
@@ -1134,9 +1138,9 @@ async function init() {
   initializing=true;
   stage.setAttribute('aria-busy','true');
   stage.replaceChildren(el('div','正在读取练习题目…','notice'));
-  // Legacy final sessions also need an escape if storage or import stalls.
+  // Keep a recovery action available after the entry script has booted.
   const waiting=stage.firstChild;
-  const slow=view==='final' ? setTimeout(()=>{
+  const slow=setTimeout(()=>{
     if(!waiting.isConnected)return;
     const retry=button('重新加载',()=>{
       const url=new URL(location.href);
@@ -1144,11 +1148,17 @@ async function init() {
       location.replace(url.href);
     },'outline');
     waiting.replaceChildren(el('p','练习加载较慢。'),retry);
-  },6500) : undefined;
+  },6500);
   const start=performance.now();
   let phase='materials';
   try {
-    ({bank,books} = await loadBank());
+    if(daily){
+      try{
+        const local=JSON.parse(localStorage.getItem(key)),date=localDay();
+        if(!local?.dailyTasks?.[date]&&local?.today?.date!==date)warmRecommendations();
+      }catch{/* Private browsing can use on-demand selection. */}
+    }
+    ({bank,books} = await loadBank(view==='final'));
     phase='profile';
     store = new GrowthStore(bank);
     await loadRecord();
@@ -1194,10 +1204,27 @@ function listen(){
 }
 if (!embedded) window.czSlot.study(()=>{
   window.czBooted?.();
+  if(view!=='final'&&freshReader())return location.replace('./');
   listen();
   init();
 });
 
+// Show the grade immediately. A note can finish in the background but may
+// only render in the same, still attached card, never over a later question.
+function fillNotes(q,host,render,request=bank.explain?.(q)){
+  if(!request)return render();
+  const status=el('span',undefined,'usage-reason');
+  host.append(status);
+  const timer=setTimeout(()=>{if(status.isConnected)status.textContent='正在加载解析…'},800);
+  request.then(()=>{
+    clearTimeout(timer);
+    if(status.isConnected){status.remove();render()}
+  },()=>{
+    clearTimeout(timer);
+    if(!status.isConnected)return;
+    status.replaceChildren(button('重新加载解析',()=>{status.remove();fillNotes(q,host,render)},'link'));
+  });
+}
 function presentPractice(q,order,chosen,choices,respond){
   const pair=!q.extra && q.parts.length===2;
   const answered=chosen!==undefined;
@@ -1238,9 +1265,19 @@ function presentPractice(q,order,chosen,choices,respond){
     }
     choices.append(b);
   });
-  if(answered&&q.extra)extraFeedback(q,chosen,order);
-  else if (answered && q.form) explainTraining(q,chosen,order);
-  else if (answered) feedback(q, chosen);
+  if(!answered){bank.explain?.(q)?.catch(()=>{});return}
+  if(q.extra)return extraFeedback(q,chosen,order);
+  const host=$('#feedback');
+  const pending=bank.explain?.(q);
+  if(pending){
+    verdict(chosen===q.answer,q.form?'ABCD'[order.indexOf(q.answer)]:option(q,q.answer));
+  }
+  fillNotes(q,host,()=>{
+    if($('#feedback')!==host)return;
+    host.replaceChildren();
+    if(q.form)explainTraining(q,chosen,order);
+    else feedback(q,chosen);
+  },pending);
 }
 
 // Reading uses the same IDs as voluntary practice. Only its queue is
@@ -1285,7 +1322,7 @@ export function readingAnchor(lesson,work,q){
   for(const {line,at,term} of candidates){
     const left=clean(line.slice(0,at)).slice(-7),right=clean(line.slice(at+term.length)).slice(0,7);
     const positions=new Map();
-    for(const s of lesson.spans){
+    for(const s of lesson.spans||[]){
       const offset=s.a+lesson.text.slice(s.a,s.b).indexOf(term);
       if(offset<s.a)continue;
       if(!clean(lesson.text.slice(Math.max(0,offset-26),offset)).endsWith(left)||
@@ -1311,11 +1348,30 @@ function compactLessonResult(q) {
   const text=q.extra?.reference||q.choiceLabels[q.answer];
   return key+' · '+String(text).replace(/[\[\]]/g,'');
 }
-export async function openLessonRound({lesson,body,dialog,active,hint,locate,close,restart,again,resumed,showError}){
+function freshReader(){
+  try{
+    return !window.czSlot.active && !window.czSlot.unfinished &&
+      sessionStorage.getItem(key+'.temporary')===null &&
+      [key,key+'.backup',window.czSlot.space+'quiz.v3',window.czSlot.space+'quiz.v3.backup'].every(k=>localStorage.getItem(k)===null);
+  }catch{return false}
+}
+async function readerData(lesson){
+  if(freshReader()){
+    try{
+      const data=await studyData(lessonName(lesson.title));
+      if(freshReader())return {bank:{works:data.works,version:data.version,contentVersion:data.content,
+        all:new Map(data.questions.map(q=>[q.id,q])),isolated:[],skippedPairs:0},single:true};
+    }catch{/* A full cached bank may still be available. */}
+  }
   readerLoad ||=loadBank().catch(error=>{readerLoad=null;throw error});
-  const data=await readerLoad;
+  return readerLoad;
+}
+export function warmLesson(lesson){return readerData(lesson)}
+export async function openLessonRound({lesson,body,dialog,active,hint,locate,close,restart,again,resumed,showError}){
+  const data=await readerData(lesson);
   await writingLesson.catch(()=>{});
   if(!active())return;
+  if(data.single&&!freshReader())throw Error('stale');
   bank=data.bank;
   const work=bank.works.findIndex(w=>w.title===lesson.title&&grade(w.book)===lesson.book);
   if(work<0)throw Error('lesson mapping');
@@ -1387,6 +1443,7 @@ export async function openLessonRound({lesson,body,dialog,active,hint,locate,clo
     counter.textContent=done?'':(i+1)+' / '+queue.length;
     const actions=el('div',undefined,'drill-actions');
     const pin=(where,q)=>{
+      if(!lesson.spans)return;
       const at=readingAnchor(lesson,work,q);
       if(at)where.append(button('回原句',()=>{if(!locked)locate(at)},'drill-link'));
     };

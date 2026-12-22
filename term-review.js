@@ -1,11 +1,11 @@
-import {seventh,inspectPaper} from './final-seven.js?v=b7fae4de6470';
+import {seventh,inspectPaper} from './final-seven.js?v=83590b4135ee';
 export function inspectLegacy(code,raw){
   const pool=code==='七上'?undefined:termPool(code);
   if(pool===null)throw Error('bad_archive');
   return inspectPaper(raw,pool);
 }
 import {termPool} from './final-terms.js?v=958268ded6cb';
-import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=a867f01b5b01';
+import {answer, begin, check, fresh, next, shuffle} from './quiz-core.js?v=4c6ba48f0d15';
 import {priority, excluded, version} from './term-points.js?v=be2d59594b1d';
 
 const names = {mixed:'综合练习',real:'高频实词',particle:'易混虚词',poly:'一词多义',pair:'跨篇迁移'};

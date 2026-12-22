@@ -1,6 +1,6 @@
 // Start one download while the rest of the homepage streams in. Any caller
 // joins the same pair of attempts. A slow first response can still win.
-const src='./home.bundle.js?v=4259634f0602';
+const src='./home.bundle.js?v=50cddf3c7fff';
 let request, serial=0, leaving=false, cached;
 window.addEventListener('pagehide',()=>{leaving=true});
 window.addEventListener('pageshow',()=>{leaving=false});
@@ -10,8 +10,8 @@ window.addEventListener('pageshow',()=>{leaving=false});
 function rescue(id,success,failure){
   const tag=document.createElement('script');
   tag.async=true;
-  tag.integrity='sha256-z0w/BNOXIHPZV0swlwt370+TL63ABdoNQk5GueTBnrE=';
-  tag.src='./home-recovery.js?v=cf4c3f04d397'+(id>1?'&retry='+id:'');
+  tag.integrity='sha256-NZINXQj0CavEOWQQy+vZcaGwDrNVSMe77CHStTETf18=';
+  tag.src='./home-recovery.js?v=35920d5d08f4'+(id>1?'&retry='+id:'');
   tag.onload=()=>{const mod=tag.czExports;tag.remove();success(mod)};
   tag.onerror=()=>{tag.remove();failure('fallback')};
   document.head.append(tag);

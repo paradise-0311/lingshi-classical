@@ -1,9 +1,9 @@
-import {ensureTask,recordAttempt} from './recommendation.js?v=c5619e4badde';
+import {ensureTask,recordAttempt} from './recommendation.js?v=72ac7b796073';
 import {showQuote} from './quote-view.js?v=76f8e211d467';
-import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=160df5729e6b';
-import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=9656bd9e0d74';
+import {loadBank, loadFailure, reviewable, allowedBooks, localDay, calendar} from './growth.js?v=e21a8df1f98d';
+import {GrowthStore, key, localNotice, exitTemporary} from './growth-store.js?v=bb553005a43b';
 import {brand, homeTitle} from './product.js?v=142';
-import {answer, begin, practiceCandidates, mixedDraw, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=a867f01b5b01';
+import {answer, begin, practiceCandidates, mixedDraw, shortGrade, draw, examLabels, fresh, modes, next, progress} from './quiz-core.js?v=4c6ba48f0d15';
 
 import {entry,takeResult} from './handoff.js?v=e861dd9d6830';
 const embedded=!!document.querySelector('#home');
@@ -12,7 +12,7 @@ let view = new URLSearchParams(location.search).get('view');
 let daily = view === 'daily';
 let finals;
 async function openFinals(back) {
-  const {createReview} = await import('./term-review.js?v=1dcee7606088');
+  const {createReview} = await import('./term-review.js?v=5800d6ab6588');
   finals = createReview({bank,books,profile:store.data?.profile,el,button,show,message,
     prepare:async code=>{
       // Wait for a real start, not just a visit to the book menu.
